@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { getReportsSummary, downloadReportBlob } from '../api/reportsApi';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { getCompanies } from '../api/companiesApi';
+import { deleteDailyCollection } from '../api/dailyCollectionsApi';
+import { deleteWaybill } from '../api/waybillApi';
 import { useNavigate } from 'react-router-dom';
 import ConfirmModal from '../components/common/ConfirmModal';
 
@@ -26,29 +28,81 @@ export default function ReportsPage() {
   const [companies, setCompanies] = useState([]);
   const navigate = useNavigate();
 
+  // Modals state
+  const [selectedCollectionDetails, setSelectedCollectionDetails] = useState(null);
+  const [confirmModal, setConfirmModal] = useState({ isOpen: false, type: '', id: null, title: '', message: '' });
+  const [actionLoading, setActionLoading] = useState(false);
   const [alertModal, setAlertModal] = useState({ isOpen: false, title: 'Error', message: '', type: 'danger' });
-  const showAlert = (message, title = 'Error', type = 'danger') => {
+  
+  const showAlert = (message, title = 'Notification', type = 'info') => {
     setAlertModal({ isOpen: true, title, message, type });
   };
 
-  useEffect(() => {
-    async function loadData() {
-      try {
-        const result = await getReportsSummary();
-        if (result && result.stats) {
-          setData(result);
-        } else {
-          throw new Error('Invalid data format received');
-        }
-      } catch (err) {
-        console.error('Failed to load reports summary:', err);
-        setError(err.message || 'Failed to load report data');
-      } finally {
-        setLoading(false);
+  const loadData = async () => {
+    try {
+      const result = await getReportsSummary();
+      if (result && result.stats) {
+        setData(result);
+      } else {
+        throw new Error('Invalid data format received');
       }
+    } catch (err) {
+      console.error('Failed to load reports summary:', err);
+      setError(err.message || 'Failed to load report data');
+    } finally {
+      setLoading(false);
     }
+  };
+
+  useEffect(() => {
     loadData();
   }, []);
+
+  const handleRequestDeleteCollection = (c, e) => {
+    if (e) e.stopPropagation();
+    setConfirmModal({
+      isOpen: true,
+      type: 'collection',
+      id: c.id,
+      title: 'Delete Daily Collection',
+      message: `Are you sure you want to delete this trip collection record (${c.route} - ${c.date})?\n\n• Inflow Collected: ${INR(c.total_collection)}\n• Trip Expenses: ${INR(c.total_expense)}\n\nThis will remove the entry from daily collections and recalculate the reports.`
+    });
+  };
+
+  const handleRequestDeleteWaybill = (waybillNumber, route, e) => {
+    if (e) e.stopPropagation();
+    setConfirmModal({
+      isOpen: true,
+      type: 'waybill',
+      id: waybillNumber,
+      title: 'Delete Waybill',
+      message: `Are you sure you want to permanently delete waybill ${waybillNumber}${route ? ` (${route})` : ''}?\nThis action cannot be undone.`
+    });
+  };
+
+  const handleExecuteConfirmDelete = async () => {
+    if (!confirmModal.id) return;
+    setActionLoading(true);
+    try {
+      if (confirmModal.type === 'collection') {
+        await deleteDailyCollection(confirmModal.id);
+        showAlert('Trip collection record deleted successfully', 'Success', 'success');
+        if (selectedCollectionDetails?.id === confirmModal.id) {
+          setSelectedCollectionDetails(null);
+        }
+      } else if (confirmModal.type === 'waybill') {
+        await deleteWaybill(confirmModal.id);
+        showAlert(`Waybill ${confirmModal.id} deleted successfully`, 'Success', 'success');
+      }
+      setConfirmModal({ isOpen: false, type: '', id: null, title: '', message: '' });
+      await loadData();
+    } catch (err) {
+      console.error('Delete failed:', err);
+      showAlert(err.response?.data?.error || err.message || 'Failed to delete record', 'Error', 'danger');
+    } finally {
+      setActionLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (reportType === 'company_statement' && companySearch.length > 1) {
@@ -460,7 +514,8 @@ export default function ReportsPage() {
                         <th className="px-5 py-3 text-right">UPI</th>
                         <th className="px-5 py-3 text-right">Credit</th>
                         <th className="px-5 py-3 text-right text-emerald-400 font-bold">Total Collected</th>
-                        <th className="px-5 py-3 w-10"></th>
+                        <th className="px-5 py-3 text-center w-28">Actions</th>
+                        <th className="px-5 py-3 w-8"></th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/5 text-white/80 font-medium">
@@ -482,6 +537,32 @@ export default function ReportsPage() {
                             <td className="px-5 py-4 text-right font-bold text-emerald-400 text-sm">
                               {INR(c.total_collection)}
                             </td>
+                            <td className="px-5 py-4 text-center" onClick={(e) => e.stopPropagation()}>
+                              <div className="flex items-center justify-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedCollectionDetails(c)}
+                                  className="px-2.5 py-1 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 border border-cyan-500/20 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                                  title="View Details"
+                                >
+                                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                  </svg>
+                                  View
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleRequestDeleteCollection(c, e)}
+                                  className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 text-xs transition-colors cursor-pointer"
+                                  title="Delete Record"
+                                >
+                                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                  </svg>
+                                </button>
+                              </div>
+                            </td>
                             <td className="px-5 py-4 text-slate-500">
                               <svg className={`w-4 h-4 transition-transform ${expandedRowId === c.id ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -490,23 +571,48 @@ export default function ReportsPage() {
                           </tr>
                           {expandedRowId === c.id && (
                             <tr className="bg-black/30">
-                              <td colSpan={8} className="px-5 py-4 border-l-4 border-emerald-500">
-                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                                  <div>
-                                    <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Total Trip Expense</span>
-                                    <span className="text-sm font-semibold text-rose-400">{INR(c.total_expense)}</span>
+                              <td colSpan={9} className="px-5 py-4 border-l-4 border-emerald-500">
+                                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 flex-1">
+                                    <div>
+                                      <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Total Trip Expense</span>
+                                      <span className="text-sm font-semibold text-rose-400">{INR(c.total_expense)}</span>
+                                    </div>
+                                    <div>
+                                      <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Net Day Balance</span>
+                                      <span className={`text-sm font-bold ${c.balance >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>{INR(c.balance)}</span>
+                                    </div>
+                                    <div>
+                                      <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Helper</span>
+                                      <span className="text-sm text-white/80">{c.helper || 'None assigned'}</span>
+                                    </div>
+                                    <div>
+                                      <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Collection Ref</span>
+                                      <span className="text-xs font-mono text-cyan-400">{c.id.slice(0, 8)}</span>
+                                    </div>
                                   </div>
-                                  <div>
-                                    <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Net Day Balance</span>
-                                    <span className={`text-sm font-bold ${c.balance >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>{INR(c.balance)}</span>
-                                  </div>
-                                  <div>
-                                    <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Helper</span>
-                                    <span className="text-sm text-white/80">{c.helper || 'None assigned'}</span>
-                                  </div>
-                                  <div>
-                                    <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Collection Ref</span>
-                                    <span className="text-xs font-mono text-cyan-400">{c.id.slice(0, 8)}</span>
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedCollectionDetails(c)}
+                                      className="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                                    >
+                                      View Full Breakdown
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => navigate('/daily-collections')}
+                                      className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/10 text-xs font-semibold transition-colors cursor-pointer"
+                                    >
+                                      Manage Collections
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => handleRequestDeleteCollection(c, e)}
+                                      className="px-3 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-400 border border-red-500/30 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                                    >
+                                      Delete Record
+                                    </button>
                                   </div>
                                 </div>
                               </td>
@@ -515,7 +621,7 @@ export default function ReportsPage() {
                         </React.Fragment>
                       ))}
                       {filteredCollections.length === 0 && (
-                        <tr><td colSpan={8} className="px-5 py-12 text-center text-slate-500">No collection records found.</td></tr>
+                        <tr><td colSpan={9} className="px-5 py-12 text-center text-slate-500">No collection records found.</td></tr>
                       )}
                     </tbody>
                   </table>
@@ -534,7 +640,7 @@ export default function ReportsPage() {
                         <th className="px-5 py-3">Payment Mode</th>
                         <th className="px-5 py-3 text-right text-emerald-400 font-bold">Amount Paid</th>
                         <th className="px-5 py-3">Status</th>
-                        <th className="px-5 py-3 w-10"></th>
+                        <th className="px-5 py-3 text-center w-32">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/5 text-white/80 font-medium">
@@ -559,12 +665,34 @@ export default function ReportsPage() {
                             </span>
                           </td>
                           <td className="px-5 py-4">
-                            <button
-                              onClick={() => handlePrintPdf(w.waybill_number)}
-                              className="px-2 py-1 rounded bg-white/5 hover:bg-white/15 text-[10px] font-semibold text-white border border-white/10"
-                            >
-                              PDF
-                            </button>
+                            <div className="flex items-center justify-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => navigate(`/waybills/${w.waybill_number}`)}
+                                className="px-2 py-1 rounded bg-cyan-500/10 hover:bg-cyan-500/20 text-[11px] font-semibold text-cyan-400 border border-cyan-500/20 transition-colors cursor-pointer"
+                                title="View Waybill"
+                              >
+                                View
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handlePrintPdf(w.waybill_number)}
+                                className="px-2 py-1 rounded bg-white/5 hover:bg-white/15 text-[11px] font-semibold text-white border border-white/10 transition-colors cursor-pointer"
+                                title="PDF Download"
+                              >
+                                PDF
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => handleRequestDeleteWaybill(w.waybill_number, w.route, e)}
+                                className="p-1 rounded bg-red-500/10 hover:bg-red-500/20 text-[11px] text-red-400 border border-red-500/20 transition-colors cursor-pointer"
+                                title="Delete Waybill"
+                              >
+                                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -588,7 +716,8 @@ export default function ReportsPage() {
                         <th className="px-5 py-3 text-right">Wages</th>
                         <th className="px-5 py-3 text-right">Advance/Other</th>
                         <th className="px-5 py-3 text-right text-rose-400 font-bold">Total Spent</th>
-                        <th className="px-5 py-3 w-10"></th>
+                        <th className="px-5 py-3 text-center w-28">Actions</th>
+                        <th className="px-5 py-3 w-8"></th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/5 text-white/80 font-medium">
@@ -611,6 +740,32 @@ export default function ReportsPage() {
                             <td className="px-5 py-4 text-right font-bold text-rose-400 text-sm">
                               {INR(c.total_expense)}
                             </td>
+                            <td className="px-5 py-4 text-center" onClick={(e) => e.stopPropagation()}>
+                              <div className="flex items-center justify-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedCollectionDetails(c)}
+                                  className="px-2.5 py-1 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 border border-cyan-500/20 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                                  title="View Details"
+                                >
+                                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                  </svg>
+                                  View
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleRequestDeleteCollection(c, e)}
+                                  className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 text-xs transition-colors cursor-pointer"
+                                  title="Delete Record"
+                                >
+                                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                  </svg>
+                                </button>
+                              </div>
+                            </td>
                             <td className="px-5 py-4 text-slate-500">
                               <svg className={`w-4 h-4 transition-transform ${expandedRowId === c.id ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -619,27 +774,45 @@ export default function ReportsPage() {
                           </tr>
                           {expandedRowId === c.id && (
                             <tr className="bg-black/30">
-                              <td colSpan={9} className="px-5 py-4 border-l-4 border-rose-500">
-                                <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
-                                  <div>
-                                    <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Driver Wage</span>
-                                    <span className="text-xs font-semibold text-white">{INR(c.driver_wage)}</span>
+                              <td colSpan={10} className="px-5 py-4 border-l-4 border-rose-500">
+                                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 flex-1">
+                                    <div>
+                                      <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Driver Wage</span>
+                                      <span className="text-xs font-semibold text-white">{INR(c.driver_wage)}</span>
+                                    </div>
+                                    <div>
+                                      <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Helper Wage</span>
+                                      <span className="text-xs font-semibold text-white">{INR(c.helper_wage)}</span>
+                                    </div>
+                                    <div>
+                                      <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Staff Advance</span>
+                                      <span className="text-xs font-semibold text-white">{INR(c.advance)}</span>
+                                    </div>
+                                    <div>
+                                      <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Other Operating Exp</span>
+                                      <span className="text-xs font-semibold text-white">{INR(c.other_expenses)}</span>
+                                    </div>
+                                    <div>
+                                      <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Trip Total Collected</span>
+                                      <span className="text-xs font-semibold text-emerald-400">{INR(c.total_collection)}</span>
+                                    </div>
                                   </div>
-                                  <div>
-                                    <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Helper Wage</span>
-                                    <span className="text-xs font-semibold text-white">{INR(c.helper_wage)}</span>
-                                  </div>
-                                  <div>
-                                    <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Staff Advance</span>
-                                    <span className="text-xs font-semibold text-white">{INR(c.advance)}</span>
-                                  </div>
-                                  <div>
-                                    <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Other Operating Exp</span>
-                                    <span className="text-xs font-semibold text-white">{INR(c.other_expenses)}</span>
-                                  </div>
-                                  <div>
-                                    <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Trip Total Collected</span>
-                                    <span className="text-xs font-semibold text-emerald-400">{INR(c.total_collection)}</span>
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedCollectionDetails(c)}
+                                      className="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                                    >
+                                      View Breakdown
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => handleRequestDeleteCollection(c, e)}
+                                      className="px-3 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-400 border border-red-500/30 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                                    >
+                                      Delete Record
+                                    </button>
                                   </div>
                                 </div>
                               </td>
@@ -648,7 +821,7 @@ export default function ReportsPage() {
                         </React.Fragment>
                       ))}
                       {filteredExpenses.length === 0 && (
-                        <tr><td colSpan={9} className="px-5 py-12 text-center text-slate-500">No expense records found.</td></tr>
+                        <tr><td colSpan={10} className="px-5 py-12 text-center text-slate-500">No expense records found.</td></tr>
                       )}
                     </tbody>
                   </table>
@@ -666,7 +839,8 @@ export default function ReportsPage() {
                         <th className="px-5 py-3 text-right text-rose-400">Total Spent (-)</th>
                         <th className="px-5 py-3 text-right font-bold">Net Balance</th>
                         <th className="px-5 py-3 text-center">Operating Margin</th>
-                        <th className="px-5 py-3 w-10"></th>
+                        <th className="px-5 py-3 text-center w-28">Actions</th>
+                        <th className="px-5 py-3 w-8"></th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/5 text-white/80 font-medium">
@@ -698,6 +872,32 @@ export default function ReportsPage() {
                                   {margin}%
                                 </span>
                               </td>
+                              <td className="px-5 py-4 text-center" onClick={(e) => e.stopPropagation()}>
+                                <div className="flex items-center justify-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedCollectionDetails(c)}
+                                    className="px-2.5 py-1 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 border border-cyan-500/20 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                                    title="View Details"
+                                  >
+                                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                    </svg>
+                                    View
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => handleRequestDeleteCollection(c, e)}
+                                    className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 text-xs transition-colors cursor-pointer"
+                                    title="Delete Record"
+                                  >
+                                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                    </svg>
+                                  </button>
+                                </div>
+                              </td>
                               <td className="px-5 py-4 text-slate-500">
                                 <svg className={`w-4 h-4 transition-transform ${expandedRowId === c.id ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -706,9 +906,9 @@ export default function ReportsPage() {
                             </tr>
                             {expandedRowId === c.id && (
                               <tr className="bg-black/30">
-                                <td colSpan={8} className="px-5 py-4 border-l-4 border-cyan-500">
-                                  <div className="flex flex-wrap items-center justify-between gap-4">
-                                    <div className="flex gap-6">
+                                <td colSpan={9} className="px-5 py-4 border-l-4 border-cyan-500">
+                                  <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                                    <div className="flex flex-wrap gap-6 flex-1">
                                       <div>
                                         <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Cash Inflow</span>
                                         <span className="text-xs text-white">{INR(c.cash_collection)}</span>
@@ -726,6 +926,22 @@ export default function ReportsPage() {
                                         <span className="text-xs text-white">{INR(c.vehicle_rent)}</span>
                                       </div>
                                     </div>
+                                    <div className="flex items-center gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() => setSelectedCollectionDetails(c)}
+                                        className="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/30 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                                      >
+                                        View Breakdown
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={(e) => handleRequestDeleteCollection(c, e)}
+                                        className="px-3 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-400 border border-red-500/30 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                                      >
+                                        Delete Record
+                                      </button>
+                                    </div>
                                   </div>
                                 </td>
                               </tr>
@@ -734,7 +950,7 @@ export default function ReportsPage() {
                         );
                       })}
                       {filteredCollections.length === 0 && (
-                        <tr><td colSpan={8} className="px-5 py-12 text-center text-slate-500">No balance records found.</td></tr>
+                        <tr><td colSpan={9} className="px-5 py-12 text-center text-slate-500">No balance records found.</td></tr>
                       )}
                     </tbody>
                   </table>
@@ -752,7 +968,8 @@ export default function ReportsPage() {
                         <th className="px-5 py-3">Delivery Status</th>
                         <th className="px-5 py-3">Payment</th>
                         <th className="px-5 py-3 text-right">Freight</th>
-                        <th className="px-5 py-3 w-10"></th>
+                        <th className="px-5 py-3 text-center w-32">Actions</th>
+                        <th className="px-5 py-3 w-8"></th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/5 text-white/80 font-medium">
@@ -781,6 +998,36 @@ export default function ReportsPage() {
                               </span>
                             </td>
                             <td className="px-5 py-4 text-right font-bold text-white">{INR(w.freight)}</td>
+                            <td className="px-5 py-4 text-center" onClick={(e) => e.stopPropagation()}>
+                              <div className="flex items-center justify-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => navigate(`/waybills/${w.waybill_number}`)}
+                                  className="px-2 py-1 rounded bg-cyan-500/10 hover:bg-cyan-500/20 text-[11px] font-semibold text-cyan-400 border border-cyan-500/20 transition-colors cursor-pointer"
+                                  title="View Waybill"
+                                >
+                                  View
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handlePrintPdf(w.waybill_number)}
+                                  className="px-2 py-1 rounded bg-white/5 hover:bg-white/15 text-[11px] font-semibold text-white border border-white/10 transition-colors cursor-pointer"
+                                  title="Download PDF"
+                                >
+                                  PDF
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleRequestDeleteWaybill(w.waybill_number, w.route, e)}
+                                  className="p-1 rounded bg-red-500/10 hover:bg-red-500/20 text-[11px] text-red-400 border border-red-500/20 transition-colors cursor-pointer"
+                                  title="Delete Waybill"
+                                >
+                                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                  </svg>
+                                </button>
+                              </div>
+                            </td>
                             <td className="px-5 py-4 text-slate-500">
                               <svg className={`w-4 h-4 transition-transform ${expandedRowId === w.waybill_number ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -789,7 +1036,7 @@ export default function ReportsPage() {
                           </tr>
                           {expandedRowId === w.waybill_number && (
                             <tr className="bg-black/30">
-                              <td colSpan={8} className="px-5 py-4 border-l-4 border-amber-500">
+                              <td colSpan={9} className="px-5 py-4 border-l-4 border-amber-500">
                                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                                   <div className="flex gap-8">
                                     <div>
@@ -801,9 +1048,27 @@ export default function ReportsPage() {
                                       <div className="text-sm text-white/80">{w.staff}</div>
                                     </div>
                                   </div>
-                                  <div className="flex gap-3">
-                                    <button onClick={() => handlePrintPdf(w.waybill_number)} className="px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-white border border-white/10 transition-colors cursor-pointer">
+                                  <div className="flex items-center gap-2">
+                                    <button 
+                                      type="button"
+                                      onClick={() => navigate(`/waybills/${w.waybill_number}`)} 
+                                      className="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-xs font-semibold text-cyan-300 border border-cyan-500/30 transition-colors cursor-pointer"
+                                    >
+                                      View Details
+                                    </button>
+                                    <button 
+                                      type="button"
+                                      onClick={() => handlePrintPdf(w.waybill_number)} 
+                                      className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-white border border-white/10 transition-colors cursor-pointer"
+                                    >
                                       View PDF
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => handleRequestDeleteWaybill(w.waybill_number, w.route, e)}
+                                      className="px-3 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-xs font-semibold text-red-400 border border-red-500/30 transition-colors cursor-pointer"
+                                    >
+                                      Delete Waybill
                                     </button>
                                   </div>
                                 </div>
@@ -813,7 +1078,7 @@ export default function ReportsPage() {
                         </React.Fragment>
                       ))}
                       {pendingWaybills.length === 0 && (
-                        <tr><td colSpan={8} className="px-5 py-12 text-center text-slate-500">No pending deliveries.</td></tr>
+                        <tr><td colSpan={9} className="px-5 py-12 text-center text-slate-500">No pending deliveries.</td></tr>
                       )}
                     </tbody>
                   </table>
@@ -831,7 +1096,8 @@ export default function ReportsPage() {
                         <th className="px-5 py-3">Status</th>
                         <th className="px-5 py-3">Payment</th>
                         <th className="px-5 py-3 text-right">Freight</th>
-                        <th className="px-5 py-3 w-10"></th>
+                        <th className="px-5 py-3 text-center w-32">Actions</th>
+                        <th className="px-5 py-3 w-8"></th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/5 text-white/80 font-medium">
@@ -860,6 +1126,36 @@ export default function ReportsPage() {
                               </span>
                             </td>
                             <td className="px-5 py-4 text-right font-bold text-white">{INR(w.freight)}</td>
+                            <td className="px-5 py-4 text-center" onClick={(e) => e.stopPropagation()}>
+                              <div className="flex items-center justify-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => navigate(`/waybills/${w.waybill_number}`)}
+                                  className="px-2 py-1 rounded bg-cyan-500/10 hover:bg-cyan-500/20 text-[11px] font-semibold text-cyan-400 border border-cyan-500/20 transition-colors cursor-pointer"
+                                  title="View Waybill"
+                                >
+                                  View
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handlePrintPdf(w.waybill_number)}
+                                  className="px-2 py-1 rounded bg-white/5 hover:bg-white/15 text-[11px] font-semibold text-white border border-white/10 transition-colors cursor-pointer"
+                                  title="Download PDF"
+                                >
+                                  PDF
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleRequestDeleteWaybill(w.waybill_number, w.route, e)}
+                                  className="p-1 rounded bg-red-500/10 hover:bg-red-500/20 text-[11px] text-red-400 border border-red-500/20 transition-colors cursor-pointer"
+                                  title="Delete Waybill"
+                                >
+                                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                  </svg>
+                                </button>
+                              </div>
+                            </td>
                             <td className="px-5 py-4 text-slate-500">
                               <svg className={`w-4 h-4 transition-transform ${expandedRowId === w.waybill_number ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -868,7 +1164,7 @@ export default function ReportsPage() {
                           </tr>
                           {expandedRowId === w.waybill_number && (
                             <tr className="bg-black/30">
-                              <td colSpan={8} className="px-5 py-4 border-l-4 border-cyan-500">
+                              <td colSpan={9} className="px-5 py-4 border-l-4 border-cyan-500">
                                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                                   <div className="flex gap-8">
                                     <div>
@@ -880,9 +1176,27 @@ export default function ReportsPage() {
                                       <div className="text-sm text-white/80">{w.staff}</div>
                                     </div>
                                   </div>
-                                  <div className="flex gap-3">
-                                    <button onClick={() => handlePrintPdf(w.waybill_number)} className="px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-white border border-white/10 transition-colors cursor-pointer">
+                                  <div className="flex items-center gap-2">
+                                    <button 
+                                      type="button"
+                                      onClick={() => navigate(`/waybills/${w.waybill_number}`)} 
+                                      className="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-xs font-semibold text-cyan-300 border border-cyan-500/30 transition-colors cursor-pointer"
+                                    >
+                                      View Details
+                                    </button>
+                                    <button 
+                                      type="button"
+                                      onClick={() => handlePrintPdf(w.waybill_number)} 
+                                      className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-white border border-white/10 transition-colors cursor-pointer"
+                                    >
                                       View PDF
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => handleRequestDeleteWaybill(w.waybill_number, w.route, e)}
+                                      className="px-3 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-xs font-semibold text-red-400 border border-red-500/30 transition-colors cursor-pointer"
+                                    >
+                                      Delete Waybill
                                     </button>
                                   </div>
                                 </div>
@@ -892,7 +1206,7 @@ export default function ReportsPage() {
                         </React.Fragment>
                       ))}
                       {filteredWaybills.length === 0 && (
-                        <tr><td colSpan={8} className="px-5 py-12 text-center text-slate-500">No waybills found.</td></tr>
+                        <tr><td colSpan={9} className="px-5 py-12 text-center text-slate-500">No waybills found.</td></tr>
                       )}
                     </tbody>
                   </table>
@@ -951,6 +1265,186 @@ export default function ReportsPage() {
         </>
         )}
       </div>
+
+      {/* View Collection Details Modal */}
+      {selectedCollectionDetails && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fadeIn">
+          <div className="bg-slate-900 border border-slate-700/80 rounded-2xl w-full max-w-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+            {/* Modal Header */}
+            <div className="p-6 border-b border-white/10 flex items-center justify-between bg-black/40">
+              <div>
+                <div className="flex items-center gap-3">
+                  <span className="text-lg font-bold text-white">Trip Collection Details</span>
+                  <span className="text-xs px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 font-semibold border border-cyan-500/30">
+                    {selectedCollectionDetails.date}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-400 mt-1 flex items-center gap-2">
+                  <span>Route: <strong className="text-white">{selectedCollectionDetails.route}</strong></span>
+                  <span>•</span>
+                  <span>Driver: <strong className="text-white">{selectedCollectionDetails.driver}</strong></span>
+                  {selectedCollectionDetails.vehicle && (
+                    <>
+                      <span>•</span>
+                      <span>Vehicle: <strong className="text-white">{selectedCollectionDetails.vehicle}</strong></span>
+                    </>
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedCollectionDetails(null)}
+                className="text-slate-400 hover:text-white p-2 rounded-xl bg-white/5 hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-6 overflow-y-auto space-y-6">
+              {/* KPI Tiles */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
+                  <span className="text-[11px] uppercase tracking-wider font-bold text-emerald-400 block mb-1">Total Collected</span>
+                  <span className="text-2xl font-bold text-emerald-400">{INR(selectedCollectionDetails.total_collection)}</span>
+                </div>
+                <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20">
+                  <span className="text-[11px] uppercase tracking-wider font-bold text-rose-400 block mb-1">Total Spent</span>
+                  <span className="text-2xl font-bold text-rose-400">{INR(selectedCollectionDetails.total_expense)}</span>
+                </div>
+                <div className={`p-4 rounded-xl border ${selectedCollectionDetails.balance >= 0 ? 'bg-cyan-500/10 border-cyan-500/20' : 'bg-red-500/10 border-red-500/20'}`}>
+                  <span className="text-[11px] uppercase tracking-wider font-bold text-slate-300 block mb-1">Net Balance</span>
+                  <span className={`text-2xl font-bold ${selectedCollectionDetails.balance >= 0 ? 'text-cyan-300' : 'text-red-400'}`}>
+                    {selectedCollectionDetails.balance >= 0 ? '+' : ''}{INR(selectedCollectionDetails.balance)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Breakdown Tables */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                {/* Collections Inflow */}
+                <div className="bg-black/40 rounded-xl p-4 border border-white/5 space-y-3">
+                  <h4 className="text-xs font-bold text-emerald-400 uppercase tracking-wider flex items-center justify-between">
+                    <span>Collection Inflow</span>
+                    <span className="text-[10px] text-white/50">Receipts</span>
+                  </h4>
+                  <div className="space-y-2 text-xs divide-y divide-white/5">
+                    <div className="flex justify-between items-center pt-2">
+                      <span className="text-slate-400">Cash Collection</span>
+                      <span className="font-semibold text-white">{INR(selectedCollectionDetails.cash_collection)}</span>
+                    </div>
+                    <div className="flex justify-between items-center pt-2">
+                      <span className="text-slate-400">UPI / Online</span>
+                      <span className="font-semibold text-white">{INR(selectedCollectionDetails.upi_collection)}</span>
+                    </div>
+                    <div className="flex justify-between items-center pt-2">
+                      <span className="text-slate-400">Credit Collection</span>
+                      <span className="font-semibold text-white">{INR(selectedCollectionDetails.credit_collection)}</span>
+                    </div>
+                    <div className="flex justify-between items-center pt-2 font-bold text-emerald-400">
+                      <span>Sum Inflow</span>
+                      <span>{INR(selectedCollectionDetails.total_collection)}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Operating Outflow */}
+                <div className="bg-black/40 rounded-xl p-4 border border-white/5 space-y-3">
+                  <h4 className="text-xs font-bold text-rose-400 uppercase tracking-wider flex items-center justify-between">
+                    <span>Trip Operating Outflow</span>
+                    <span className="text-[10px] text-white/50">Expenses</span>
+                  </h4>
+                  <div className="space-y-2 text-xs divide-y divide-white/5">
+                    <div className="flex justify-between items-center pt-2">
+                      <span className="text-slate-400">Fuel Expense</span>
+                      <span className="font-semibold text-white">{INR(selectedCollectionDetails.fuel_expense)}</span>
+                    </div>
+                    <div className="flex justify-between items-center pt-2">
+                      <span className="text-slate-400">Vehicle Rent</span>
+                      <span className="font-semibold text-white">{INR(selectedCollectionDetails.vehicle_rent)}</span>
+                    </div>
+                    <div className="flex justify-between items-center pt-2">
+                      <span className="text-slate-400">Driver Wage</span>
+                      <span className="font-semibold text-white">{INR(selectedCollectionDetails.driver_wage)}</span>
+                    </div>
+                    <div className="flex justify-between items-center pt-2">
+                      <span className="text-slate-400">Helper Wage</span>
+                      <span className="font-semibold text-white">{INR(selectedCollectionDetails.helper_wage)}</span>
+                    </div>
+                    <div className="flex justify-between items-center pt-2">
+                      <span className="text-slate-400">Staff Advance</span>
+                      <span className="font-semibold text-white">{INR(selectedCollectionDetails.advance)}</span>
+                    </div>
+                    <div className="flex justify-between items-center pt-2">
+                      <span className="text-slate-400">Other Expenses</span>
+                      <span className="font-semibold text-white">{INR(selectedCollectionDetails.other_expenses)}</span>
+                    </div>
+                    <div className="flex justify-between items-center pt-2 font-bold text-rose-400">
+                      <span>Sum Outflow</span>
+                      <span>{INR(selectedCollectionDetails.total_expense)}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Ref / Meta info */}
+              <div className="p-3 bg-white/5 rounded-xl text-xs text-slate-400 flex flex-wrap items-center justify-between gap-2">
+                <span>Record ID: <code className="text-cyan-400 font-mono">{selectedCollectionDetails.id}</code></span>
+                <span>Helper: <strong className="text-slate-200">{selectedCollectionDetails.helper || 'None'}</strong></span>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-5 border-t border-white/10 bg-black/40 flex flex-wrap items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  const c = selectedCollectionDetails;
+                  handleRequestDeleteCollection(c);
+                }}
+                className="px-4 py-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-red-400 border border-red-500/30 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+                Delete Record
+              </button>
+
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => navigate('/daily-collections')}
+                  className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/10 text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  Daily Collections Page →
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedCollectionDetails(null)}
+                  className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs transition-colors cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation Modal */}
+      <ConfirmModal
+        isOpen={confirmModal.isOpen}
+        title={confirmModal.title}
+        message={confirmModal.message}
+        type="danger"
+        isAlert={false}
+        confirmText={actionLoading ? 'Deleting...' : 'Delete'}
+        cancelText="Cancel"
+        onConfirm={handleExecuteConfirmDelete}
+        onCancel={() => setConfirmModal({ isOpen: false, type: '', id: null, title: '', message: '' })}
+      />
 
       <ConfirmModal
         isOpen={alertModal.isOpen}
