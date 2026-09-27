@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { getWaybill, updateWaybill } from '../api/waybillApi';
 import CompanyAutocomplete from '../components/CompanyAutocomplete';
 import ConfirmModal from '../components/common/ConfirmModal';
+import AutoResizingTextarea from '../components/common/AutoResizingTextarea';
 
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -292,9 +293,15 @@ export default function EditBookingPage() {
           </div>
           <div className="mt-4">
             <Field label="Pickup Address" required error={errors.consignor_address}>
-              <textarea name="consignor_address" value={form.consignor_address} onChange={handleChange}
-                rows={2} placeholder="Full pickup address"
-                className={`${inputCls(errors.consignor_address)} resize-none`} />
+              <AutoResizingTextarea
+                name="consignor_address"
+                value={form.consignor_address}
+                onChange={handleChange}
+                minRows={2}
+                minHeight={64}
+                placeholder="Full pickup address"
+                className={inputCls(errors.consignor_address)}
+              />
             </Field>
           </div>
           <div className="mt-4">
@@ -355,9 +362,15 @@ export default function EditBookingPage() {
           </div>
           <div className="mt-4">
             <Field label="Address" required error={errors.consignee_address}>
-              <textarea name="consignee_address" value={form.consignee_address} onChange={handleChange}
-                rows={2} placeholder="Full delivery address"
-                className={`${inputCls(errors.consignee_address)} resize-none`} />
+              <AutoResizingTextarea
+                name="consignee_address"
+                value={form.consignee_address}
+                onChange={handleChange}
+                minRows={2}
+                minHeight={64}
+                placeholder="Full delivery address"
+                className={inputCls(errors.consignee_address)}
+              />
             </Field>
           </div>
           <div className="mt-4">
@@ -390,9 +403,15 @@ export default function EditBookingPage() {
           </div>
           <div className="mt-4">
             <Field label="Description">
-              <textarea name="description" value={form.description} onChange={handleChange}
-                rows={2} placeholder="Contents, special instructions…"
-                className={`${inputCls()} resize-none`} />
+              <AutoResizingTextarea
+                name="description"
+                value={form.description}
+                onChange={handleChange}
+                minRows={2}
+                minHeight={64}
+                placeholder="Contents, special instructions…"
+                className={inputCls()}
+              />
             </Field>
           </div>
         </Section>
