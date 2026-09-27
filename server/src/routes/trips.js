@@ -59,6 +59,240 @@ async function resequenceStops(tx, tripId) {
   }
 }
 
+// ─── Synchronize Trip with DailyCollection and Waybills ───────────────────────
+async function syncTripWithDailyCollection(tx, tripId, userId = null) {
+  const trip = await tx.trip.findUnique({
+    where: { id: tripId },
+    include: {
+      driver: true,
+      helper: true,
+      vehicle: true,
+      stops: {
+        orderBy: { sequence: 'asc' },
+        include: {
+          items: {
+            include: {
+              waybill: {
+                include: { payment: true }
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+
+  if (!trip) return null;
+
+  // Collect all unique waybills attached to this trip's stops
+  const waybills = [];
+  const seenWbIds = new Set();
+  for (const stop of trip.stops) {
+    for (const item of (stop.items || [])) {
+      if (item.waybill && !seenWbIds.has(item.waybill.id)) {
+        seenWbIds.add(item.waybill.id);
+        waybills.push(item.waybill);
+      }
+    }
+  }
+
+  // Calculate collections from waybills
+  let cash_collection = 0;
+  let upi_collection = 0;
+  let credit_collection = 0;
+
+  for (const wb of waybills) {
+    const total = parseFloat(wb.grand_total || 0);
+    const mode = (wb.payment_mode || '').toLowerCase();
+    if (mode === 'topay' || mode === 'to_pay' || mode === 'cash') {
+      cash_collection += total;
+    } else if (mode === 'upi') {
+      upi_collection += total;
+    } else if (mode === 'credit') {
+      credit_collection += total;
+    } else if (mode === 'paid') {
+      const pMethod = (wb.payment?.payment_method || '').toLowerCase();
+      if (pMethod === 'upi') {
+        upi_collection += total;
+      } else {
+        cash_collection += total;
+      }
+    }
+  }
+
+  const total_collection = cash_collection + upi_collection + credit_collection;
+
+  // Find existing DailyCollection via waybill link or vehicle/staff/date
+  let dc = null;
+  const linkedWb = waybills.find(w => w.daily_collection_id);
+  if (linkedWb && linkedWb.daily_collection_id) {
+    dc = await tx.dailyCollection.findUnique({
+      where: { id: linkedWb.daily_collection_id }
+    });
+  }
+
+  if (!dc) {
+    dc = await tx.dailyCollection.findFirst({
+      where: {
+        date: trip.trip_date,
+        vehicle_id: trip.vehicle_id,
+        staff_id: trip.driver_id
+      }
+    });
+  }
+
+  if (!dc) {
+    dc = await tx.dailyCollection.create({
+      data: {
+        date: trip.trip_date,
+        staff_id: trip.driver_id,
+        helper_id: trip.helper_id || null,
+        vehicle_id: trip.vehicle_id,
+        route: trip.district || 'Trip Route',
+        start_km: 0,
+        end_km: 0,
+        total_km: 0,
+        fuel_expense_cash: 0,
+        fuel_expense_owner: 0,
+        vehicle_rent: 0,
+        driver_wage: 0,
+        helper_wage: 0,
+        advance: 0,
+        other_expenses: 0,
+        cash_collection,
+        upi_collection,
+        credit_collection,
+        total_collection,
+        total_expense: 0,
+        balance: total_collection,
+        waybills: {
+          connect: waybills.map(w => ({ id: w.id }))
+        }
+      }
+    });
+  } else {
+    // Unlink any waybill previously connected to this daily collection that is no longer on this trip
+    await tx.waybill.updateMany({
+      where: {
+        daily_collection_id: dc.id,
+        id: { notIn: Array.from(seenWbIds) }
+      },
+      data: { daily_collection_id: null }
+    });
+
+    const expensesSum =
+      parseFloat(dc.fuel_expense_cash || 0) +
+      parseFloat(dc.vehicle_rent || 0) +
+      parseFloat(dc.driver_wage || 0) +
+      parseFloat(dc.helper_wage || 0) +
+      parseFloat(dc.advance || 0) +
+      parseFloat(dc.other_expenses || 0);
+
+    dc = await tx.dailyCollection.update({
+      where: { id: dc.id },
+      data: {
+        date: trip.trip_date,
+        staff_id: trip.driver_id,
+        helper_id: trip.helper_id || null,
+        vehicle_id: trip.vehicle_id,
+        route: trip.district || dc.route,
+        cash_collection,
+        upi_collection,
+        credit_collection,
+        total_collection,
+        balance: total_collection - expensesSum,
+        waybills: {
+          set: waybills.map(w => ({ id: w.id }))
+        }
+      }
+    });
+  }
+
+  // Set daily_collection_id on all waybills attached to this trip
+  if (waybills.length > 0) {
+    await tx.waybill.updateMany({
+      where: { id: { in: Array.from(seenWbIds) } },
+      data: { daily_collection_id: dc.id }
+    });
+  }
+
+  // Handle Trip Status changes
+  if (trip.status === 'completed') {
+    if (waybills.length > 0) {
+      await tx.waybill.updateMany({
+        where: { id: { in: Array.from(seenWbIds) } },
+        data: { status: 'delivered' }
+      });
+
+      await tx.payment.updateMany({
+        where: {
+          waybill_id: { in: Array.from(seenWbIds) },
+          status: 'pending'
+        },
+        data: {
+          status: 'paid',
+          paid_date: trip.trip_date,
+          payment_method: 'CASH'
+        }
+      });
+
+      if (userId) {
+        for (const wb of waybills) {
+          if (wb.status !== 'delivered') {
+            try {
+              await tx.parcelTracking.create({
+                data: {
+                  waybill_id: wb.id,
+                  status: 'delivered',
+                  location: trip.district || null,
+                  remarks: `Delivered via trip ${trip.vehicle?.vehicle_number || ''}`,
+                  updated_by: userId,
+                  timestamp: trip.trip_date || new Date()
+                }
+              });
+            } catch (e) {
+              console.warn('[syncTrip] tracking error:', e.message);
+            }
+          }
+        }
+      }
+    }
+  } else if (trip.status === 'in_progress') {
+    if (waybills.length > 0) {
+      await tx.waybill.updateMany({
+        where: {
+          id: { in: Array.from(seenWbIds) },
+          status: { in: ['booked', 'loaded'] }
+        },
+        data: { status: 'in_transit' }
+      });
+
+      if (userId) {
+        for (const wb of waybills) {
+          if (wb.status === 'booked' || wb.status === 'loaded') {
+            try {
+              await tx.parcelTracking.create({
+                data: {
+                  waybill_id: wb.id,
+                  status: 'in_transit',
+                  location: trip.district || null,
+                  remarks: `In transit on vehicle ${trip.vehicle?.vehicle_number || ''}`,
+                  updated_by: userId,
+                  timestamp: trip.trip_date || new Date()
+                }
+              });
+            } catch (e) {
+              console.warn('[syncTrip] tracking error:', e.message);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return dc;
+}
+
 // ─── GET /api/trips/badge-counts — sidebar badge data ─────────────────────────
 // Returns: { unassigned: N, draftTrips: N }
 // unassigned = waybills not yet on any trip (stop_item === null)
@@ -347,17 +581,21 @@ router.get('/:id', requireRole('admin', 'staff'), async (req, res) => {
 router.put('/:id', requireRole('admin', 'staff'), async (req, res) => {
   const { vehicle_id, driver_id, helper_id, trip_date, district, status } = req.body;
   try {
-    const trip = await prisma.trip.update({
-      where: { id: req.params.id },
-      data: {
-        ...(vehicle_id ? { vehicle_id } : {}),
-        ...(driver_id  ? { driver_id  } : {}),
-        ...(helper_id !== undefined ? { helper_id: helper_id || null } : {}),
-        ...(trip_date  ? { trip_date: new Date(trip_date) } : {}),
-        ...(district   ? { district: district.trim() } : {}),
-        ...(status     ? { status } : {})
-      },
-      include: TRIP_INCLUDE
+    const trip = await prisma.$transaction(async (tx) => {
+      const updated = await tx.trip.update({
+        where: { id: req.params.id },
+        data: {
+          ...(vehicle_id ? { vehicle_id } : {}),
+          ...(driver_id  ? { driver_id  } : {}),
+          ...(helper_id !== undefined ? { helper_id: helper_id || null } : {}),
+          ...(trip_date  ? { trip_date: new Date(trip_date) } : {}),
+          ...(district   ? { district: district.trim() } : {}),
+          ...(status     ? { status } : {})
+        },
+        include: TRIP_INCLUDE
+      });
+      await syncTripWithDailyCollection(tx, req.params.id, req.user?.id);
+      return tx.trip.findUnique({ where: { id: req.params.id }, include: TRIP_INCLUDE });
     });
     return res.json({ trip });
   } catch (err) {
@@ -369,8 +607,36 @@ router.put('/:id', requireRole('admin', 'staff'), async (req, res) => {
 // DELETE /api/trips/:id
 router.delete('/:id', requireRole('admin'), async (req, res) => {
   try {
-    // Cascade via Prisma: stops + items deleted automatically
-    await prisma.trip.delete({ where: { id: req.params.id } });
+    const trip = await prisma.trip.findUnique({
+      where: { id: req.params.id },
+      include: { stops: { include: { items: true } } }
+    });
+    if (trip) {
+      const wbIds = [];
+      for (const s of trip.stops) {
+        for (const item of (s.items || [])) {
+          if (item.waybill_id) wbIds.push(item.waybill_id);
+        }
+      }
+      if (wbIds.length > 0) {
+        const sampleWb = await prisma.waybill.findFirst({ where: { id: { in: wbIds }, daily_collection_id: { not: null } } });
+        if (sampleWb?.daily_collection_id) {
+          await prisma.waybill.updateMany({
+            where: { id: { in: wbIds } },
+            data: { daily_collection_id: null }
+          });
+          const remainingWbs = await prisma.waybill.count({ where: { daily_collection_id: sampleWb.daily_collection_id } });
+          if (remainingWbs === 0) {
+            const dc = await prisma.dailyCollection.findUnique({ where: { id: sampleWb.daily_collection_id } });
+            if (dc && Number(dc.total_expense || 0) === 0) {
+              await prisma.dailyCollection.delete({ where: { id: sampleWb.daily_collection_id } });
+            }
+          }
+        }
+      }
+      // Cascade via Prisma: stops + items deleted automatically
+      await prisma.trip.delete({ where: { id: req.params.id } });
+    }
     return res.json({ message: 'Trip deleted' });
   } catch (err) {
     console.error('[trips:delete]', err);
@@ -441,6 +707,7 @@ router.post('/:id/add-waybill', requireRole('admin', 'staff'), async (req, res) 
       await tx.stopItem.create({ data: { stop_id: pickupStop.id, waybill_id: waybillId, weight: itemWeight } });
 
       await resequenceStops(tx, req.params.id);
+      await syncTripWithDailyCollection(tx, req.params.id, req.user?.id);
       return tx.trip.findUnique({ where: { id: req.params.id }, include: TRIP_INCLUDE });
     });
 
@@ -492,12 +759,27 @@ router.delete('/:id/stops/:stopId', requireRole('admin', 'staff'), async (req, r
     const trip = await prisma.$transaction(async (tx) => {
       await tx.stop.delete({ where: { id: req.params.stopId } }); // cascades StopItems
       await resequenceStops(tx, req.params.id);
+      await syncTripWithDailyCollection(tx, req.params.id, req.user?.id);
       return tx.trip.findUnique({ where: { id: req.params.id }, include: TRIP_INCLUDE });
     });
     return res.json({ trip });
   } catch (err) {
     console.error('[trips:remove-stop]', err);
     return res.status(500).json({ error: 'Failed to remove stop' });
+  }
+});
+
+// POST /api/trips/sync-all
+router.post('/sync-all', requireRole('admin', 'staff'), async (req, res) => {
+  try {
+    const trips = await prisma.trip.findMany({ select: { id: true } });
+    for (const t of trips) {
+      await syncTripWithDailyCollection(prisma, t.id, req.user?.id);
+    }
+    return res.json({ success: true, count: trips.length });
+  } catch (err) {
+    console.error('[trips:sync-all]', err);
+    return res.status(500).json({ error: 'Failed to sync all trips' });
   }
 });
 

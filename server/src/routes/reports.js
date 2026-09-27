@@ -912,7 +912,7 @@ router.get('/vehicles/:id', async (req, res) => {
     // 1. Collections history
     const collections = await prisma.dailyCollection.findMany({
       where: { vehicle_id: id },
-      include: { driver: true },
+      include: { staff: true },
       orderBy: { date: 'desc' }
     });
 
@@ -932,7 +932,7 @@ router.get('/vehicles/:id', async (req, res) => {
       },
       collections: collections.map(c => ({
         date: formatDate(c.date),
-        driver_name: c.driver?.name || 'N/A',
+        driver_name: c.staff?.name || 'N/A',
         total_collection: Number(c.total_collection),
         fuel_expense: Number(c.fuel_expense_cash || 0) + Number(c.fuel_expense_owner || 0),
         driver_wage: Number(c.driver_wage),

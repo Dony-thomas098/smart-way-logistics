@@ -333,23 +333,26 @@ model DailyCollection {
   vehicle_id       String
   vehicle          Vehicle  @relation(fields: [vehicle_id], references: [id], onDelete: Cascade)
   route            String
-  start_km         Int
-  end_km           Int
-  total_km         Int
+  start_km         Int      @default(0)
+  end_km           Int      @default(0)
+  total_km         Int      @default(0)
   fuel_expense_cash  Decimal  @db.Decimal(10, 2) @default(0.00)
   fuel_expense_owner Decimal  @db.Decimal(10, 2) @default(0.00)
-  vehicle_rent     Decimal  @db.Decimal(10, 2)
-  driver_wage      Decimal  @db.Decimal(10, 2)
-  helper_wage      Decimal  @db.Decimal(10, 2)
-  advance          Decimal  @db.Decimal(10, 2)
-  other_expenses   Decimal  @db.Decimal(10, 2)
-  cash_collection  Decimal  @db.Decimal(10, 2)
-  upi_collection   Decimal  @db.Decimal(10, 2)
-  credit_collection Decimal @db.Decimal(10, 2)
-  total_collection Decimal  @db.Decimal(10, 2)
-  total_expense    Decimal  @db.Decimal(10, 2)
-  balance          Decimal  @db.Decimal(10, 2)
+  vehicle_rent     Decimal  @db.Decimal(10, 2) @default(0.00)
+  driver_wage      Decimal  @db.Decimal(10, 2) @default(0.00)
+  helper_wage      Decimal  @db.Decimal(10, 2) @default(0.00)
+  advance          Decimal  @db.Decimal(10, 2) @default(0.00)
+  other_expenses   Decimal  @db.Decimal(10, 2) @default(0.00)
+  cash_collection  Decimal  @db.Decimal(10, 2) @default(0.00)
+  upi_collection   Decimal  @db.Decimal(10, 2) @default(0.00)
+  credit_collection Decimal @db.Decimal(10, 2) @default(0.00)
+  total_collection Decimal  @db.Decimal(10, 2) @default(0.00)
+  total_expense    Decimal  @db.Decimal(10, 2) @default(0.00)
+  balance          Decimal  @db.Decimal(10, 2) @default(0.00)
   created_at       DateTime @default(now())
+
+  trip_id          String?  @unique
+  trip             Trip?    @relation(fields: [trip_id], references: [id], onDelete: SetNull)
 
   waybills         Waybill[]
 
@@ -387,6 +390,7 @@ model Trip {
   created_at DateTime   @default(now())
 
   stops Stop[]
+  daily_collection DailyCollection?
 
   @@index([trip_date])
   @@index([status])
