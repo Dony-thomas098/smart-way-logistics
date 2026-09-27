@@ -49,6 +49,11 @@ async function resequenceStops(tx, tripId) {
     orderBy: { sequence: 'asc' },
     select: { id: true }
   });
+  // Phase 1: assign temporary high sequence numbers to avoid unique constraint collision
+  for (let i = 0; i < stops.length; i++) {
+    await tx.stop.update({ where: { id: stops[i].id }, data: { sequence: 10000 + i } });
+  }
+  // Phase 2: assign final 1..n sequence numbers
   for (let i = 0; i < stops.length; i++) {
     await tx.stop.update({ where: { id: stops[i].id }, data: { sequence: i + 1 } });
   }
@@ -401,22 +406,31 @@ router.post('/:id/add-waybill', requireRole('admin', 'staff'), async (req, res) 
 
       // Helper: find or create a stop for a given (location, role)
       async function findOrCreateStop(location, role) {
-        const existing = stops.find(
+        const currentStops = await tx.stop.findMany({
+          where: { trip_id: req.params.id },
+          orderBy: { sequence: 'asc' }
+        });
+
+        const existing = currentStops.find(
           s => s.role === role && locMatch(s.location, location)
         );
         if (existing) return existing;
 
         // Determine where to insert
         if (role === 'pickup') {
-          const firstDrop = stops.find(s => s.role === 'drop');
-          const seq = firstDrop ? firstDrop.sequence : (stops.length + 1);
-          // Shift all stops at seq+ up by 1
-          for (const s of stops.filter(st => st.sequence >= seq)) {
+          const firstDrop = currentStops.find(s => s.role === 'drop');
+          const seq = firstDrop ? firstDrop.sequence : (currentStops.length + 1);
+          // Shift all stops at seq+ up by 1 using two-phase update to prevent @@unique([trip_id, sequence]) collisions
+          const toShift = currentStops.filter(st => st.sequence >= seq).sort((a, b) => b.sequence - a.sequence);
+          for (const s of toShift) {
+            await tx.stop.update({ where: { id: s.id }, data: { sequence: s.sequence + 10000 } });
+          }
+          for (const s of toShift) {
             await tx.stop.update({ where: { id: s.id }, data: { sequence: s.sequence + 1 } });
           }
           return tx.stop.create({ data: { trip_id: req.params.id, location, role, sequence: seq } });
         } else {
-          const maxSeq = stops.reduce((m, s) => Math.max(m, s.sequence), 0);
+          const maxSeq = currentStops.reduce((m, s) => Math.max(m, s.sequence), 0);
           return tx.stop.create({ data: { trip_id: req.params.id, location, role, sequence: maxSeq + 1 } });
         }
       }
@@ -425,23 +439,6 @@ router.post('/:id/add-waybill', requireRole('admin', 'staff'), async (req, res) 
       const dropStop   = await findOrCreateStop(dropLoc,   'drop');
 
       await tx.stopItem.create({ data: { stop_id: pickupStop.id, waybill_id: waybillId, weight: itemWeight } });
-      // Note: each waybill goes into ONE pickup stop and ONE drop stop
-      // The StopItem is only on the pickup stop — the drop is represented by the stop itself
-      // Actually per spec: StopItem references one waybill per StopItem; we need items on BOTH stops
-      // Correction: the spec says StopItem{stop_id, waybill_id, weight} — waybill appears in both pickup and drop stops
-      // But waybill_id is @unique on StopItem — so each waybill can only be in ONE stop.
-      // Resolution: StopItem lives on the PICKUP stop. Drop stops list their items derived from the same waybills
-      // that will drop at that location. We only create one StopItem per waybill (on the pickup stop).
-      // The drop stop association is implied by the waybill's to_location matching the drop stop location.
-      // This also means peakLoad works: +weight at pickup stop, -weight at drop stop (by matching to_location).
-
-      // Re-associate drop: we DON'T create a second StopItem. The drop stop will infer its items
-      // from waybills whose to_location matches. The client computeRunningLoad already accounts for this
-      // by summing items on pickup stops and subtracting on drop stops.
-
-      // For now: only create the pickup StopItem (waybill_id unique constraint).
-      // If we need items on drop too, we'd need to remove the @unique or use a different join table.
-      // For v1, only pickup stops carry StopItems; drop stops are structural.
 
       await resequenceStops(tx, req.params.id);
       return tx.trip.findUnique({ where: { id: req.params.id }, include: TRIP_INCLUDE });
@@ -450,7 +447,7 @@ router.post('/:id/add-waybill', requireRole('admin', 'staff'), async (req, res) 
     return res.json({ trip });
   } catch (err) {
     console.error('[trips:add-waybill]', err);
-    return res.status(500).json({ error: 'Failed to add waybill to trip' });
+    return res.status(500).json({ error: err.message || 'Failed to add waybill to trip' });
   }
 });
 

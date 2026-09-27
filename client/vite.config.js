@@ -11,6 +11,9 @@ export default defineConfig({
   server: {
     port: 5173,
     allowedHosts: true,
+    watch: {
+      ignored: ['**/dist/**', '**/.git/**', '**/node_modules/**'],
+    },
     proxy: {
       '/api': {
         target: 'http://localhost:3001',
