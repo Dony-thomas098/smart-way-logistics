@@ -6,13 +6,12 @@ export default function CompanyAutocomplete({
   value,
   onChange,
   onSelectCompany,
-  placeholder = 'Search or enter business name...',
+  placeholder = 'Search business name...',
   className = '',
   error,
-  partyType = 'business' // 'consignor' | 'consignee' | 'business'
+  partyType = 'business'
 }) {
   const [searchTerm, setSearchTerm] = useState(value || '');
-  const [allCompanies, setAllCompanies] = useState([]);
   const [filteredResults, setFilteredResults] = useState([]);
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -40,16 +39,20 @@ export default function CompanyAutocomplete({
     };
   }, []);
 
-  // Fetch companies list from server
+  // Fetch companies list from server matching query
   const fetchCompanies = async (query = '') => {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      setFilteredResults([]);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     try {
-      const data = await getCompanies({ search: query });
+      const data = await getCompanies({ search: trimmed });
       if (Array.isArray(data)) {
         setFilteredResults(data);
-        if (!query) {
-          setAllCompanies(data);
-        }
       }
     } catch (err) {
       console.error('Failed to fetch businesses:', err);
@@ -60,29 +63,25 @@ export default function CompanyAutocomplete({
 
   // Trigger search on typing with debounce
   useEffect(() => {
-    if (!isOpen) return;
+    const trimmed = searchTerm.trim();
+    if (!trimmed) {
+      setFilteredResults([]);
+      setIsOpen(false);
+      return;
+    }
 
     const timer = setTimeout(() => {
-      fetchCompanies(searchTerm);
+      fetchCompanies(trimmed);
+      setIsOpen(true);
     }, 200);
 
     return () => clearTimeout(timer);
-  }, [searchTerm, isOpen]);
+  }, [searchTerm]);
 
   const handleFocus = () => {
-    setIsOpen(true);
-    fetchCompanies(searchTerm);
-  };
-
-  const handleToggleDropdown = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!isOpen) {
+    if (searchTerm.trim().length > 0) {
       setIsOpen(true);
       fetchCompanies(searchTerm);
-      inputRef.current?.focus();
-    } else {
-      setIsOpen(false);
     }
   };
 
@@ -90,7 +89,12 @@ export default function CompanyAutocomplete({
     const val = e.target.value;
     setSearchTerm(val);
     setJustSelected(false);
-    setIsOpen(true);
+    if (val.trim().length > 0) {
+      setIsOpen(true);
+    } else {
+      setIsOpen(false);
+      setFilteredResults([]);
+    }
     onChange({ target: { name: name || e.target.name, value: val } });
     if (onSelectCompany) {
       onSelectCompany(null);
@@ -101,29 +105,13 @@ export default function CompanyAutocomplete({
     setSearchTerm(company.name);
     setIsOpen(false);
     setJustSelected(true);
-    setTimeout(() => setJustSelected(false), 2500);
+    setTimeout(() => setJustSelected(false), 2000);
 
     onChange({ target: { name: name || 'business_name', value: company.name } });
     if (onSelectCompany) {
       onSelectCompany(company);
     }
   };
-
-  const handleAddNew = (customName) => {
-    const trimmed = customName.trim();
-    if (!trimmed) return;
-    setSearchTerm(trimmed);
-    setIsOpen(false);
-    onChange({ target: { name: name || 'business_name', value: trimmed } });
-    if (onSelectCompany) {
-      onSelectCompany(null);
-    }
-  };
-
-  // Check if current search term exactly matches an existing business
-  const exactMatch = filteredResults.find(
-    (c) => c.name.trim().toLowerCase() === searchTerm.trim().toLowerCase()
-  );
 
   return (
     <div className="relative w-full" ref={wrapperRef}>
@@ -137,10 +125,10 @@ export default function CompanyAutocomplete({
           onFocus={handleFocus}
           placeholder={placeholder}
           autoComplete="off"
-          className={`${className} pr-16`}
+          className={`${className} pr-10`}
         />
 
-        <div className="absolute right-2 flex items-center gap-1.5 z-10">
+        <div className="absolute right-2.5 flex items-center gap-1.5 z-10 pointer-events-auto">
           {loading && (
             <svg
               className="animate-spin h-4 w-4 text-orange-400"
@@ -164,28 +152,28 @@ export default function CompanyAutocomplete({
             </svg>
           )}
 
-          {justSelected && (
+          {justSelected && !loading && (
             <span
               title="Details auto-filled"
-              className="text-[10px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.5 rounded font-medium flex items-center gap-1 animate-pulse"
+              className="text-[10px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.5 rounded font-medium flex items-center gap-1"
             >
-              ✓ Auto-filled
+              ✓
             </span>
           )}
 
-          {searchTerm && !loading && (
+          {searchTerm && !loading && !justSelected && (
             <button
               type="button"
               onClick={() => {
                 setSearchTerm('');
+                setIsOpen(false);
+                setFilteredResults([]);
                 onChange({ target: { name: name || 'business_name', value: '' } });
                 if (onSelectCompany) onSelectCompany(null);
-                setIsOpen(true);
-                fetchCompanies('');
                 inputRef.current?.focus();
               }}
               className="text-slate-400 hover:text-white p-1 rounded-md transition-colors"
-              title="Clear text"
+              title="Clear"
             >
               <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
                 <path
@@ -196,38 +184,13 @@ export default function CompanyAutocomplete({
               </svg>
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={handleToggleDropdown}
-            className="text-slate-400 hover:text-orange-400 p-1 rounded-md transition-colors focus:outline-none"
-            title="Select from saved businesses"
-          >
-            <svg
-              className={`w-4 h-4 transition-transform duration-200 ${isOpen ? 'rotate-180 text-orange-400' : ''}`}
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-            </svg>
-          </button>
         </div>
       </div>
 
-      {/* Dropdown Menu */}
-      {isOpen && (
-        <div
-          className="absolute top-full left-0 right-0 mt-1.5 bg-slate-900 border border-slate-700/80 rounded-xl shadow-2xl overflow-hidden z-[100] max-h-72 flex flex-col backdrop-blur-xl animate-in fade-in slide-in-from-top-2 duration-150"
-        >
-          <div className="px-3 py-2 bg-slate-800/80 border-b border-slate-700/60 flex items-center justify-between text-xs text-slate-400">
-            <span className="font-medium tracking-wide">
-              {searchTerm ? `Matching Businesses (${filteredResults.length})` : `Saved Businesses (${filteredResults.length})`}
-            </span>
-            <span className="text-[11px] text-slate-500">Tap to auto-fill details</span>
-          </div>
-
-          <div className="overflow-y-auto divide-y divide-slate-800/80 max-h-60">
+      {/* Dropdown Menu - only active when typing/searching */}
+      {isOpen && searchTerm.trim().length > 0 && (
+        <div className="absolute top-full left-0 right-0 mt-1.5 bg-slate-900 border border-slate-700/80 rounded-xl shadow-2xl overflow-hidden z-[100] max-h-60 flex flex-col backdrop-blur-xl animate-in fade-in slide-in-from-top-1 duration-150">
+          <div className="overflow-y-auto divide-y divide-slate-800/70">
             {filteredResults.length > 0 ? (
               filteredResults.map((c, idx) => (
                 <div
@@ -240,65 +203,16 @@ export default function CompanyAutocomplete({
                     e.preventDefault();
                     handleSelect(c);
                   }}
-                  className="px-4 py-3 hover:bg-orange-500/10 active:bg-orange-500/20 cursor-pointer text-sm text-white flex flex-col transition-colors group"
+                  className="px-4 py-2.5 hover:bg-orange-500/15 active:bg-orange-500/25 cursor-pointer text-sm text-slate-100 hover:text-orange-400 font-medium transition-colors"
                 >
-                  <div className="flex justify-between items-center gap-2">
-                    <span className="font-semibold text-slate-100 group-hover:text-orange-400 transition-colors">
-                      {c.name}
-                    </span>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {c.gst && (
-                        <span className="text-[10px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.5 rounded font-mono">
-                          GST: {c.gst}
-                        </span>
-                      )}
-                      <span className="text-[10px] bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded border border-slate-700">
-                        Party
-                      </span>
-                    </div>
-                  </div>
-
-                  {(c.phone || c.contact_person || c.address) && (
-                    <div className="text-xs text-slate-400 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 line-clamp-2">
-                      {(c.contact_person || c.phone) && (
-                        <span className="text-slate-300 font-medium">
-                          📞 {c.contact_person ? `${c.contact_person} (${c.phone || 'No phone'})` : c.phone}
-                        </span>
-                      )}
-                      {c.address && (
-                        <span className="text-slate-400 truncate max-w-full">
-                          📍 {c.address.replace(/\n+/g, ', ')}
-                        </span>
-                      )}
-                    </div>
-                  )}
+                  {c.name}
                 </div>
               ))
             ) : !loading ? (
               <div className="px-4 py-3 text-xs text-slate-400 text-center">
-                No saved business found matching &quot;{searchTerm}&quot;
+                No business found matching &quot;{searchTerm.trim()}&quot;
               </div>
             ) : null}
-
-            {/* "+ Add as new business" option */}
-            {searchTerm.trim() && !exactMatch && (
-              <div
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  handleAddNew(searchTerm);
-                }}
-                onTouchEnd={(e) => {
-                  e.preventDefault();
-                  handleAddNew(searchTerm);
-                }}
-                className="px-4 py-2.5 bg-slate-800/40 hover:bg-orange-500/15 active:bg-orange-500/25 cursor-pointer text-xs text-orange-400 font-medium flex items-center gap-2 transition-colors border-t border-slate-700/60"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                </svg>
-                <span>Use &quot;<strong className="text-white">{searchTerm.trim()}</strong>&quot; as new business</span>
-              </div>
-            )}
           </div>
         </div>
       )}

@@ -16,6 +16,10 @@ export default function ReportsPage() {
   const [exportRange, setExportRange] = useState('monthly');
   const [expandedRowId, setExpandedRowId] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [activeCardFilter, setActiveCardFilter] = useState('all'); // 'all' | 'waybills' | 'collected' | 'spent' | 'net' | 'pending'
+  const [sortBy, setSortBy] = useState('date_desc'); // 'date_desc' | 'date_asc' | 'amount_desc' | 'amount_asc'
+  const [collectedTab, setCollectedTab] = useState('trips'); // 'trips' | 'waybills'
+  const tableSectionRef = React.useRef(null);
   
   const [reportType, setReportType] = useState('overview');
   const [companySearch, setCompanySearch] = useState('');
@@ -110,10 +114,73 @@ export default function ReportsPage() {
     );
   }
 
-  const filteredWaybills = data?.recentWaybills?.filter(w => 
-    w.waybill_number.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    w.consignee.toLowerCase().includes(searchTerm.toLowerCase())
-  ) || [];
+  // Data sources
+  const waybillsSource = data?.recentWaybills || [];
+  const collectionsSource = data?.collections || [];
+  const paidWaybillsSource = data?.paidWaybills || [];
+
+  // Filtered lists based on search
+  const lowerSearch = searchTerm.toLowerCase();
+
+  const filteredWaybills = waybillsSource.filter(w => 
+    w.waybill_number.toLowerCase().includes(lowerSearch) || 
+    (w.consignee && w.consignee.toLowerCase().includes(lowerSearch)) ||
+    (w.consignor && w.consignor.toLowerCase().includes(lowerSearch)) ||
+    w.route.toLowerCase().includes(lowerSearch)
+  ).sort((a, b) => {
+    if (sortBy === 'amount_desc') return b.freight - a.freight;
+    if (sortBy === 'amount_asc') return a.freight - b.freight;
+    if (sortBy === 'date_asc') return new Date(a.date) - new Date(b.date);
+    return new Date(b.date) - new Date(a.date);
+  });
+
+  const pendingWaybills = waybillsSource.filter(w => 
+    w.status !== 'delivered' && (
+      w.waybill_number.toLowerCase().includes(lowerSearch) || 
+      (w.consignee && w.consignee.toLowerCase().includes(lowerSearch)) ||
+      w.route.toLowerCase().includes(lowerSearch)
+    )
+  ).sort((a, b) => {
+    if (sortBy === 'amount_desc') return b.freight - a.freight;
+    if (sortBy === 'amount_asc') return a.freight - b.freight;
+    if (sortBy === 'date_asc') return new Date(a.date) - new Date(b.date);
+    return new Date(b.date) - new Date(a.date);
+  });
+
+  const filteredCollections = collectionsSource.filter(c => 
+    c.route.toLowerCase().includes(lowerSearch) ||
+    c.driver.toLowerCase().includes(lowerSearch) ||
+    c.vehicle.toLowerCase().includes(lowerSearch)
+  ).sort((a, b) => {
+    if (sortBy === 'amount_desc') return b.total_collection - a.total_collection;
+    if (sortBy === 'amount_asc') return a.total_collection - b.total_collection;
+    if (sortBy === 'date_asc') return new Date(a.date) - new Date(b.date);
+    return new Date(b.date) - new Date(a.date);
+  });
+
+  const filteredExpenses = collectionsSource.filter(c => 
+    c.route.toLowerCase().includes(lowerSearch) ||
+    c.driver.toLowerCase().includes(lowerSearch) ||
+    c.vehicle.toLowerCase().includes(lowerSearch)
+  ).sort((a, b) => {
+    if (sortBy === 'amount_desc') return b.total_expense - a.total_expense;
+    if (sortBy === 'amount_asc') return a.total_expense - b.total_expense;
+    if (sortBy === 'date_asc') return new Date(a.date) - new Date(b.date);
+    return new Date(b.date) - new Date(a.date);
+  });
+
+  const filteredPaidWaybills = paidWaybillsSource.filter(w => 
+    w.waybill_number.toLowerCase().includes(lowerSearch) || 
+    (w.consignee && w.consignee.toLowerCase().includes(lowerSearch)) ||
+    (w.consignor && w.consignor.toLowerCase().includes(lowerSearch)) ||
+    w.route.toLowerCase().includes(lowerSearch) ||
+    w.payment_method.toLowerCase().includes(lowerSearch)
+  ).sort((a, b) => {
+    if (sortBy === 'amount_desc') return b.amount - a.amount;
+    if (sortBy === 'amount_asc') return a.amount - b.amount;
+    if (sortBy === 'date_asc') return new Date(a.date) - new Date(b.date);
+    return new Date(b.date) - new Date(a.date);
+  });
 
   return (
     <div className="min-h-screen font-sans text-white pb-12">
@@ -209,29 +276,56 @@ export default function ReportsPage() {
           </div>
         ) : (
           <>
-        {/* Top Stat Row */}
+        {/* Top Stat Row (Interactive Clickable Filter Cards) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           {[
-            { label: 'Waybills This Month', val: data.stats.waybills.value, delta: data.stats.waybills.delta, prefix: '' },
-            { label: 'Money Collected', val: data.stats.collected.value, delta: data.stats.collected.delta, prefix: '₹' },
-            { label: 'Money Spent', val: data.stats.spent.value, delta: data.stats.spent.delta, prefix: '₹' },
-            { label: 'Net Balance', val: data.stats.net.value, delta: data.stats.net.delta, prefix: '₹', isRed: data.stats.net.value < 0 },
-            { label: 'Pending Deliveries', val: data.stats.pending.value, delta: null, prefix: '' }
-          ].map((stat, i) => (
-            <div key={i} className="bg-black/40 backdrop-blur-md rounded-2xl p-5 flex flex-col justify-between border border-white/10 shadow-xl">
-              <span className="text-xs font-semibold text-white/50 mb-2">{stat.label}</span>
-              <div className="flex items-end justify-between gap-2">
-                <span className={`text-2xl font-bold ${stat.isRed ? 'text-red-400' : 'text-white'}`}>
-                  {stat.prefix === '₹' ? INR(stat.val) : stat.val}
-                </span>
-                {stat.delta !== null && stat.delta !== 0 && (
-                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${stat.delta > 0 ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}`}>
-                    {stat.delta > 0 ? '+' : ''}{stat.delta.toFixed(1)}%
+            { id: 'waybills', label: 'Waybills This Month', val: data.stats.waybills.value, delta: data.stats.waybills.delta, prefix: '', hint: 'Click to filter waybills' },
+            { id: 'collected', label: 'Money Collected', val: data.stats.collected.value, delta: data.stats.collected.delta, prefix: '₹', hint: 'Click to view collections' },
+            { id: 'spent', label: 'Money Spent', val: data.stats.spent.value, delta: data.stats.spent.delta, prefix: '₹', hint: 'Click to view expenses' },
+            { id: 'net', label: 'Net Balance', val: data.stats.net.value, delta: data.stats.net.delta, prefix: '₹', isRed: data.stats.net.value < 0, hint: 'Click to view net ledger' },
+            { id: 'pending', label: 'Pending Deliveries', val: data.stats.pending.value, delta: null, prefix: '', hint: 'Click to view pending' }
+          ].map((stat) => {
+            const isActive = activeCardFilter === stat.id;
+            return (
+              <div 
+                key={stat.id}
+                onClick={() => {
+                  setActiveCardFilter(prev => prev === stat.id ? 'all' : stat.id);
+                  setExpandedRowId(null);
+                  tableSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                className={`backdrop-blur-md rounded-2xl p-5 flex flex-col justify-between border shadow-xl transition-all cursor-pointer relative overflow-hidden group select-none ${
+                  isActive 
+                    ? 'bg-cyan-950/40 border-cyan-400 ring-2 ring-cyan-500/50 shadow-[0_0_25px_rgba(6,182,212,0.25)] scale-[1.02]' 
+                    : 'bg-black/40 border-white/10 hover:border-white/30 hover:bg-white/5 hover:scale-[1.01]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1 mb-2">
+                  <span className={`text-xs font-semibold ${isActive ? 'text-cyan-300 font-bold' : 'text-white/50'}`}>
+                    {stat.label}
                   </span>
-                )}
+                  {isActive && (
+                    <span className="text-[10px] bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 px-1.5 py-0.5 rounded font-bold uppercase tracking-wider">
+                      Active
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-end justify-between gap-2">
+                  <span className={`text-2xl font-bold ${stat.isRed ? 'text-red-400' : isActive ? 'text-cyan-200' : 'text-white'}`}>
+                    {stat.prefix === '₹' ? INR(stat.val) : stat.val}
+                  </span>
+                  {stat.delta !== null && stat.delta !== 0 && (
+                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${stat.delta > 0 ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}`}>
+                      {stat.delta > 0 ? '+' : ''}{stat.delta.toFixed(1)}%
+                    </span>
+                  )}
+                </div>
+                <span className="text-[10px] text-white/30 group-hover:text-white/60 mt-2 transition-colors">
+                  {isActive ? 'Click to clear filter' : stat.hint}
+                </span>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         <div className="flex flex-col lg:flex-row gap-8">
@@ -270,100 +364,539 @@ export default function ReportsPage() {
               </div>
             </section>
 
-            {/* Recent Waybills Table */}
-            <section className="bg-black/40 backdrop-blur-md rounded-2xl border border-white/10 shadow-xl overflow-hidden flex flex-col">
-              <div className="p-5 border-b border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <h2 className="text-sm font-bold text-white">Recent Waybills</h2>
-                <input 
-                  type="text"
-                  placeholder="Search by Waybill No or Consignee..."
-                  value={searchTerm}
-                  onChange={e => setSearchTerm(e.target.value)}
-                  className="bg-black/50 border border-white/5 rounded-xl px-4 py-2 text-xs focus:outline-none focus:border-cyan-500 w-full sm:w-64 text-white placeholder:text-white/30"
-                />
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-white/10 text-white/50 font-semibold uppercase tracking-wider bg-black/30">
-                      <th className="px-5 py-3">Date</th>
-                      <th className="px-5 py-3">Waybill No</th>
-                      <th className="px-5 py-3">Route</th>
-                      <th className="px-5 py-3">Consignee</th>
-                      <th className="px-5 py-3">Status</th>
-                      <th className="px-5 py-3">Payment</th>
-                      <th className="px-5 py-3 w-10"></th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-white/5 text-white/80 font-medium">
-                    {filteredWaybills.map((w, idx) => (
-                      <React.Fragment key={idx}>
-                        <tr 
-                          onClick={() => setExpandedRowId(expandedRowId === w.waybill_number ? null : w.waybill_number)}
-                          className={`hover:bg-white/5 cursor-pointer transition-colors ${expandedRowId === w.waybill_number ? 'bg-white/10' : ''}`}
+            {/* Dynamic Filtered Detail Table */}
+            <section ref={tableSectionRef} className="bg-black/40 backdrop-blur-md rounded-2xl border border-white/10 shadow-xl overflow-hidden flex flex-col scroll-mt-6">
+              <div className="p-5 border-b border-white/10 flex flex-col gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2.5">
+                      <h2 className="text-sm font-bold text-white">
+                        {activeCardFilter === 'waybills' && 'Waybills This Month'}
+                        {activeCardFilter === 'collected' && 'Money Collected Details'}
+                        {activeCardFilter === 'spent' && 'Money Spent / Operating Expenses'}
+                        {activeCardFilter === 'net' && 'Net Operating Balance & Financial Ledger'}
+                        {activeCardFilter === 'pending' && 'Pending Deliveries (Action Required)'}
+                        {activeCardFilter === 'all' && 'Recent Waybills'}
+                      </h2>
+                      {activeCardFilter !== 'all' && (
+                        <button
+                          onClick={() => { setActiveCardFilter('all'); setExpandedRowId(null); }}
+                          className="text-[10px] bg-white/10 hover:bg-white/20 text-white/80 border border-white/10 px-2 py-0.5 rounded-full transition-colors flex items-center gap-1 cursor-pointer"
                         >
+                          Clear Filter ✕
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-xs text-white/50 mt-0.5">
+                      {activeCardFilter === 'waybills' && `Showing ${filteredWaybills.length} bookings for this month`}
+                      {activeCardFilter === 'collected' && `Total collections recorded: ${INR(data.stats.collected.value)}`}
+                      {activeCardFilter === 'spent' && `Total expenses incurred: ${INR(data.stats.spent.value)}`}
+                      {activeCardFilter === 'net' && `Operating profit / net balance: ${INR(data.stats.net.value)}`}
+                      {activeCardFilter === 'pending' && `Showing ${pendingWaybills.length} incomplete or in-transit shipments`}
+                      {activeCardFilter === 'all' && 'Overview of latest waybill and operational activities'}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <select
+                      value={sortBy}
+                      onChange={e => setSortBy(e.target.value)}
+                      className="bg-black/50 border border-white/10 rounded-xl px-3 py-2 text-xs text-white/80 outline-none focus:border-cyan-500 transition-colors"
+                    >
+                      <option value="date_desc">Newest First</option>
+                      <option value="date_asc">Oldest First</option>
+                      <option value="amount_desc">Highest Amount</option>
+                      <option value="amount_asc">Lowest Amount</option>
+                    </select>
+
+                    <input 
+                      type="text"
+                      placeholder="Search details..."
+                      value={searchTerm}
+                      onChange={e => setSearchTerm(e.target.value)}
+                      className="bg-black/50 border border-white/5 rounded-xl px-4 py-2 text-xs focus:outline-none focus:border-cyan-500 w-full sm:w-56 text-white placeholder:text-white/30"
+                    />
+                  </div>
+                </div>
+
+                {/* Subtabs for Money Collected view */}
+                {activeCardFilter === 'collected' && (
+                  <div className="flex items-center gap-2 pt-1 border-t border-white/5">
+                    <button
+                      onClick={() => setCollectedTab('trips')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        collectedTab === 'trips'
+                          ? 'bg-cyan-500 text-white shadow-md shadow-cyan-500/20'
+                          : 'bg-white/5 text-white/60 hover:text-white hover:bg-white/10'
+                      }`}
+                    >
+                      Trip Collections Register ({filteredCollections.length})
+                    </button>
+                    <button
+                      onClick={() => setCollectedTab('waybills')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        collectedTab === 'waybills'
+                          ? 'bg-cyan-500 text-white shadow-md shadow-cyan-500/20'
+                          : 'bg-white/5 text-white/60 hover:text-white hover:bg-white/10'
+                      }`}
+                    >
+                      Waybill Paid Receipts ({filteredPaidWaybills.length})
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* ── Table Content ── */}
+              <div className="overflow-x-auto">
+                {/* 1. VIEW: MONEY COLLECTED (TRIP COLLECTIONS) */}
+                {activeCardFilter === 'collected' && collectedTab === 'trips' && (
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-white/10 text-white/50 font-semibold uppercase tracking-wider bg-black/30">
+                        <th className="px-5 py-3">Date</th>
+                        <th className="px-5 py-3">Route</th>
+                        <th className="px-5 py-3">Driver &amp; Vehicle</th>
+                        <th className="px-5 py-3 text-right">Cash</th>
+                        <th className="px-5 py-3 text-right">UPI</th>
+                        <th className="px-5 py-3 text-right">Credit</th>
+                        <th className="px-5 py-3 text-right text-emerald-400 font-bold">Total Collected</th>
+                        <th className="px-5 py-3 w-10"></th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5 text-white/80 font-medium">
+                      {filteredCollections.map((c) => (
+                        <React.Fragment key={c.id}>
+                          <tr 
+                            onClick={() => setExpandedRowId(expandedRowId === c.id ? null : c.id)}
+                            className={`hover:bg-white/5 cursor-pointer transition-colors ${expandedRowId === c.id ? 'bg-white/10' : ''}`}
+                          >
+                            <td className="px-5 py-4">{c.date}</td>
+                            <td className="px-5 py-4 font-bold text-white">{c.route}</td>
+                            <td className="px-5 py-4">
+                              <div className="text-white">{c.driver}</div>
+                              <div className="text-[10px] text-white/40">{c.vehicle || 'No vehicle'}</div>
+                            </td>
+                            <td className="px-5 py-4 text-right text-slate-300">{INR(c.cash_collection)}</td>
+                            <td className="px-5 py-4 text-right text-slate-300">{INR(c.upi_collection)}</td>
+                            <td className="px-5 py-4 text-right text-slate-300">{INR(c.credit_collection)}</td>
+                            <td className="px-5 py-4 text-right font-bold text-emerald-400 text-sm">
+                              {INR(c.total_collection)}
+                            </td>
+                            <td className="px-5 py-4 text-slate-500">
+                              <svg className={`w-4 h-4 transition-transform ${expandedRowId === c.id ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                              </svg>
+                            </td>
+                          </tr>
+                          {expandedRowId === c.id && (
+                            <tr className="bg-black/30">
+                              <td colSpan={8} className="px-5 py-4 border-l-4 border-emerald-500">
+                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                                  <div>
+                                    <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Total Trip Expense</span>
+                                    <span className="text-sm font-semibold text-rose-400">{INR(c.total_expense)}</span>
+                                  </div>
+                                  <div>
+                                    <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Net Day Balance</span>
+                                    <span className={`text-sm font-bold ${c.balance >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>{INR(c.balance)}</span>
+                                  </div>
+                                  <div>
+                                    <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Helper</span>
+                                    <span className="text-sm text-white/80">{c.helper || 'None assigned'}</span>
+                                  </div>
+                                  <div>
+                                    <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Collection Ref</span>
+                                    <span className="text-xs font-mono text-cyan-400">{c.id.slice(0, 8)}</span>
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
+                      ))}
+                      {filteredCollections.length === 0 && (
+                        <tr><td colSpan={8} className="px-5 py-12 text-center text-slate-500">No collection records found.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                )}
+
+                {/* 2. VIEW: MONEY COLLECTED (WAYBILL RECEIPTS) */}
+                {activeCardFilter === 'collected' && collectedTab === 'waybills' && (
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-white/10 text-white/50 font-semibold uppercase tracking-wider bg-black/30">
+                        <th className="px-5 py-3">Paid Date</th>
+                        <th className="px-5 py-3">Waybill No</th>
+                        <th className="px-5 py-3">Route</th>
+                        <th className="px-5 py-3">Consignor</th>
+                        <th className="px-5 py-3">Consignee</th>
+                        <th className="px-5 py-3">Payment Mode</th>
+                        <th className="px-5 py-3 text-right text-emerald-400 font-bold">Amount Paid</th>
+                        <th className="px-5 py-3">Status</th>
+                        <th className="px-5 py-3 w-10"></th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5 text-white/80 font-medium">
+                      {filteredPaidWaybills.map((w) => (
+                        <tr key={w.waybill_number} className="hover:bg-white/5 transition-colors">
                           <td className="px-5 py-4">{w.date}</td>
                           <td className="px-5 py-4 font-bold text-white">{w.waybill_number}</td>
-                          <td className="px-5 py-4 truncate max-w-[150px]">{w.route}</td>
-                          <td className="px-5 py-4 truncate max-w-[150px]">{w.consignee}</td>
+                          <td className="px-5 py-4">{w.route}</td>
+                          <td className="px-5 py-4 truncate max-w-[120px]">{w.consignor || '—'}</td>
+                          <td className="px-5 py-4 truncate max-w-[120px]">{w.consignee}</td>
                           <td className="px-5 py-4">
-                            <span className="inline-flex px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-black/50 text-white/70 border border-white/10">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                              {w.payment_method}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4 text-right font-bold text-emerald-400 text-sm">
+                            {INR(w.amount)}
+                          </td>
+                          <td className="px-5 py-4">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-white/10 text-white/80 border border-white/10">
                               {w.status.replace(/_/g, ' ')}
                             </span>
                           </td>
                           <td className="px-5 py-4">
-                            <span className={`inline-flex px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                              w.payment_status === 'paid' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 
-                              w.payment_status === 'pending' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20' :
-                              'bg-red-500/10 text-red-400 border border-red-500/20'
-                            }`}>
-                              {w.payment_status}
-                            </span>
-                          </td>
-                          <td className="px-5 py-4 text-slate-500">
-                            <svg className={`w-4 h-4 transition-transform ${expandedRowId === w.waybill_number ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                            </svg>
+                            <button
+                              onClick={() => handlePrintPdf(w.waybill_number)}
+                              className="px-2 py-1 rounded bg-white/5 hover:bg-white/15 text-[10px] font-semibold text-white border border-white/10"
+                            >
+                              PDF
+                            </button>
                           </td>
                         </tr>
-                        {/* Expanded Detail Row */}
-                        {expandedRowId === w.waybill_number && (
-                          <tr className="bg-black/30">
-                            <td colSpan={7} className="px-5 py-4 border-l-4 border-cyan-500">
-                              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                                <div className="flex gap-8">
-                                  <div>
-                                    <div className="text-[10px] text-white/50 uppercase font-bold mb-1">Freight Amount</div>
-                                    <div className="text-sm font-bold text-white">{INR(w.freight)}</div>
-                                  </div>
-                                  <div>
-                                    <div className="text-[10px] text-white/50 uppercase font-bold mb-1">Assigned Staff</div>
-                                    <div className="text-sm text-white/80">{w.staff}</div>
-                                  </div>
-                                </div>
-                                <div className="flex gap-3">
-                                  <button onClick={() => handlePrintPdf(w.waybill_number)} className="px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-white border border-white/10 transition-colors">
-                                    View PDF
-                                  </button>
-                                  <button className="px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-white border border-white/10 transition-colors">
-                                    Track Status
-                                  </button>
-                                </div>
-                              </div>
+                      ))}
+                      {filteredPaidWaybills.length === 0 && (
+                        <tr><td colSpan={9} className="px-5 py-12 text-center text-slate-500">No paid waybill receipts found.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                )}
+
+                {/* 3. VIEW: MONEY SPENT / EXPENSES */}
+                {activeCardFilter === 'spent' && (
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-white/10 text-white/50 font-semibold uppercase tracking-wider bg-black/30">
+                        <th className="px-5 py-3">Date</th>
+                        <th className="px-5 py-3">Vehicle</th>
+                        <th className="px-5 py-3">Driver &amp; Route</th>
+                        <th className="px-5 py-3 text-right">Fuel Expense</th>
+                        <th className="px-5 py-3 text-right">Vehicle Rent</th>
+                        <th className="px-5 py-3 text-right">Wages</th>
+                        <th className="px-5 py-3 text-right">Advance/Other</th>
+                        <th className="px-5 py-3 text-right text-rose-400 font-bold">Total Spent</th>
+                        <th className="px-5 py-3 w-10"></th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5 text-white/80 font-medium">
+                      {filteredExpenses.map((c) => (
+                        <React.Fragment key={c.id}>
+                          <tr 
+                            onClick={() => setExpandedRowId(expandedRowId === c.id ? null : c.id)}
+                            className={`hover:bg-white/5 cursor-pointer transition-colors ${expandedRowId === c.id ? 'bg-white/10' : ''}`}
+                          >
+                            <td className="px-5 py-4">{c.date}</td>
+                            <td className="px-5 py-4 font-bold text-white">{c.vehicle || '—'}</td>
+                            <td className="px-5 py-4">
+                              <div className="text-white font-medium">{c.driver}</div>
+                              <div className="text-[10px] text-white/40">{c.route}</div>
+                            </td>
+                            <td className="px-5 py-4 text-right text-slate-300">{INR(c.fuel_expense)}</td>
+                            <td className="px-5 py-4 text-right text-slate-300">{INR(c.vehicle_rent)}</td>
+                            <td className="px-5 py-4 text-right text-slate-300">{INR(c.driver_wage + c.helper_wage)}</td>
+                            <td className="px-5 py-4 text-right text-slate-300">{INR(c.advance + c.other_expenses)}</td>
+                            <td className="px-5 py-4 text-right font-bold text-rose-400 text-sm">
+                              {INR(c.total_expense)}
+                            </td>
+                            <td className="px-5 py-4 text-slate-500">
+                              <svg className={`w-4 h-4 transition-transform ${expandedRowId === c.id ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                              </svg>
                             </td>
                           </tr>
-                        )}
-                      </React.Fragment>
-                    ))}
-                    {filteredWaybills.length === 0 && (
-                      <tr>
-                        <td colSpan={7} className="px-5 py-12 text-center text-slate-500">
-                          No recent waybills found.
-                        </td>
+                          {expandedRowId === c.id && (
+                            <tr className="bg-black/30">
+                              <td colSpan={9} className="px-5 py-4 border-l-4 border-rose-500">
+                                <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
+                                  <div>
+                                    <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Driver Wage</span>
+                                    <span className="text-xs font-semibold text-white">{INR(c.driver_wage)}</span>
+                                  </div>
+                                  <div>
+                                    <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Helper Wage</span>
+                                    <span className="text-xs font-semibold text-white">{INR(c.helper_wage)}</span>
+                                  </div>
+                                  <div>
+                                    <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Staff Advance</span>
+                                    <span className="text-xs font-semibold text-white">{INR(c.advance)}</span>
+                                  </div>
+                                  <div>
+                                    <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Other Operating Exp</span>
+                                    <span className="text-xs font-semibold text-white">{INR(c.other_expenses)}</span>
+                                  </div>
+                                  <div>
+                                    <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Trip Total Collected</span>
+                                    <span className="text-xs font-semibold text-emerald-400">{INR(c.total_collection)}</span>
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
+                      ))}
+                      {filteredExpenses.length === 0 && (
+                        <tr><td colSpan={9} className="px-5 py-12 text-center text-slate-500">No expense records found.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                )}
+
+                {/* 4. VIEW: NET BALANCE LEDGER */}
+                {activeCardFilter === 'net' && (
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-white/10 text-white/50 font-semibold uppercase tracking-wider bg-black/30">
+                        <th className="px-5 py-3">Date</th>
+                        <th className="px-5 py-3">Route Reference</th>
+                        <th className="px-5 py-3">Vehicle &amp; Driver</th>
+                        <th className="px-5 py-3 text-right text-emerald-400">Total Collected (+)</th>
+                        <th className="px-5 py-3 text-right text-rose-400">Total Spent (-)</th>
+                        <th className="px-5 py-3 text-right font-bold">Net Balance</th>
+                        <th className="px-5 py-3 text-center">Operating Margin</th>
+                        <th className="px-5 py-3 w-10"></th>
                       </tr>
-                    )}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-white/5 text-white/80 font-medium">
+                      {filteredCollections.map((c) => {
+                        const margin = c.total_collection > 0 ? ((c.balance / c.total_collection) * 100).toFixed(0) : 0;
+                        return (
+                          <React.Fragment key={c.id}>
+                            <tr 
+                              onClick={() => setExpandedRowId(expandedRowId === c.id ? null : c.id)}
+                              className={`hover:bg-white/5 cursor-pointer transition-colors ${expandedRowId === c.id ? 'bg-white/10' : ''}`}
+                            >
+                              <td className="px-5 py-4">{c.date}</td>
+                              <td className="px-5 py-4 font-bold text-white">{c.route}</td>
+                              <td className="px-5 py-4">
+                                <div>{c.driver}</div>
+                                <div className="text-[10px] text-white/40">{c.vehicle}</div>
+                              </td>
+                              <td className="px-5 py-4 text-right text-emerald-400 font-semibold">{INR(c.total_collection)}</td>
+                              <td className="px-5 py-4 text-right text-rose-400 font-semibold">{INR(c.total_expense)}</td>
+                              <td className="px-5 py-4 text-right font-bold text-sm">
+                                <span className={c.balance >= 0 ? 'text-emerald-400' : 'text-red-400'}>
+                                  {c.balance >= 0 ? '+' : ''}{INR(c.balance)}
+                                </span>
+                              </td>
+                              <td className="px-5 py-4 text-center">
+                                <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                  c.balance >= 0 ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-red-500/10 text-red-400 border border-red-500/20'
+                                }`}>
+                                  {margin}%
+                                </span>
+                              </td>
+                              <td className="px-5 py-4 text-slate-500">
+                                <svg className={`w-4 h-4 transition-transform ${expandedRowId === c.id ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                                </svg>
+                              </td>
+                            </tr>
+                            {expandedRowId === c.id && (
+                              <tr className="bg-black/30">
+                                <td colSpan={8} className="px-5 py-4 border-l-4 border-cyan-500">
+                                  <div className="flex flex-wrap items-center justify-between gap-4">
+                                    <div className="flex gap-6">
+                                      <div>
+                                        <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Cash Inflow</span>
+                                        <span className="text-xs text-white">{INR(c.cash_collection)}</span>
+                                      </div>
+                                      <div>
+                                        <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">UPI Inflow</span>
+                                        <span className="text-xs text-white">{INR(c.upi_collection)}</span>
+                                      </div>
+                                      <div>
+                                        <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Fuel Cost</span>
+                                        <span className="text-xs text-white">{INR(c.fuel_expense)}</span>
+                                      </div>
+                                      <div>
+                                        <span className="text-[10px] text-white/40 uppercase font-bold block mb-1">Vehicle Rent</span>
+                                        <span className="text-xs text-white">{INR(c.vehicle_rent)}</span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </td>
+                              </tr>
+                            )}
+                          </React.Fragment>
+                        );
+                      })}
+                      {filteredCollections.length === 0 && (
+                        <tr><td colSpan={8} className="px-5 py-12 text-center text-slate-500">No balance records found.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                )}
+
+                {/* 5. VIEW: PENDING DELIVERIES */}
+                {activeCardFilter === 'pending' && (
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-white/10 text-white/50 font-semibold uppercase tracking-wider bg-black/30">
+                        <th className="px-5 py-3">Booking Date</th>
+                        <th className="px-5 py-3">Waybill No</th>
+                        <th className="px-5 py-3">Route</th>
+                        <th className="px-5 py-3">Consignee</th>
+                        <th className="px-5 py-3">Delivery Status</th>
+                        <th className="px-5 py-3">Payment</th>
+                        <th className="px-5 py-3 text-right">Freight</th>
+                        <th className="px-5 py-3 w-10"></th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5 text-white/80 font-medium">
+                      {pendingWaybills.map((w) => (
+                        <React.Fragment key={w.waybill_number}>
+                          <tr 
+                            onClick={() => setExpandedRowId(expandedRowId === w.waybill_number ? null : w.waybill_number)}
+                            className={`hover:bg-white/5 cursor-pointer transition-colors ${expandedRowId === w.waybill_number ? 'bg-white/10' : ''}`}
+                          >
+                            <td className="px-5 py-4">{w.date}</td>
+                            <td className="px-5 py-4 font-bold text-white">{w.waybill_number}</td>
+                            <td className="px-5 py-4 truncate max-w-[150px]">{w.route}</td>
+                            <td className="px-5 py-4 truncate max-w-[150px] font-semibold text-white">{w.consignee}</td>
+                            <td className="px-5 py-4">
+                              <span className="inline-flex px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                                {w.status.replace(/_/g, ' ')}
+                              </span>
+                            </td>
+                            <td className="px-5 py-4">
+                              <span className={`inline-flex px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                                w.payment_status === 'paid' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 
+                                w.payment_status === 'pending' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20' :
+                                'bg-red-500/10 text-red-400 border border-red-500/20'
+                              }`}>
+                                {w.payment_status}
+                              </span>
+                            </td>
+                            <td className="px-5 py-4 text-right font-bold text-white">{INR(w.freight)}</td>
+                            <td className="px-5 py-4 text-slate-500">
+                              <svg className={`w-4 h-4 transition-transform ${expandedRowId === w.waybill_number ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                              </svg>
+                            </td>
+                          </tr>
+                          {expandedRowId === w.waybill_number && (
+                            <tr className="bg-black/30">
+                              <td colSpan={8} className="px-5 py-4 border-l-4 border-amber-500">
+                                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                                  <div className="flex gap-8">
+                                    <div>
+                                      <div className="text-[10px] text-white/50 uppercase font-bold mb-1">Sender / Consignor</div>
+                                      <div className="text-sm font-semibold text-white">{w.consignor || '—'}</div>
+                                    </div>
+                                    <div>
+                                      <div className="text-[10px] text-white/50 uppercase font-bold mb-1">Assigned Driver / Staff</div>
+                                      <div className="text-sm text-white/80">{w.staff}</div>
+                                    </div>
+                                  </div>
+                                  <div className="flex gap-3">
+                                    <button onClick={() => handlePrintPdf(w.waybill_number)} className="px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-white border border-white/10 transition-colors cursor-pointer">
+                                      View PDF
+                                    </button>
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
+                      ))}
+                      {pendingWaybills.length === 0 && (
+                        <tr><td colSpan={8} className="px-5 py-12 text-center text-slate-500">No pending deliveries.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                )}
+
+                {/* 6. VIEW: ALL / WAYBILLS THIS MONTH (DEFAULT) */}
+                {(activeCardFilter === 'waybills' || activeCardFilter === 'all') && (
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-white/10 text-white/50 font-semibold uppercase tracking-wider bg-black/30">
+                        <th className="px-5 py-3">Date</th>
+                        <th className="px-5 py-3">Waybill No</th>
+                        <th className="px-5 py-3">Route</th>
+                        <th className="px-5 py-3">Consignee</th>
+                        <th className="px-5 py-3">Status</th>
+                        <th className="px-5 py-3">Payment</th>
+                        <th className="px-5 py-3 text-right">Freight</th>
+                        <th className="px-5 py-3 w-10"></th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5 text-white/80 font-medium">
+                      {filteredWaybills.map((w) => (
+                        <React.Fragment key={w.waybill_number}>
+                          <tr 
+                            onClick={() => setExpandedRowId(expandedRowId === w.waybill_number ? null : w.waybill_number)}
+                            className={`hover:bg-white/5 cursor-pointer transition-colors ${expandedRowId === w.waybill_number ? 'bg-white/10' : ''}`}
+                          >
+                            <td className="px-5 py-4">{w.date}</td>
+                            <td className="px-5 py-4 font-bold text-white">{w.waybill_number}</td>
+                            <td className="px-5 py-4 truncate max-w-[150px]">{w.route}</td>
+                            <td className="px-5 py-4 truncate max-w-[150px]">{w.consignee}</td>
+                            <td className="px-5 py-4">
+                              <span className="inline-flex px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-black/50 text-white/70 border border-white/10">
+                                {w.status.replace(/_/g, ' ')}
+                              </span>
+                            </td>
+                            <td className="px-5 py-4">
+                              <span className={`inline-flex px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                                w.payment_status === 'paid' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 
+                                w.payment_status === 'pending' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20' :
+                                'bg-red-500/10 text-red-400 border border-red-500/20'
+                              }`}>
+                                {w.payment_status}
+                              </span>
+                            </td>
+                            <td className="px-5 py-4 text-right font-bold text-white">{INR(w.freight)}</td>
+                            <td className="px-5 py-4 text-slate-500">
+                              <svg className={`w-4 h-4 transition-transform ${expandedRowId === w.waybill_number ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                              </svg>
+                            </td>
+                          </tr>
+                          {expandedRowId === w.waybill_number && (
+                            <tr className="bg-black/30">
+                              <td colSpan={8} className="px-5 py-4 border-l-4 border-cyan-500">
+                                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                                  <div className="flex gap-8">
+                                    <div>
+                                      <div className="text-[10px] text-white/50 uppercase font-bold mb-1">Sender / Consignor</div>
+                                      <div className="text-sm font-semibold text-white">{w.consignor || '—'}</div>
+                                    </div>
+                                    <div>
+                                      <div className="text-[10px] text-white/50 uppercase font-bold mb-1">Assigned Staff</div>
+                                      <div className="text-sm text-white/80">{w.staff}</div>
+                                    </div>
+                                  </div>
+                                  <div className="flex gap-3">
+                                    <button onClick={() => handlePrintPdf(w.waybill_number)} className="px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-white border border-white/10 transition-colors cursor-pointer">
+                                      View PDF
+                                    </button>
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
+                      ))}
+                      {filteredWaybills.length === 0 && (
+                        <tr><td colSpan={8} className="px-5 py-12 text-center text-slate-500">No waybills found.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                )}
               </div>
             </section>
           </div>

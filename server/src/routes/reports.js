@@ -163,12 +163,52 @@ router.get('/summary', async (req, res) => {
       });
     }
     
-    // 5. Recent Waybills
+    // 5. Recent Waybills & Collections Details
     const recentWaybills = await prisma.waybill.findMany({
-      take: 20,
+      take: 100,
       orderBy: { booking_date: 'desc' },
       include: { payment: true, assigned_staff: true }
     });
+
+    const dailyCollectionsList = await prisma.dailyCollection.findMany({
+      where: { date: { gte: currentMonthStart } },
+      orderBy: { date: 'desc' },
+      include: { staff: true, helper: true, vehicle: true }
+    });
+
+    const collectionsFormatted = dailyCollectionsList.map(c => ({
+      id: c.id,
+      date: formatDate(c.date),
+      route: c.route,
+      driver: c.staff?.name || 'Unassigned',
+      helper: c.helper?.name || '',
+      vehicle: c.vehicle?.vehicle_number || '',
+      cash_collection: Number(c.cash_collection || 0),
+      upi_collection: Number(c.upi_collection || 0),
+      credit_collection: Number(c.credit_collection || 0),
+      total_collection: Number(c.total_collection || 0),
+      fuel_expense: Number(c.fuel_expense_cash || 0) + Number(c.fuel_expense_owner || 0),
+      vehicle_rent: Number(c.vehicle_rent || 0),
+      driver_wage: Number(c.driver_wage || 0),
+      helper_wage: Number(c.helper_wage || 0),
+      advance: Number(c.advance || 0),
+      other_expenses: Number(c.other_expenses || 0),
+      total_expense: Number(c.total_expense || 0),
+      balance: Number(c.balance || 0),
+    }));
+
+    const paidWaybillsList = recentWaybills.filter(w => 
+      w.payment_mode === 'paid' || w.payment?.status === 'paid'
+    ).map(w => ({
+      waybill_number: w.waybill_number,
+      date: formatDate(w.payment?.paid_date || w.booking_date),
+      consignor: w.consignor_name || '',
+      consignee: w.consignee_name || '',
+      route: `${w.from_location} → ${w.to_location}`,
+      amount: Number(w.grand_total || 0),
+      payment_method: w.payment?.payment_method || w.payment_mode?.toUpperCase() || 'PAID',
+      status: w.status,
+    }));
     
     // 6. Right Sidebar Stats
     const weekStart = new Date(now);
@@ -204,13 +244,17 @@ router.get('/summary', async (req, res) => {
       recentWaybills: recentWaybills.map(w => ({
         waybill_number: w.waybill_number,
         date: formatDate(w.booking_date),
+        consignor: w.consignor_name || '',
         consignee: w.consignee_name,
         route: `${w.from_location} → ${w.to_location}`,
         status: w.status,
         payment_status: w.payment?.status || 'pending',
+        payment_mode: w.payment_mode,
         freight: Number(w.grand_total),
         staff: w.assigned_staff.map(s => s.name).join(', ') || 'Unassigned'
       })),
+      collections: collectionsFormatted,
+      paidWaybills: paidWaybillsList,
       sidebar: {
         deliveriesCompleted: deliveriesWeek,
         onTimeRate: 98,

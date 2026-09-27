@@ -39,6 +39,8 @@ export default function WaybillDetailsPage() {
   const [selectedStatus, setSelectedStatus] = useState('booked');
   const [statusLocation, setStatusLocation] = useState('');
   const [statusRemarks, setStatusRemarks] = useState('');
+  const [statusDate, setStatusDate] = useState('');  // custom date for backdating (YYYY-MM-DD)
+  const [statusTime, setStatusTime] = useState('');  // custom time for backdating (HH:MM)
   const [statusPaymentStatus, setStatusPaymentStatus] = useState('pending');
   const [statusPaymentMethod, setStatusPaymentMethod] = useState('cash');
   const [statusUpdating, setStatusUpdating] = useState(false);
@@ -162,6 +164,8 @@ export default function WaybillDetailsPage() {
         status: selectedStatus,
         location: statusLocation,
         remarks: statusRemarks,
+        // Combine separate date + time into a single ISO timestamp for backdating
+        timestamp: statusDate ? (statusDate + 'T' + (statusTime || '12:00')) : null,
         payment_status: statusPaymentStatus,
         payment_method: statusPaymentStatus === 'paid' ? statusPaymentMethod : null,
       };
@@ -170,6 +174,8 @@ export default function WaybillDetailsPage() {
       setWaybill(res.waybill);
       setStatusLocation('');
       setStatusRemarks('');
+      setStatusDate('');
+      setStatusTime('');
       
       // reload tracking
       const trackingData = await getWaybillTracking(id);
@@ -693,6 +699,27 @@ export default function WaybillDetailsPage() {
                   rows={2}
                   className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50 resize-none"
                 />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Date <span className="text-slate-500 normal-case">(optional)</span></label>
+                  <input
+                    type="date"
+                    value={statusDate}
+                    onChange={(e) => setStatusDate(e.target.value)}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Time <span className="text-slate-500 normal-case">(optional)</span></label>
+                  <input
+                    type="time"
+                    value={statusTime}
+                    onChange={(e) => setStatusTime(e.target.value)}
+                    className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+                  />
+                </div>
               </div>
 
               <div className="bg-slate-950/40 border border-slate-850 rounded-xl p-4 space-y-3">

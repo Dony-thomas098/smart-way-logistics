@@ -391,7 +391,10 @@ router.post('/:id/status', requireRole('admin', 'staff'), [
   const errors = validationResult(req);
   if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
 
-  const { status, location, remarks, confirmPaymentCollected, payment_method, payment_status } = req.body;
+  const { status, location, remarks, confirmPaymentCollected, payment_method, payment_status, timestamp } = req.body;
+
+  // Parse custom timestamp for backdating; fall back to current time
+  const eventDate = timestamp ? new Date(timestamp) : new Date();
 
   try {
     const existing = await findWaybillByIdOrNumber(req.params.id, { payment: true });
@@ -411,6 +414,7 @@ router.post('/:id/status', requireRole('admin', 'staff'), [
           location: location?.trim() || null,
           remarks: remarks?.trim() || null,
           updated_by: req.user.id,
+          timestamp: eventDate,  // uses custom date if provided, otherwise now()
         }
       });
 
@@ -429,7 +433,7 @@ router.post('/:id/status', requireRole('admin', 'staff'), [
           update: {
             status: finalStatus,
             ...(finalStatus === 'paid' ? {
-              paid_date: new Date(),
+              paid_date: eventDate,  // uses custom date if provided
               payment_method: payment_method || null,
               due_date: null,
             } : finalStatus === 'credit' ? {
@@ -447,7 +451,7 @@ router.post('/:id/status', requireRole('admin', 'staff'), [
             amount: existing.grand_total,
             status: finalStatus,
             ...(finalStatus === 'paid' ? {
-              paid_date: new Date(),
+              paid_date: eventDate,  // uses custom date if provided
               payment_method: payment_method || null,
             } : finalStatus === 'credit' ? {
               due_date: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),

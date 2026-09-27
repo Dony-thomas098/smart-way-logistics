@@ -192,6 +192,116 @@ router.put('/:id', authenticateToken, requireRole('admin', 'staff'), async (req,
   }
 });
 
+// ─── Shared helper: produces ledger entries for a single waybill ──────────────
+// Used by both the opening-balance loop and the main transaction loop so the
+// freight-liability / paid-at-booking logic lives in exactly one place.
+//
+// Returns { entries: Array<LedgerRow>, collectedAtBooking: number }
+//
+// "Paid at booking" collapsing logic:
+//   When payment_mode === 'paid' and the company is the sender, OR when the
+//   payment record's paid_date is the same calendar day as booking_date, the
+//   waybill was settled instantly — there was never a real outstanding balance.
+//   Instead of emitting a debit-then-credit pair (which nets to 0 but clutters
+//   the statement), we emit a SINGLE informational row with debit: 0, credit: 0
+//   so it never touches runningBalance, and track the amount separately in
+//   `collectedAtBooking` for the summary.
+//
+// For credit / topay waybills the two-phase behavior is preserved:
+//   • A booking debit row when the waybill is created
+//   • A payment credit row only once payment.status is updated to 'paid'
+function getLedgerEntriesForWaybill(wb, companyId) {
+  const isSender   = wb.sender_company_id === companyId;
+  const isReceiver = wb.receiver_company_id === companyId;
+  const amount     = Number(wb.grand_total) || 0;
+  const weight     = Number(wb.weight) || 0;
+  const pMode      = (wb.payment_mode || '').toLowerCase();
+  const pStatus    = (wb.payment?.status || '').toLowerCase();
+
+  // Determine if this company owes freight for this waybill
+  const isLiableForFreight =
+    (isSender && (pMode === 'credit' || pMode === 'paid')) ||
+    (isReceiver && pMode === 'topay');
+
+  // Determine if this waybill has been paid (either mode=paid or status=paid)
+  const isPaid = (pMode === 'paid' && isSender) || (pStatus === 'paid');
+
+  // Determine if payment happened on the same day as booking — i.e. "paid at booking".
+  // This catches both explicit payment_mode='paid' (sender) and edge cases where a
+  // credit/topay waybill's payment was recorded on booking_date itself.
+  const paidDate = wb.payment?.paid_date;
+  const sameDay = paidDate
+    ? new Date(paidDate).toISOString().slice(0, 10) === new Date(wb.booking_date).toISOString().slice(0, 10)
+    : false;
+
+  // "Paid at booking" when: mode is 'paid' & sender, OR payment settled same day
+  const paidAtBooking = isPaid && isLiableForFreight && (
+    (pMode === 'paid' && isSender) || sameDay
+  );
+
+  // Build counterparty label (only populated for display rows, not for opening-balance)
+  const counterpartyName = isSender
+    ? ((wb.receiver_company?.name || wb.consignee_name || '') + (wb.to_location ? ` (${wb.to_location})` : ''))
+    : ((wb.sender_company?.name || wb.consignor_name || 'Consignor') + (wb.from_location ? ` (${wb.from_location})` : ''));
+  const directionLabel = isSender ? `To ${counterpartyName}` : `From ${counterpartyName}`;
+
+  const entries = [];
+  let collectedAtBooking = 0;
+
+  if (!isLiableForFreight) {
+    // Company is not liable — no ledger impact
+    return { entries, collectedAtBooking, weight, isSender, isReceiver };
+  }
+
+  if (paidAtBooking) {
+    // ── Paid at booking: single informational row, zero debit/credit ──
+    // This avoids the spurious debit+credit pair that nets to 0 but clutters
+    // the statement with two rows for a transaction that never carried any
+    // real outstanding balance.
+    const payMethod = wb.payment?.payment_method ? ` (${wb.payment.payment_method})` : '';
+    entries.push({
+      date: wb.booking_date,
+      type: 'paid_at_booking',
+      waybillNumber: wb.waybill_number,
+      description: `Paid at booking - ${wb.waybill_number} - ${directionLabel}${payMethod}`,
+      weight,
+      debit: 0,
+      credit: 0
+    });
+    collectedAtBooking = amount;
+  } else {
+    // ── Two-phase: booking debit now, payment credit later (if settled) ──
+
+    // A. Charge / Booking event — always emitted for liable waybills
+    entries.push({
+      date: wb.booking_date,
+      type: 'booking',
+      waybillNumber: wb.waybill_number,
+      description: `${wb.waybill_number} - ${directionLabel}`,
+      weight,
+      debit: amount,
+      credit: 0
+    });
+
+    // B. Payment / Settlement event — only if already paid
+    if (isPaid) {
+      const payDate = wb.payment?.paid_date || wb.booking_date;
+      const payMethod = wb.payment?.payment_method ? ` (${wb.payment.payment_method})` : '';
+      entries.push({
+        date: payDate,
+        type: 'payment',
+        waybillNumber: wb.waybill_number,
+        description: `Payment Received - ${wb.waybill_number}${payMethod}`,
+        weight: 0,
+        debit: 0,
+        credit: amount
+      });
+    }
+  }
+
+  return { entries, collectedAtBooking, weight, isSender, isReceiver };
+}
+
 // GET /api/companies/:id/statement
 router.get('/:id/statement', authenticateToken, requireRole('admin', 'accountant', 'viewer'), async (req, res) => {
   try {
@@ -218,7 +328,9 @@ router.get('/:id/statement', authenticateToken, requireRole('admin', 'accountant
     });
     if (!company) return res.status(404).json({ error: 'Company not found' });
 
-    // 1. Calculate Opening Balance prior to fromDate
+    // ── 1. Calculate Opening Balance prior to fromDate ──
+    // Uses the same getLedgerEntriesForWaybill helper so the opening-balance
+    // calculation stays perfectly in sync with the main transaction loop.
     const priorWaybills = await prisma.waybill.findMany({
       where: {
         AND: [
@@ -231,21 +343,18 @@ router.get('/:id/statement', authenticateToken, requireRole('admin', 'accountant
     });
 
     let openingBalance = 0;
+    let priorCollectedAtBooking = 0;
     for (const wb of priorWaybills) {
-      const isSender = wb.sender_company_id === companyId;
-      const isReceiver = wb.receiver_company_id === companyId;
-      const amount = Number(wb.grand_total) || 0;
-      const pMode = (wb.payment_mode || '').toLowerCase();
-      const pStatus = (wb.payment?.status || '').toLowerCase();
-
-      const isLiableForFreight = (isSender && (pMode === 'credit' || pMode === 'paid')) || (isReceiver && pMode === 'topay');
-      if (isLiableForFreight) openingBalance -= amount;
-
-      const isPaid = (pMode === 'paid' && isSender) || (pStatus === 'paid');
-      if (isLiableForFreight && isPaid) openingBalance += amount;
+      const { entries, collectedAtBooking } = getLedgerEntriesForWaybill(wb, companyId);
+      priorCollectedAtBooking += collectedAtBooking;
+      // Replay each entry's effect on the balance (paid_at_booking rows have
+      // debit=0/credit=0 so they contribute nothing — exactly what we want).
+      for (const entry of entries) {
+        openingBalance = openingBalance + entry.credit - entry.debit;
+      }
     }
 
-    // 2. Fetch current period waybills
+    // ── 2. Fetch current period waybills ──
     const waybills = await prisma.waybill.findMany({
       where: {
         AND: [
@@ -265,61 +374,27 @@ router.get('/:id/statement', authenticateToken, requireRole('admin', 'accountant
     let totalWeightReceived = 0;
     let totalDebit = 0;
     let totalCredit = 0;
+    let totalCollectedAtBooking = 0;
     let runningBalance = openingBalance;
 
     let rawTransactions = [];
 
     for (const wb of waybills) {
-      const isSender = wb.sender_company_id === companyId;
-      const isReceiver = wb.receiver_company_id === companyId;
-      const weight = Number(wb.weight) || 0;
-      const amount = Number(wb.grand_total) || 0;
-      const pMode = (wb.payment_mode || '').toLowerCase();
-      const pStatus = (wb.payment?.status || '').toLowerCase();
+      const result = getLedgerEntriesForWaybill(wb, companyId);
 
-      if (isSender) totalWeightSent += weight;
-      if (isReceiver) totalWeightReceived += weight;
+      // Accumulate weight stats regardless of liability
+      if (result.isSender) totalWeightSent += result.weight;
+      if (result.isReceiver) totalWeightReceived += result.weight;
 
-      const counterpartyName = isSender 
-        ? (wb.receiver_company?.name || wb.consignee_name) + ` (${wb.to_location})`
-        : (wb.sender_company?.name || wb.consignor_name || 'Consignor') + ` (${wb.from_location})`;
+      // Track amounts collected at booking for the summary
+      totalCollectedAtBooking += result.collectedAtBooking;
 
-      const directionLabel = isSender ? `To ${counterpartyName}` : `From ${counterpartyName}`;
-
-      // A. Charge / Booking event
-      const isLiableForFreight = (isSender && (pMode === 'credit' || pMode === 'paid')) || (isReceiver && pMode === 'topay');
-      
-      if (isLiableForFreight) {
-        rawTransactions.push({
-          date: wb.booking_date,
-          type: 'booking',
-          waybillNumber: wb.waybill_number,
-          description: `${wb.waybill_number} - ${directionLabel}`,
-          weight,
-          debit: amount,
-          credit: 0
-        });
-      }
-
-      // B. Payment / Settlement event
-      const isPaid = (pMode === 'paid' && isSender) || (pStatus === 'paid');
-      if (isLiableForFreight && isPaid) {
-        const payDate = wb.payment?.paid_date || wb.booking_date;
-        const payMethod = wb.payment?.payment_method ? ` (${wb.payment.payment_method})` : '';
-        rawTransactions.push({
-          date: payDate,
-          type: 'payment',
-          waybillNumber: wb.waybill_number,
-          description: `Payment Received - ${wb.waybill_number}${payMethod}`,
-          weight: 0,
-          debit: 0,
-          credit: amount
-        });
-      }
+      // Push all ledger entries (0, 1, or 2 rows depending on payment state)
+      rawTransactions.push(...result.entries);
     }
 
-    // Sort transactions chronologically
-    rawTransactions.sort((a, b) => new Date(a.date) - new Date(b.date));
+    // Sort transactions by date descending (newest first)
+    rawTransactions.sort((a, b) => new Date(b.date) - new Date(a.date));
 
     // Compute running balance & summary totals
     const rows = rawTransactions.map(tx => {
@@ -338,6 +413,7 @@ router.get('/:id/statement', authenticateToken, requireRole('admin', 'accountant
       totalWeightReceived,
       totalCredit,
       totalDebit,
+      totalCollectedAtBooking,   // NEW: amount settled instantly at booking
       openingBalance,
       closingBalance: runningBalance,
       netBalance: runningBalance
