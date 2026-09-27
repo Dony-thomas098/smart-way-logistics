@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   getTrip, createTrip, updateTrip,
   addWaybillToTrip, reorderStop as apiReorderStop, removeStop as apiRemoveStop,
-  getUnassignedWaybillsByDistrict, getWaybillDistricts,
+  getUnassignedWaybillsByDistrict,
 } from '../api/tripsApi';
 import { getVehicles } from '../api/vehiclesApi';
 import { getstaffs } from '../api/staffApi';
@@ -49,9 +49,6 @@ export default function TripBuilderPage() {
   const [vehicles, setVehicles] = useState([]);
   const [staff, setStaff] = useState([]);
   const [waybillPool, setWaybillPool] = useState([]);
-  const [availableDistricts, setAvailableDistricts] = useState([]);
-  const [isDistrictDropdownOpen, setIsDistrictDropdownOpen] = useState(false);
-  const districtWrapperRef = useRef(null);
 
   // ── UI state ──────────────────────────────────────────────────────────────────
   const [loading, setLoading] = useState(true);
@@ -60,21 +57,6 @@ export default function TripBuilderPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [selectedWaybills, setSelectedWaybills] = useState([]);
-
-  // Close district dropdown on click outside
-  useEffect(() => {
-    function handleClickOutside(event) {
-      if (districtWrapperRef.current && !districtWrapperRef.current.contains(event.target)) {
-        setIsDistrictDropdownOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('touchstart', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('touchstart', handleClickOutside);
-    };
-  }, []);
 
   // ── Derived capacity info ─────────────────────────────────────────────────────
   const selectedVehicle = vehicles.find(v => v.id === header.vehicle_id);
@@ -88,14 +70,12 @@ export default function TripBuilderPage() {
     async function init() {
       setLoading(true);
       try {
-        const [v, s, dList] = await Promise.all([
+        const [v, s] = await Promise.all([
           getVehicles(),
           getstaffs(),
-          getWaybillDistricts().catch(() => [])
         ]);
         setVehicles(v || []);
         setStaff(s || []);
-        setAvailableDistricts(dList || []);
 
         if (!isNew) {
           const t = await getTrip(id);
@@ -317,8 +297,8 @@ export default function TripBuilderPage() {
                 className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50 [color-scheme:dark]"
               />
             </div>
-            {/* District with Waybill Search & Autocomplete */}
-            <div className="relative" ref={districtWrapperRef}>
+            {/* District */}
+            <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider">
                   District *
@@ -329,147 +309,13 @@ export default function TripBuilderPage() {
                   </span>
                 )}
               </div>
-
-              <div className="relative flex items-center">
-                <input
-                  type="text"
-                  placeholder="Search district from waybills..."
-                  value={header.district}
-                  onChange={e => {
-                    setHeader(p => ({ ...p, district: e.target.value }));
-                    setIsDistrictDropdownOpen(true);
-                  }}
-                  onFocus={() => setIsDistrictDropdownOpen(true)}
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 pr-16 text-white text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
-                />
-
-                <div className="absolute right-2 flex items-center gap-1 z-10">
-                  {header.district && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setHeader(p => ({ ...p, district: '' }));
-                        setIsDistrictDropdownOpen(true);
-                      }}
-                      className="p-1 text-slate-400 hover:text-white rounded-md transition-colors cursor-pointer"
-                      title="Clear district"
-                    >
-                      <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
-                        <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
-                      </svg>
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => setIsDistrictDropdownOpen(prev => !prev)}
-                    className="p-1 text-slate-400 hover:text-cyan-400 rounded-md transition-colors cursor-pointer"
-                    title="Toggle waybill districts"
-                  >
-                    <svg className={`w-4 h-4 transition-transform duration-200 ${isDistrictDropdownOpen ? 'rotate-180 text-cyan-400' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-
-              {/* Searchable Dropdown of Districts created on waybills */}
-              {isDistrictDropdownOpen && (
-                <div className="absolute top-full left-0 right-0 mt-1.5 bg-slate-900 border border-slate-700/80 rounded-xl shadow-2xl overflow-hidden z-50 max-h-60 flex flex-col backdrop-blur-xl animate-in fade-in slide-in-from-top-1 duration-150">
-                  <div className="px-3 py-2 bg-slate-800/90 border-b border-slate-700/60 flex items-center justify-between text-xs text-slate-400">
-                    <span className="font-semibold tracking-wide flex items-center gap-1.5 text-cyan-300">
-                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                      </svg>
-                      Waybill Districts ({availableDistricts.filter(d => !header.district || d.name.toLowerCase().includes(header.district.toLowerCase())).length})
-                    </span>
-                    <span className="text-[10px] text-slate-500">Tap to select</span>
-                  </div>
-
-                  <div className="overflow-y-auto divide-y divide-slate-800/70">
-                    {availableDistricts
-                      .filter(d => !header.district || d.name.toLowerCase().includes(header.district.toLowerCase()))
-                      .map((d) => (
-                        <div
-                          key={d.name}
-                          onMouseDown={(e) => {
-                            e.preventDefault();
-                            setHeader(p => ({ ...p, district: d.name }));
-                            setIsDistrictDropdownOpen(false);
-                          }}
-                          className={`px-4 py-2.5 hover:bg-cyan-500/15 active:bg-cyan-500/25 cursor-pointer text-sm flex items-center justify-between transition-colors ${
-                            header.district.toLowerCase() === d.name.toLowerCase() ? 'bg-cyan-500/10 text-cyan-300 font-bold' : 'text-slate-200'
-                          }`}
-                        >
-                          <span className="font-medium">{d.name}</span>
-                          <div className="flex items-center gap-2">
-                            {d.unassignedCount > 0 ? (
-                              <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-semibold">
-                                {d.unassignedCount} waiting
-                              </span>
-                            ) : (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-500">
-                                0 unassigned
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-
-                    {availableDistricts.filter(d => !header.district || d.name.toLowerCase().includes(header.district.toLowerCase())).length === 0 && (
-                      <div className="px-4 py-3 text-xs text-slate-400 text-center">
-                        No existing waybill district matching &quot;{header.district}&quot;
-                      </div>
-                    )}
-
-                    {/* Option to use custom district name if typed */}
-                    {header.district.trim() && !availableDistricts.some(d => d.name.toLowerCase() === header.district.trim().toLowerCase()) && (
-                      <div
-                        onMouseDown={(e) => {
-                          e.preventDefault();
-                          setIsDistrictDropdownOpen(false);
-                        }}
-                        className="px-4 py-2 bg-slate-800/40 hover:bg-cyan-500/15 cursor-pointer text-xs text-cyan-400 font-medium flex items-center gap-2 border-t border-slate-700/60"
-                      >
-                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                        </svg>
-                        <span>Use &quot;<strong className="text-white">{header.district.trim()}</strong>&quot; as custom district</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Quick Select Chips */}
-              {availableDistricts.filter(d => d.unassignedCount > 0).length > 0 && (
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Quick Select:</span>
-                  {availableDistricts.filter(d => d.unassignedCount > 0).slice(0, 5).map(d => (
-                    <button
-                      key={d.name}
-                      type="button"
-                      onClick={() => {
-                        setHeader(p => ({ ...p, district: d.name }));
-                        setIsDistrictDropdownOpen(false);
-                      }}
-                      className={`px-2 py-0.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 border ${
-                        header.district.toLowerCase() === d.name.toLowerCase()
-                          ? 'bg-cyan-500 text-slate-950 border-cyan-400 shadow-sm shadow-cyan-500/30'
-                          : 'bg-slate-800/80 hover:bg-cyan-500/20 text-slate-300 hover:text-cyan-300 border-slate-700/60 hover:border-cyan-500/30'
-                      }`}
-                    >
-                      <span>{d.name}</span>
-                      <span className={`text-[10px] px-1 rounded-full font-bold ${
-                        header.district.toLowerCase() === d.name.toLowerCase() ? 'bg-slate-950 text-cyan-400' : 'bg-cyan-500/20 text-cyan-300'
-                      }`}>
-                        {d.unassignedCount}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
+              <input
+                type="text"
+                placeholder="Enter district (e.g. Ernakulam)..."
+                value={header.district}
+                onChange={e => setHeader(p => ({ ...p, district: e.target.value }))}
+                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+              />
             </div>
           </div>
 
