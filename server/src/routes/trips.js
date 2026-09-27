@@ -172,6 +172,76 @@ router.get('/badge-counts', requireRole('admin', 'staff'), async (req, res) => {
   }
 });
 
+// GET /api/trips/districts (districts with unassigned waybills count)
+router.get('/districts', requireRole('admin', 'staff'), async (req, res) => {
+  try {
+    const waybills = await prisma.waybill.findMany({
+      select: {
+        id: true,
+        to_location: true,
+        from_location: true,
+        weight: true,
+        stop_item: { select: { id: true } },
+        daily_collection_id: true,
+        receiver_company: { select: { district: true } },
+        sender_company: { select: { district: true } }
+      }
+    });
+
+    const districtMap = new Map();
+
+    for (const w of waybills) {
+      const primaryLoc = w.to_location ? w.to_location.trim() : '';
+      if (primaryLoc) {
+        if (!districtMap.has(primaryLoc)) {
+          districtMap.set(primaryLoc, {
+            name: primaryLoc,
+            unassignedCount: 0,
+            totalCount: 0,
+            unassignedWeight: 0
+          });
+        }
+        const item = districtMap.get(primaryLoc);
+        item.totalCount += 1;
+        const isUnassigned = !w.stop_item && !w.daily_collection_id;
+        if (isUnassigned) {
+          item.unassignedCount += 1;
+          item.unassignedWeight += Number(w.weight || 0);
+        }
+      }
+
+      const otherLocs = [
+        w.receiver_company?.district?.trim(),
+        w.sender_company?.district?.trim(),
+        w.from_location?.trim()
+      ].filter(Boolean);
+
+      for (const loc of otherLocs) {
+        if (!districtMap.has(loc)) {
+          districtMap.set(loc, {
+            name: loc,
+            unassignedCount: 0,
+            totalCount: 0,
+            unassignedWeight: 0
+          });
+        }
+      }
+    }
+
+    const districts = Array.from(districtMap.values()).sort((a, b) => {
+      if (b.unassignedCount !== a.unassignedCount) {
+        return b.unassignedCount - a.unassignedCount;
+      }
+      return a.name.localeCompare(b.name);
+    });
+
+    return res.json({ districts });
+  } catch (err) {
+    console.error('[trips:districts]', err);
+    return res.status(500).json({ error: 'Failed to fetch waybill districts' });
+  }
+});
+
 // GET /api/trips/unassigned-waybills?district=
 router.get('/unassigned-waybills', requireRole('admin', 'staff'), async (req, res) => {
   const { district } = req.query;

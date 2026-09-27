@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { getTrips, deleteTrip } from '../api/tripsApi';
+import { getTrips, deleteTrip, getWaybillDistricts } from '../api/tripsApi';
 import { useAuth } from '../context/AuthContext';
 import { isAdmin } from '../utils/rbac';
 import ConfirmModal from '../components/common/ConfirmModal';
@@ -26,12 +26,17 @@ export default function TripsPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [trips, setTrips] = useState([]);
+  const [districtsList, setDistrictsList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const [filterDistrict, setFilterDistrict] = useState('');
   const [deletingId, setDeletingId] = useState(null);
   const [confirmDeleteTripId, setConfirmDeleteTripId] = useState(null);
+
+  useEffect(() => {
+    getWaybillDistricts().then(setDistrictsList).catch(() => {});
+  }, []);
 
   async function loadTrips() {
     setLoading(true);
@@ -100,14 +105,22 @@ export default function TripsPage() {
         )}
 
         {/* Filters */}
-        <div className="flex flex-col sm:flex-row gap-3 mb-6">
-          <input
-            type="text"
-            placeholder="Filter by district..."
-            value={filterDistrict}
-            onChange={e => setFilterDistrict(e.target.value)}
-            className="flex-1 bg-slate-900/60 border border-slate-700/50 rounded-xl px-4 py-2 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-cyan-500/50"
-          />
+        <div className="flex flex-col sm:flex-row gap-3 mb-3">
+          <div className="flex-1 relative">
+            <input
+              type="text"
+              list="trip-districts-list"
+              placeholder="Search or filter by district..."
+              value={filterDistrict}
+              onChange={e => setFilterDistrict(e.target.value)}
+              className="w-full bg-slate-900/60 border border-slate-700/50 rounded-xl px-4 py-2 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-cyan-500/50"
+            />
+            <datalist id="trip-districts-list">
+              {districtsList.map(d => (
+                <option key={d.name} value={d.name}>{d.name} ({d.unassignedCount} waiting)</option>
+              ))}
+            </datalist>
+          </div>
           <select
             value={filterStatus}
             onChange={e => setFilterStatus(e.target.value)}
@@ -119,6 +132,36 @@ export default function TripsPage() {
             <option value="completed">Completed</option>
           </select>
         </div>
+
+        {/* Quick District Filter Chips */}
+        {districtsList.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5 mb-6">
+            <span className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Districts:</span>
+            {districtsList.slice(0, 6).map(d => (
+              <button
+                key={d.name}
+                type="button"
+                onClick={() => setFilterDistrict(prev => prev.toLowerCase() === d.name.toLowerCase() ? '' : d.name)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all border cursor-pointer ${
+                  filterDistrict.toLowerCase() === d.name.toLowerCase()
+                    ? 'bg-cyan-500 text-slate-950 border-cyan-400 shadow-sm shadow-cyan-500/20'
+                    : 'bg-slate-900/60 hover:bg-white/10 text-slate-300 border-slate-700/50'
+                }`}
+              >
+                {d.name}
+              </button>
+            ))}
+            {filterDistrict && (
+              <button
+                type="button"
+                onClick={() => setFilterDistrict('')}
+                className="text-xs text-slate-400 hover:text-white underline ml-1 cursor-pointer"
+              >
+                Reset filter
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Table */}
         <div className="bg-slate-900/60 border border-slate-700/50 rounded-2xl overflow-hidden">

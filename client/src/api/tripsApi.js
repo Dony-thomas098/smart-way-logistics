@@ -22,6 +22,11 @@ export const getTripBadgeCounts = () =>
 export const getUnassignedWaybillsByDistrict = (district = '') =>
   api.get('/trips/unassigned-waybills', { params: { district } }).then(r => r.data.waybills);
 
+// ─── Distinct waybill districts with unassigned counts ───────────────────────
+
+export const getWaybillDistricts = () =>
+  api.get('/trips/districts').then(r => r.data.districts);
+
 // ─── Trip CRUD ────────────────────────────────────────────────────────────────
 
 export const getTrips = (query = {}) =>
