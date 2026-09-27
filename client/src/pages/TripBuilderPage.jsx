@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   getTrip, createTrip, updateTrip,
   addWaybillToTrip, reorderStop as apiReorderStop, removeStop as apiRemoveStop,
-  getUnassignedWaybillsByDistrict,
+  getUnassignedWaybillsByDistrict, getWaybillDistricts,
 } from '../api/tripsApi';
 import { getVehicles } from '../api/vehiclesApi';
 import { getstaffs } from '../api/staffApi';
@@ -49,6 +49,9 @@ export default function TripBuilderPage() {
   const [vehicles, setVehicles] = useState([]);
   const [staff, setStaff] = useState([]);
   const [waybillPool, setWaybillPool] = useState([]);
+  const [availableDistricts, setAvailableDistricts] = useState([]);
+  const [isDistrictSuggestionsOpen, setIsDistrictSuggestionsOpen] = useState(false);
+  const districtWrapperRef = useRef(null);
 
   // ── UI state ──────────────────────────────────────────────────────────────────
   const [loading, setLoading] = useState(true);
@@ -57,6 +60,21 @@ export default function TripBuilderPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [selectedWaybills, setSelectedWaybills] = useState([]);
+
+  // Close suggestions on click outside
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (districtWrapperRef.current && !districtWrapperRef.current.contains(event.target)) {
+        setIsDistrictSuggestionsOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+    };
+  }, []);
 
   // ── Derived capacity info ─────────────────────────────────────────────────────
   const selectedVehicle = vehicles.find(v => v.id === header.vehicle_id);
@@ -70,12 +88,27 @@ export default function TripBuilderPage() {
     async function init() {
       setLoading(true);
       try {
-        const [v, s] = await Promise.all([
+        const [v, s, dList] = await Promise.all([
           getVehicles(),
           getstaffs(),
+          getWaybillDistricts().catch(() => [])
         ]);
         setVehicles(v || []);
         setStaff(s || []);
+
+        const existingNames = new Set((dList || []).map(d => d.name.toLowerCase()));
+        const combined = [...(dList || [])];
+        const KERALA_DISTRICTS = [
+          'Alappuzha', 'Ernakulam', 'Idukki', 'Kannur', 'Kasaragod',
+          'Kollam', 'Kottayam', 'Kozhikode', 'Malappuram', 'Palakkad',
+          'Pathanamthitta', 'Thiruvananthapuram', 'Thrissur', 'Wayanad'
+        ];
+        for (const kd of KERALA_DISTRICTS) {
+          if (!existingNames.has(kd.toLowerCase())) {
+            combined.push({ name: kd, unassignedCount: 0, totalCount: 0 });
+          }
+        }
+        setAvailableDistricts(combined);
 
         if (!isNew) {
           const t = await getTrip(id);
@@ -297,8 +330,8 @@ export default function TripBuilderPage() {
                 className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50 [color-scheme:dark]"
               />
             </div>
-            {/* District */}
-            <div>
+            {/* District with Auto-select on pressing each letter */}
+            <div className="relative" ref={districtWrapperRef}>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider">
                   District *
@@ -309,13 +342,75 @@ export default function TripBuilderPage() {
                   </span>
                 )}
               </div>
-              <input
-                type="text"
-                placeholder="Enter district (e.g. Ernakulam)..."
-                value={header.district}
-                onChange={e => setHeader(p => ({ ...p, district: e.target.value }))}
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
-              />
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="Type district (e.g. Ernakulam)..."
+                  value={header.district}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setHeader(p => ({ ...p, district: val }));
+                    setIsDistrictSuggestionsOpen(val.trim().length > 0);
+                  }}
+                  onFocus={() => {
+                    if ((header.district || '').trim().length > 0) {
+                      setIsDistrictSuggestionsOpen(true);
+                    }
+                  }}
+                  autoComplete="off"
+                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 pr-8 text-white text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+                />
+                {header.district && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHeader(p => ({ ...p, district: '' }));
+                      setIsDistrictSuggestionsOpen(false);
+                    }}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-0.5 text-xs cursor-pointer"
+                    title="Clear district"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+
+              {/* Suggestions Dropdown appears on typing each letter */}
+              {isDistrictSuggestionsOpen && (
+                (() => {
+                  const q = (header.district || '').trim().toLowerCase();
+                  const matches = q.length > 0
+                    ? availableDistricts.filter(d => d.name.toLowerCase().includes(q))
+                    : [];
+                  if (matches.length === 0) return null;
+                  return (
+                    <div className="absolute top-full left-0 right-0 mt-1.5 bg-slate-900 border border-slate-700/90 rounded-xl shadow-2xl overflow-hidden z-50 max-h-56 overflow-y-auto backdrop-blur-xl">
+                      {matches.map((d) => (
+                        <div
+                          key={d.name}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            setHeader(p => ({ ...p, district: d.name }));
+                            setIsDistrictSuggestionsOpen(false);
+                          }}
+                          className="px-4 py-2.5 hover:bg-cyan-500/15 active:bg-cyan-500/25 cursor-pointer text-sm flex items-center justify-between transition-colors border-b border-slate-800/60 last:border-b-0"
+                        >
+                          <span className="text-white font-medium">{d.name}</span>
+                          {d.unassignedCount > 0 ? (
+                            <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-semibold">
+                              {d.unassignedCount} waiting
+                            </span>
+                          ) : (
+                            <span className="text-[10px] text-slate-500">
+                              {d.totalCount ? `${d.totalCount} total` : ''}
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()
+              )}
             </div>
           </div>
 
