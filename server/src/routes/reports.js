@@ -136,9 +136,32 @@ router.get('/summary', async (req, res) => {
       _sum: { total_collection: true, total_expense: true }
     });
     
-    const collectedCurrent = Number(collectionsCurrent._sum.total_collection || 0);
+    // Waybill counter collections (Paid at booking or settled payments)
+    const waybillsPaidCurrentAgg = await prisma.waybill.aggregate({
+      where: {
+        booking_date: { gte: currentMonthStart },
+        OR: [
+          { payment_mode: 'paid' },
+          { payment: { status: 'paid' } }
+        ]
+      },
+      _sum: { grand_total: true }
+    });
+
+    const waybillsPaidLastAgg = await prisma.waybill.aggregate({
+      where: {
+        booking_date: { gte: lastMonthStart, lte: lastMonthEnd },
+        OR: [
+          { payment_mode: 'paid' },
+          { payment: { status: 'paid' } }
+        ]
+      },
+      _sum: { grand_total: true }
+    });
+
+    const collectedCurrent = Number(collectionsCurrent._sum.total_collection || 0) + Number(waybillsPaidCurrentAgg._sum.grand_total || 0);
     const spentCurrent = Number(collectionsCurrent._sum.total_expense || 0);
-    const collectedLast = Number(collectionsLast._sum.total_collection || 0);
+    const collectedLast = Number(collectionsLast._sum.total_collection || 0) + Number(waybillsPaidLastAgg._sum.grand_total || 0);
     const spentLast = Number(collectionsLast._sum.total_expense || 0);
     
     const netCurrent = collectedCurrent - spentCurrent;
@@ -152,13 +175,26 @@ router.get('/summary', async (req, res) => {
     for (let i = 5; i >= 0; i--) {
       const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59, 999);
+      
       const m = await prisma.dailyCollection.aggregate({
         where: { date: { gte: start, lte: end } },
         _sum: { total_collection: true, total_expense: true }
       });
+
+      const wPaid = await prisma.waybill.aggregate({
+        where: {
+          booking_date: { gte: start, lte: end },
+          OR: [
+            { payment_mode: 'paid' },
+            { payment: { status: 'paid' } }
+          ]
+        },
+        _sum: { grand_total: true }
+      });
+
       trends.push({
         name: start.toLocaleString('default', { month: 'short' }),
-        collected: Number(m._sum.total_collection || 0),
+        collected: Number(m._sum.total_collection || 0) + Number(wPaid._sum.grand_total || 0),
         spent: Number(m._sum.total_expense || 0)
       });
     }

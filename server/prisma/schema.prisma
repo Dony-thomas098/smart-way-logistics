@@ -112,6 +112,7 @@ model Staff {
   driver_trips      DailyCollection[] @relation("TripDriver")
   helper_trips      DailyCollection[] @relation("TripHelper")
   trips             Trip[]            @relation("TripDriver")
+  helper_trip_runs  Trip[]            @relation("TripHelperStaff")
 
   @@map("staff")
 }
@@ -378,6 +379,8 @@ model Trip {
   vehicle    Vehicle    @relation(fields: [vehicle_id], references: [id])
   driver_id  String
   driver     Staff      @relation("TripDriver", fields: [driver_id], references: [id])
+  helper_id  String?
+  helper     Staff?     @relation("TripHelperStaff", fields: [helper_id], references: [id], onDelete: SetNull)
   trip_date  DateTime   @db.Date
   district   String
   status     TripStatus @default(draft)

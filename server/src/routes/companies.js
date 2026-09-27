@@ -227,19 +227,16 @@ function getLedgerEntriesForWaybill(wb, companyId) {
   const isPaid = (pMode === 'paid' && isSender) || (pStatus === 'paid');
 
   // Determine if payment happened on the same day as booking — i.e. "paid at booking".
-  // This catches both explicit payment_mode='paid' (sender) and edge cases where a
-  // credit/topay waybill's payment was recorded on booking_date itself.
   const paidDate = wb.payment?.paid_date;
   const sameDay = paidDate
     ? new Date(paidDate).toISOString().slice(0, 10) === new Date(wb.booking_date).toISOString().slice(0, 10)
     : false;
 
-  // "Paid at booking" when: mode is 'paid' & sender, OR payment settled same day
   const paidAtBooking = isPaid && isLiableForFreight && (
     (pMode === 'paid' && isSender) || sameDay
   );
 
-  // Build counterparty label (only populated for display rows, not for opening-balance)
+  // Build counterparty label
   const counterpartyName = isSender
     ? ((wb.receiver_company?.name || wb.consignee_name || '') + (wb.to_location ? ` (${wb.to_location})` : ''))
     : ((wb.sender_company?.name || wb.consignor_name || 'Consignor') + (wb.from_location ? ` (${wb.from_location})` : ''));
@@ -253,49 +250,37 @@ function getLedgerEntriesForWaybill(wb, companyId) {
     return { entries, collectedAtBooking, weight, isSender, isReceiver };
   }
 
-  if (paidAtBooking) {
-    // ── Paid at booking: single informational row, zero debit/credit ──
-    // This avoids the spurious debit+credit pair that nets to 0 but clutters
-    // the statement with two rows for a transaction that never carried any
-    // real outstanding balance.
+  // 1. Booking / Shipment Charge Event (Debit = Amount owed for shipment)
+  entries.push({
+    date: wb.booking_date,
+    type: 'booking',
+    waybillNumber: wb.waybill_number,
+    description: `Paid at booking - ${wb.waybill_number} - ${directionLabel}`,
+    weight,
+    debit: amount,
+    credit: 0
+  });
+
+  // 2. Payment Settlement Event (Credit = Amount paid)
+  if (isPaid) {
+    const payDate = wb.payment?.paid_date || wb.booking_date;
     const payMethod = wb.payment?.payment_method ? ` (${wb.payment.payment_method})` : '';
+    const payLabel = paidAtBooking
+      ? `Payment Received (Paid at booking) - ${wb.waybill_number}${payMethod}`
+      : `Payment Received - ${wb.waybill_number}${payMethod}`;
+    
     entries.push({
-      date: wb.booking_date,
-      type: 'paid_at_booking',
+      date: payDate,
+      type: 'payment',
       waybillNumber: wb.waybill_number,
-      description: `Paid at booking - ${wb.waybill_number} - ${directionLabel}${payMethod}`,
-      weight,
+      description: payLabel,
+      weight: 0,
       debit: 0,
-      credit: 0
-    });
-    collectedAtBooking = amount;
-  } else {
-    // ── Two-phase: booking debit now, payment credit later (if settled) ──
-
-    // A. Charge / Booking event — always emitted for liable waybills
-    entries.push({
-      date: wb.booking_date,
-      type: 'booking',
-      waybillNumber: wb.waybill_number,
-      description: `${wb.waybill_number} - ${directionLabel}`,
-      weight,
-      debit: amount,
-      credit: 0
+      credit: amount
     });
 
-    // B. Payment / Settlement event — only if already paid
-    if (isPaid) {
-      const payDate = wb.payment?.paid_date || wb.booking_date;
-      const payMethod = wb.payment?.payment_method ? ` (${wb.payment.payment_method})` : '';
-      entries.push({
-        date: payDate,
-        type: 'payment',
-        waybillNumber: wb.waybill_number,
-        description: `Payment Received - ${wb.waybill_number}${payMethod}`,
-        weight: 0,
-        debit: 0,
-        credit: amount
-      });
+    if (paidAtBooking) {
+      collectedAtBooking = amount;
     }
   }
 
@@ -329,8 +314,6 @@ router.get('/:id/statement', authenticateToken, requireRole('admin', 'accountant
     if (!company) return res.status(404).json({ error: 'Company not found' });
 
     // ── 1. Calculate Opening Balance prior to fromDate ──
-    // Uses the same getLedgerEntriesForWaybill helper so the opening-balance
-    // calculation stays perfectly in sync with the main transaction loop.
     const priorWaybills = await prisma.waybill.findMany({
       where: {
         AND: [
@@ -347,10 +330,8 @@ router.get('/:id/statement', authenticateToken, requireRole('admin', 'accountant
     for (const wb of priorWaybills) {
       const { entries, collectedAtBooking } = getLedgerEntriesForWaybill(wb, companyId);
       priorCollectedAtBooking += collectedAtBooking;
-      // Replay each entry's effect on the balance (paid_at_booking rows have
-      // debit=0/credit=0 so they contribute nothing — exactly what we want).
       for (const entry of entries) {
-        openingBalance = openingBalance + entry.credit - entry.debit;
+        openingBalance = openingBalance + entry.debit - entry.credit;
       }
     }
 
@@ -375,30 +356,25 @@ router.get('/:id/statement', authenticateToken, requireRole('admin', 'accountant
     let totalDebit = 0;
     let totalCredit = 0;
     let totalCollectedAtBooking = 0;
-    let runningBalance = openingBalance;
 
     let rawTransactions = [];
 
     for (const wb of waybills) {
       const result = getLedgerEntriesForWaybill(wb, companyId);
 
-      // Accumulate weight stats regardless of liability
       if (result.isSender) totalWeightSent += result.weight;
       if (result.isReceiver) totalWeightReceived += result.weight;
 
-      // Track amounts collected at booking for the summary
       totalCollectedAtBooking += result.collectedAtBooking;
-
-      // Push all ledger entries (0, 1, or 2 rows depending on payment state)
       rawTransactions.push(...result.entries);
     }
 
-    // Sort transactions by date descending (newest first)
-    rawTransactions.sort((a, b) => new Date(b.date) - new Date(a.date));
+    // Sort transactions chronologically ASCENDING (oldest first) to compute running balance
+    rawTransactions.sort((a, b) => new Date(a.date) - new Date(b.date));
 
-    // Compute running balance & summary totals
-    const rows = rawTransactions.map(tx => {
-      runningBalance = runningBalance + tx.credit - tx.debit;
+    let runningBalance = openingBalance;
+    const computedRows = rawTransactions.map(tx => {
+      runningBalance = runningBalance + tx.debit - tx.credit;
       totalDebit += tx.debit;
       totalCredit += tx.credit;
       return {
@@ -407,13 +383,16 @@ router.get('/:id/statement', authenticateToken, requireRole('admin', 'accountant
       };
     });
 
+    // Sort rows DESCENDING (newest first) for UI passbook display
+    computedRows.sort((a, b) => new Date(b.date) - new Date(a.date));
+
     const summary = {
       totalShipments: waybills.length,
       totalWeightSent,
       totalWeightReceived,
       totalCredit,
       totalDebit,
-      totalCollectedAtBooking,   // NEW: amount settled instantly at booking
+      totalCollectedAtBooking,
       openingBalance,
       closingBalance: runningBalance,
       netBalance: runningBalance
@@ -422,7 +401,7 @@ router.get('/:id/statement', authenticateToken, requireRole('admin', 'accountant
     res.json({
       company,
       summary,
-      rows
+      rows: computedRows
     });
 
   } catch (error) {

@@ -18,6 +18,14 @@ import { useAuth } from '../context/AuthContext';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const pct = (load, cap) => cap > 0 ? Math.min(100, Math.round((load / cap) * 100)) : 0;
+const formatDate = (d) => {
+  if (!d) return '';
+  try {
+    return new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  } catch {
+    return String(d);
+  }
+};
 
 const ROLE_COLORS = {
   pickup: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25',
@@ -32,7 +40,7 @@ export default function TripBuilderPage() {
 
   // ── Trip header state ────────────────────────────────────────────────────────
   const [header, setHeader] = useState({
-    vehicle_id: '', driver_id: '', trip_date: today(), district: '', status: 'draft',
+    vehicle_id: '', driver_id: '', helper_id: '', trip_date: today(), district: '', status: 'draft',
   });
   const [trip, setTrip] = useState(null);   // server trip record
   const [stops, setStops] = useState([]);   // optimistic local stops
@@ -95,6 +103,7 @@ export default function TripBuilderPage() {
           setHeader({
             vehicle_id: t.vehicle_id,
             driver_id:  t.driver_id,
+            helper_id:  t.helper_id || '',
             trip_date:  t.trip_date?.slice(0, 10) || today(),
             district:   t.district,
             status:     t.status,
@@ -160,6 +169,7 @@ export default function TripBuilderPage() {
         pickupLoc: wb.from_location,
         dropLoc:   wb.to_location,
         weight:    parseFloat(wb.weight || 0),
+        booking_date: wb.booking_date,
       }));
       try {
         // Server merge — response is source of truth
@@ -252,7 +262,7 @@ export default function TripBuilderPage() {
 
         {/* ── Trip Header Form ─────────────────────────────────────────────── */}
         <div className="bg-slate-900/60 border border-slate-700/50 rounded-2xl p-5 mb-6">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-4">
             {/* Vehicle */}
             <div>
               <label className="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wider">Vehicle *</label>
@@ -278,6 +288,20 @@ export default function TripBuilderPage() {
                 className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
               >
                 <option value="">Select driver…</option>
+                {staff.map(s => (
+                  <option key={s.id} value={s.id}>{s.name} ({s.role?.replace('_', ' ')})</option>
+                ))}
+              </select>
+            </div>
+            {/* Helper */}
+            <div>
+              <label className="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wider">Helper</label>
+              <select
+                value={header.helper_id}
+                onChange={e => setHeader(p => ({ ...p, helper_id: e.target.value }))}
+                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+              >
+                <option value="">Select helper (optional)…</option>
                 {staff.map(s => (
                   <option key={s.id} value={s.id}>{s.name} ({s.role?.replace('_', ' ')})</option>
                 ))}
@@ -522,7 +546,17 @@ export default function TripBuilderPage() {
                           <div className="flex-1 min-w-0 text-xs">
                             <div className="flex items-center justify-between gap-2">
                               <span className="font-bold text-white font-mono">{wb.waybill_number}</span>
-                              <span className="text-slate-400 shrink-0">{wb.weight}kg</span>
+                              <div className="flex items-center gap-2 shrink-0">
+                                {wb.booking_date && (
+                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 border border-slate-700/60 font-sans flex items-center gap-1" title="Created date">
+                                    <svg className="w-2.5 h-2.5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                    </svg>
+                                    {formatDate(wb.booking_date)}
+                                  </span>
+                                )}
+                                <span className="text-slate-400 font-semibold">{wb.weight}kg</span>
+                              </div>
                             </div>
                             <p className="text-slate-400 mt-0.5">{wb.consignor_name || wb.consignee_name}</p>
                             <p className="text-cyan-400/70 mt-0.5 truncate">
@@ -608,13 +642,26 @@ export default function TripBuilderPage() {
 
                         {/* Stop Items */}
                         {stop.items?.length > 0 && (
-                          <div className="px-4 py-2 space-y-1">
-                            {stop.items.map(item => (
-                              <div key={item.id} className="flex items-center justify-between text-xs text-slate-400">
-                                <span className="font-mono text-slate-300">{item.waybill?.waybill_number || item.waybillNumber}</span>
-                                <span>{parseFloat(item.weight || item.waybill?.weight || 0)}kg</span>
-                              </div>
-                            ))}
+                          <div className="px-4 py-2 space-y-1.5">
+                            {stop.items.map(item => {
+                              const itemDate = item.waybill?.booking_date || item.booking_date;
+                              return (
+                                <div key={item.id} className="flex items-center justify-between text-xs text-slate-400 py-1 border-b border-slate-800/40 last:border-b-0">
+                                  <div className="flex items-center gap-2 flex-wrap min-w-0">
+                                    <span className="font-mono text-slate-200 font-semibold">{item.waybill?.waybill_number || item.waybillNumber}</span>
+                                    {itemDate && (
+                                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800/90 text-cyan-300 border border-slate-700/60 flex items-center gap-1 font-sans">
+                                        <svg className="w-2.5 h-2.5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                        </svg>
+                                        Created: {formatDate(itemDate)}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className="font-semibold text-slate-300 shrink-0 ml-2">{parseFloat(item.weight || item.waybill?.weight || 0)}kg</span>
+                                </div>
+                              );
+                            })}
                           </div>
                         )}
 

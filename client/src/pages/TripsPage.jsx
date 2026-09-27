@@ -187,7 +187,7 @@ export default function TripsPage() {
                   <tr className="border-b border-slate-800 text-slate-400 text-xs font-medium uppercase tracking-wider">
                     <th className="px-6 py-4 text-left">Date</th>
                     <th className="px-6 py-4 text-left">District</th>
-                    <th className="px-6 py-4 text-left">Driver</th>
+                    <th className="px-6 py-4 text-left">Driver / Helper</th>
                     <th className="px-6 py-4 text-left">Vehicle</th>
                     <th className="px-6 py-4 text-center">Stops</th>
                     <th className="px-6 py-4 text-center">Status</th>
@@ -199,7 +199,14 @@ export default function TripsPage() {
                     <tr key={trip.id} className="hover:bg-slate-800/30 transition-colors">
                       <td className="px-6 py-4 text-slate-300">{formatDate(trip.trip_date)}</td>
                       <td className="px-6 py-4 text-white font-medium">{trip.district}</td>
-                      <td className="px-6 py-4 text-slate-300">{trip.driver?.name || '—'}</td>
+                      <td className="px-6 py-4 text-slate-300">
+                        <div className="font-medium text-white">{trip.driver?.name || '—'}</div>
+                        {trip.helper?.name && (
+                          <div className="text-[11px] text-cyan-400/90 font-sans mt-0.5">
+                            Helper: {trip.helper.name}
+                          </div>
+                        )}
+                      </td>
                       <td className="px-6 py-4">
                         <div className="text-white text-xs font-mono">{trip.vehicle?.vehicle_number}</div>
                         {trip.vehicle?.vehicle_name && (

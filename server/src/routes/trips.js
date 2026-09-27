@@ -22,6 +22,7 @@ const locMatch = (a, b) =>
 const TRIP_INCLUDE = {
   vehicle: { select: { id: true, vehicle_number: true, vehicle_name: true, capacity_kg: true } },
   driver:  { select: { id: true, name: true, role: true } },
+  helper:  { select: { id: true, name: true, role: true } },
   stops: {
     orderBy: { sequence: 'asc' },
     include: {
@@ -29,8 +30,9 @@ const TRIP_INCLUDE = {
         include: {
           waybill: {
             select: {
-              id: true, waybill_number: true, consignee_name: true,
+              id: true, waybill_number: true, consignor_name: true, consignee_name: true,
               from_location: true, to_location: true, weight: true,
+              booking_date: true,
               status: true, stop_item: { select: { stop: { select: { sequence: true, trip: { select: { id: true } } } } } }
             }
           }
@@ -286,6 +288,7 @@ router.get('/', requireRole('admin', 'staff'), async (req, res) => {
       include: {
         vehicle: { select: { vehicle_number: true, vehicle_name: true, capacity_kg: true } },
         driver:  { select: { name: true } },
+        helper:  { select: { name: true } },
         _count:  { select: { stops: true } }
       }
     });
@@ -298,16 +301,24 @@ router.get('/', requireRole('admin', 'staff'), async (req, res) => {
 
 // POST /api/trips  (create)
 router.post('/', requireRole('admin', 'staff'), async (req, res) => {
-  const { vehicle_id, driver_id, trip_date, district } = req.body;
+  const { vehicle_id, driver_id, helper_id, trip_date, district } = req.body;
   if (!vehicle_id || !driver_id || !trip_date || !district) {
     return res.status(400).json({ error: 'vehicle_id, driver_id, trip_date, and district are required' });
   }
   try {
     const trip = await prisma.trip.create({
-      data: { vehicle_id, driver_id, trip_date: new Date(trip_date), district: district.trim(), status: 'draft' },
+      data: {
+        vehicle_id,
+        driver_id,
+        helper_id: helper_id || null,
+        trip_date: new Date(trip_date),
+        district: district.trim(),
+        status: 'draft'
+      },
       include: TRIP_INCLUDE
     });
-    await logActivity(req, 'trip', 'CREATE', trip.id, `Created trip for ${trip.driver.name} on ${trip_date} in ${district}`);
+    const helperText = trip.helper?.name ? ` and helper ${trip.helper.name}` : '';
+    await logActivity(req, 'trip', 'CREATE', trip.id, `Created trip for ${trip.driver.name}${helperText} on ${trip_date} in ${district}`);
     return res.status(201).json({ trip });
   } catch (err) {
     console.error('[trips:create]', err);
@@ -329,13 +340,14 @@ router.get('/:id', requireRole('admin', 'staff'), async (req, res) => {
 
 // PUT /api/trips/:id  (update header)
 router.put('/:id', requireRole('admin', 'staff'), async (req, res) => {
-  const { vehicle_id, driver_id, trip_date, district, status } = req.body;
+  const { vehicle_id, driver_id, helper_id, trip_date, district, status } = req.body;
   try {
     const trip = await prisma.trip.update({
       where: { id: req.params.id },
       data: {
         ...(vehicle_id ? { vehicle_id } : {}),
         ...(driver_id  ? { driver_id  } : {}),
+        ...(helper_id !== undefined ? { helper_id: helper_id || null } : {}),
         ...(trip_date  ? { trip_date: new Date(trip_date) } : {}),
         ...(district   ? { district: district.trim() } : {}),
         ...(status     ? { status } : {})

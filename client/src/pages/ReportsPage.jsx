@@ -640,61 +640,82 @@ export default function ReportsPage() {
                         <th className="px-5 py-3">Payment Mode</th>
                         <th className="px-5 py-3 text-right text-emerald-400 font-bold">Amount Paid</th>
                         <th className="px-5 py-3">Status</th>
-                        <th className="px-5 py-3 text-center w-32">Actions</th>
+                        <th className="px-5 py-3 w-8"></th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/5 text-white/80 font-medium">
                       {filteredPaidWaybills.map((w) => (
-                        <tr key={w.waybill_number} className="hover:bg-white/5 transition-colors">
-                          <td className="px-5 py-4">{w.date}</td>
-                          <td className="px-5 py-4 font-bold text-white">{w.waybill_number}</td>
-                          <td className="px-5 py-4">{w.route}</td>
-                          <td className="px-5 py-4 truncate max-w-[120px]">{w.consignor || '—'}</td>
-                          <td className="px-5 py-4 truncate max-w-[120px]">{w.consignee}</td>
-                          <td className="px-5 py-4">
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                              {w.payment_method}
-                            </span>
-                          </td>
-                          <td className="px-5 py-4 text-right font-bold text-emerald-400 text-sm">
-                            {INR(w.amount)}
-                          </td>
-                          <td className="px-5 py-4">
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-white/10 text-white/80 border border-white/10">
-                              {w.status.replace(/_/g, ' ')}
-                            </span>
-                          </td>
-                          <td className="px-5 py-4">
-                            <div className="flex items-center justify-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => navigate(`/waybills/${w.waybill_number}`)}
-                                className="px-2 py-1 rounded bg-cyan-500/10 hover:bg-cyan-500/20 text-[11px] font-semibold text-cyan-400 border border-cyan-500/20 transition-colors cursor-pointer"
-                                title="View Waybill"
-                              >
-                                View
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handlePrintPdf(w.waybill_number)}
-                                className="px-2 py-1 rounded bg-white/5 hover:bg-white/15 text-[11px] font-semibold text-white border border-white/10 transition-colors cursor-pointer"
-                                title="PDF Download"
-                              >
-                                PDF
-                              </button>
-                              <button
-                                type="button"
-                                onClick={(e) => handleRequestDeleteWaybill(w.waybill_number, w.route, e)}
-                                className="p-1 rounded bg-red-500/10 hover:bg-red-500/20 text-[11px] text-red-400 border border-red-500/20 transition-colors cursor-pointer"
-                                title="Delete Waybill"
-                              >
-                                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                </svg>
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
+                        <React.Fragment key={w.waybill_number}>
+                          <tr 
+                            onClick={() => setExpandedRowId(expandedRowId === w.waybill_number ? null : w.waybill_number)}
+                            className={`hover:bg-white/5 cursor-pointer transition-colors ${expandedRowId === w.waybill_number ? 'bg-white/10' : ''}`}
+                          >
+                            <td className="px-5 py-4">{w.date}</td>
+                            <td className="px-5 py-4 font-bold text-cyan-400 hover:text-cyan-300 cursor-pointer" onClick={(e) => { e.stopPropagation(); navigate(`/waybills/${w.waybill_number}`); }}>{w.waybill_number}</td>
+                            <td className="px-5 py-4">{w.route}</td>
+                            <td className="px-5 py-4 truncate max-w-[120px]">{w.consignor || '—'}</td>
+                            <td className="px-5 py-4 truncate max-w-[120px]">{w.consignee}</td>
+                            <td className="px-5 py-4">
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                                {w.payment_method}
+                              </span>
+                            </td>
+                            <td className="px-5 py-4 text-right font-bold text-emerald-400 text-sm">
+                              {INR(w.amount)}
+                            </td>
+                            <td className="px-5 py-4">
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-white/10 text-white/80 border border-white/10">
+                                {w.status.replace(/_/g, ' ')}
+                              </span>
+                            </td>
+                            <td className="px-5 py-4 text-slate-500">
+                              <svg className={`w-4 h-4 transition-transform ${expandedRowId === w.waybill_number ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                              </svg>
+                            </td>
+                          </tr>
+                          {expandedRowId === w.waybill_number && (
+                            <tr className="bg-black/30">
+                              <td colSpan={9} className="px-5 py-4 border-l-4 border-emerald-500">
+                                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                                  <div className="flex gap-8">
+                                    <div>
+                                      <div className="text-[10px] text-white/50 uppercase font-bold mb-1">Sender / Consignor</div>
+                                      <div className="text-sm font-semibold text-white">{w.consignor || '—'}</div>
+                                    </div>
+                                    <div>
+                                      <div className="text-[10px] text-white/50 uppercase font-bold mb-1">Consignee</div>
+                                      <div className="text-sm text-white/80">{w.consignee}</div>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <button 
+                                      type="button"
+                                      onClick={() => navigate(`/waybills/${w.waybill_number}`)} 
+                                      className="px-3 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-xs font-semibold text-cyan-300 border border-cyan-500/30 transition-colors cursor-pointer"
+                                    >
+                                      View Details
+                                    </button>
+                                    <button 
+                                      type="button"
+                                      onClick={() => handlePrintPdf(w.waybill_number)} 
+                                      className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-white border border-white/10 transition-colors cursor-pointer"
+                                    >
+                                      View PDF
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => handleRequestDeleteWaybill(w.waybill_number, w.route, e)}
+                                      className="px-3 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-xs font-semibold text-red-400 border border-red-500/30 transition-colors cursor-pointer"
+                                    >
+                                      Delete Waybill
+                                    </button>
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
                       ))}
                       {filteredPaidWaybills.length === 0 && (
                         <tr><td colSpan={9} className="px-5 py-12 text-center text-slate-500">No paid waybill receipts found.</td></tr>
@@ -968,7 +989,6 @@ export default function ReportsPage() {
                         <th className="px-5 py-3">Delivery Status</th>
                         <th className="px-5 py-3">Payment</th>
                         <th className="px-5 py-3 text-right">Freight</th>
-                        <th className="px-5 py-3 text-center w-32">Actions</th>
                         <th className="px-5 py-3 w-8"></th>
                       </tr>
                     </thead>
@@ -980,7 +1000,7 @@ export default function ReportsPage() {
                             className={`hover:bg-white/5 cursor-pointer transition-colors ${expandedRowId === w.waybill_number ? 'bg-white/10' : ''}`}
                           >
                             <td className="px-5 py-4">{w.date}</td>
-                            <td className="px-5 py-4 font-bold text-white">{w.waybill_number}</td>
+                            <td className="px-5 py-4 font-bold text-cyan-400 hover:text-cyan-300 cursor-pointer" onClick={(e) => { e.stopPropagation(); navigate(`/waybills/${w.waybill_number}`); }}>{w.waybill_number}</td>
                             <td className="px-5 py-4 truncate max-w-[150px]">{w.route}</td>
                             <td className="px-5 py-4 truncate max-w-[150px] font-semibold text-white">{w.consignee}</td>
                             <td className="px-5 py-4">
@@ -998,36 +1018,6 @@ export default function ReportsPage() {
                               </span>
                             </td>
                             <td className="px-5 py-4 text-right font-bold text-white">{INR(w.freight)}</td>
-                            <td className="px-5 py-4 text-center" onClick={(e) => e.stopPropagation()}>
-                              <div className="flex items-center justify-center gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => navigate(`/waybills/${w.waybill_number}`)}
-                                  className="px-2 py-1 rounded bg-cyan-500/10 hover:bg-cyan-500/20 text-[11px] font-semibold text-cyan-400 border border-cyan-500/20 transition-colors cursor-pointer"
-                                  title="View Waybill"
-                                >
-                                  View
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handlePrintPdf(w.waybill_number)}
-                                  className="px-2 py-1 rounded bg-white/5 hover:bg-white/15 text-[11px] font-semibold text-white border border-white/10 transition-colors cursor-pointer"
-                                  title="Download PDF"
-                                >
-                                  PDF
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={(e) => handleRequestDeleteWaybill(w.waybill_number, w.route, e)}
-                                  className="p-1 rounded bg-red-500/10 hover:bg-red-500/20 text-[11px] text-red-400 border border-red-500/20 transition-colors cursor-pointer"
-                                  title="Delete Waybill"
-                                >
-                                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                  </svg>
-                                </button>
-                              </div>
-                            </td>
                             <td className="px-5 py-4 text-slate-500">
                               <svg className={`w-4 h-4 transition-transform ${expandedRowId === w.waybill_number ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -1036,7 +1026,7 @@ export default function ReportsPage() {
                           </tr>
                           {expandedRowId === w.waybill_number && (
                             <tr className="bg-black/30">
-                              <td colSpan={9} className="px-5 py-4 border-l-4 border-amber-500">
+                              <td colSpan={8} className="px-5 py-4 border-l-4 border-amber-500">
                                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                                   <div className="flex gap-8">
                                     <div>
@@ -1078,7 +1068,7 @@ export default function ReportsPage() {
                         </React.Fragment>
                       ))}
                       {pendingWaybills.length === 0 && (
-                        <tr><td colSpan={9} className="px-5 py-12 text-center text-slate-500">No pending deliveries.</td></tr>
+                        <tr><td colSpan={8} className="px-5 py-12 text-center text-slate-500">No pending deliveries.</td></tr>
                       )}
                     </tbody>
                   </table>
@@ -1096,7 +1086,6 @@ export default function ReportsPage() {
                         <th className="px-5 py-3">Status</th>
                         <th className="px-5 py-3">Payment</th>
                         <th className="px-5 py-3 text-right">Freight</th>
-                        <th className="px-5 py-3 text-center w-32">Actions</th>
                         <th className="px-5 py-3 w-8"></th>
                       </tr>
                     </thead>
@@ -1108,7 +1097,7 @@ export default function ReportsPage() {
                             className={`hover:bg-white/5 cursor-pointer transition-colors ${expandedRowId === w.waybill_number ? 'bg-white/10' : ''}`}
                           >
                             <td className="px-5 py-4">{w.date}</td>
-                            <td className="px-5 py-4 font-bold text-white">{w.waybill_number}</td>
+                            <td className="px-5 py-4 font-bold text-cyan-400 hover:text-cyan-300 cursor-pointer" onClick={(e) => { e.stopPropagation(); navigate(`/waybills/${w.waybill_number}`); }}>{w.waybill_number}</td>
                             <td className="px-5 py-4 truncate max-w-[150px]">{w.route}</td>
                             <td className="px-5 py-4 truncate max-w-[150px]">{w.consignee}</td>
                             <td className="px-5 py-4">
@@ -1126,36 +1115,6 @@ export default function ReportsPage() {
                               </span>
                             </td>
                             <td className="px-5 py-4 text-right font-bold text-white">{INR(w.freight)}</td>
-                            <td className="px-5 py-4 text-center" onClick={(e) => e.stopPropagation()}>
-                              <div className="flex items-center justify-center gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => navigate(`/waybills/${w.waybill_number}`)}
-                                  className="px-2 py-1 rounded bg-cyan-500/10 hover:bg-cyan-500/20 text-[11px] font-semibold text-cyan-400 border border-cyan-500/20 transition-colors cursor-pointer"
-                                  title="View Waybill"
-                                >
-                                  View
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handlePrintPdf(w.waybill_number)}
-                                  className="px-2 py-1 rounded bg-white/5 hover:bg-white/15 text-[11px] font-semibold text-white border border-white/10 transition-colors cursor-pointer"
-                                  title="Download PDF"
-                                >
-                                  PDF
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={(e) => handleRequestDeleteWaybill(w.waybill_number, w.route, e)}
-                                  className="p-1 rounded bg-red-500/10 hover:bg-red-500/20 text-[11px] text-red-400 border border-red-500/20 transition-colors cursor-pointer"
-                                  title="Delete Waybill"
-                                >
-                                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                  </svg>
-                                </button>
-                              </div>
-                            </td>
                             <td className="px-5 py-4 text-slate-500">
                               <svg className={`w-4 h-4 transition-transform ${expandedRowId === w.waybill_number ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -1164,7 +1123,7 @@ export default function ReportsPage() {
                           </tr>
                           {expandedRowId === w.waybill_number && (
                             <tr className="bg-black/30">
-                              <td colSpan={9} className="px-5 py-4 border-l-4 border-cyan-500">
+                              <td colSpan={8} className="px-5 py-4 border-l-4 border-cyan-500">
                                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                                   <div className="flex gap-8">
                                     <div>
@@ -1206,7 +1165,7 @@ export default function ReportsPage() {
                         </React.Fragment>
                       ))}
                       {filteredWaybills.length === 0 && (
-                        <tr><td colSpan={9} className="px-5 py-12 text-center text-slate-500">No waybills found.</td></tr>
+                        <tr><td colSpan={8} className="px-5 py-12 text-center text-slate-500">No waybills found.</td></tr>
                       )}
                     </tbody>
                   </table>

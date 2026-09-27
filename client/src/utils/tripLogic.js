@@ -25,7 +25,8 @@ const locMatch = (a, b) =>
  * @returns {Stop[]}         New stops array (immutable)
  */
 export function mergeWaybillIntoStops(stops, waybill) {
-  const { id: waybillId, waybillNumber, consigneeName, pickupLoc, dropLoc, weight } = waybill;
+  const { id: waybillId, waybillNumber, consigneeName, pickupLoc, dropLoc, weight, booking_date, bookingDate } = waybill;
+  const dateVal = booking_date || bookingDate;
 
   let newStops = [...stops];
 
@@ -43,7 +44,7 @@ export function mergeWaybillIntoStops(stops, waybill) {
               ...s,
               items: [
                 ...s.items,
-                { id: `tmp_${Date.now()}_${Math.random()}`, waybillId, waybillNumber, consigneeName, weight },
+                { id: `tmp_${Date.now()}_${Math.random()}`, waybillId, waybillNumber, consigneeName, weight, booking_date: dateVal },
               ],
             }
           : s
@@ -54,7 +55,7 @@ export function mergeWaybillIntoStops(stops, waybill) {
         id: `tmp_${Date.now()}_${Math.random()}`,
         location,
         role,
-        items: [{ id: `tmp_${Date.now()}_${Math.random()}`, waybillId, waybillNumber, consigneeName, weight }],
+        items: [{ id: `tmp_${Date.now()}_${Math.random()}`, waybillId, waybillNumber, consigneeName, weight, booking_date: dateVal }],
       };
 
       if (role === 'pickup') {

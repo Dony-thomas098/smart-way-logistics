@@ -6,6 +6,14 @@ import { useAuth } from '../context/AuthContext';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const INR = (n) => Number(n || 0).toLocaleString('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 });
+const formatDate = (d) => {
+  if (!d) return '';
+  try {
+    return new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  } catch {
+    return String(d);
+  }
+};
 
 export default function AssignTripsPage() {
   const { user } = useAuth();
@@ -235,7 +243,17 @@ export default function AssignTripsPage() {
                                 <div className="flex-1 text-xs">
                                   <div className="flex justify-between items-center">
                                     <span className="font-mono font-bold text-white text-sm">{wb.waybill_number}</span>
-                                    <span className="text-slate-400 font-semibold">{wb.no_of_packages} Pkgs</span>
+                                    <div className="flex items-center gap-2">
+                                      {wb.booking_date && (
+                                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-900 text-orange-300 border border-slate-700/60 font-sans flex items-center gap-1">
+                                          <svg className="w-2.5 h-2.5 text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                          </svg>
+                                          {formatDate(wb.booking_date)}
+                                        </span>
+                                      )}
+                                      <span className="text-slate-400 font-semibold">{wb.no_of_packages} Pkgs</span>
+                                    </div>
                                   </div>
                                   <p className="text-slate-400 mt-1 truncate">Consignee: {wb.consignee_name}</p>
                                   <p className="text-slate-500 mt-0.5 truncate text-[11px]">{wb.consignee_address}</p>
