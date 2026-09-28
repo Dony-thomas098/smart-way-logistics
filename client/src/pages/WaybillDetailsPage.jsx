@@ -440,9 +440,19 @@ export default function WaybillDetailsPage() {
           </div>
           
           <div className="space-y-3 text-sm">
-            <div className="flex justify-between items-center pb-2 border-b border-slate-800">
-              <span className="text-slate-400">Invoice No.</span>
-              <span className="text-white font-mono font-medium">{waybill.invoice_number || '—'}</span>
+            <div className="flex justify-between items-start pb-2 border-b border-slate-800">
+              <span className="text-slate-400">Invoice No(s).</span>
+              {waybill.invoice_number ? (
+                <div className="flex flex-wrap gap-1.5 justify-end max-w-[220px]">
+                  {waybill.invoice_number.split(',').map((inv, idx) => (
+                    <span key={idx} className="bg-slate-800 text-cyan-300 font-mono text-xs px-2 py-0.5 rounded border border-slate-700 font-medium">
+                      {inv.trim()}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <span className="text-white font-mono font-medium">—</span>
+              )}
             </div>
             {waybill.eway_bill_number ? (
               <>
@@ -795,14 +805,17 @@ export default function WaybillDetailsPage() {
             </div>
             <form onSubmit={handleUpdateEWayBill} className="p-6 space-y-4">
               <div>
-                <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Invoice Number</label>
+                <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">
+                  Invoice Number(s)
+                </label>
                 <input
                   type="text"
                   value={invoiceNumberInput}
                   onChange={(e) => setInvoiceNumberInput(e.target.value)}
-                  placeholder="e.g. INV-2026-001"
-                  className="w-full bg-slate-800/60 border border-slate-600/50 rounded-xl px-4 py-2.5 text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+                  placeholder="e.g. INV-2026-001, INV-2026-002"
+                  className="w-full bg-slate-800/60 border border-slate-600/50 rounded-xl px-4 py-2.5 text-white placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50 font-mono"
                 />
+                <p className="text-[11px] text-slate-400 mt-1">Separate multiple invoices with commas (e.g. INV-001, INV-002)</p>
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">E-Way Bill Number</label>

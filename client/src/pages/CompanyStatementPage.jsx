@@ -81,6 +81,34 @@ const renderFormattedAddress = (addressText, districtText, phoneText) => {
   );
 };
 
+const formatPackageText = (count, type) => {
+  if (!count && !type) return '';
+  const num = parseInt(count) || 1;
+  const rawType = (type || 'Pkg').trim();
+  
+  let formattedType = rawType;
+  const lower = rawType.toLowerCase();
+  
+  if (num === 1) {
+    if (lower === 'boxes') formattedType = 'Box';
+    else if (lower === 'tyres' || lower === 'tires') formattedType = 'Tyre';
+    else if (lower === 'cartons') formattedType = 'Carton';
+    else if (lower === 'bags') formattedType = 'Bag';
+    else if (lower === 'cardboard boxes') formattedType = 'Cardboard box';
+  } else {
+    if (lower === 'box') formattedType = 'Boxes';
+    else if (lower === 'tyre' || lower === 'tire') formattedType = 'Tyres';
+    else if (lower === 'carton') formattedType = 'Cartons';
+    else if (lower === 'bag') formattedType = 'Bags';
+    else if (lower === 'bundle') formattedType = 'Bundles';
+    else if (lower === 'crate') formattedType = 'Crates';
+    else if (lower === 'cardboard box') formattedType = 'Cardboard boxes';
+    else if (!lower.endsWith('s') && !lower.endsWith('es')) formattedType = `${rawType}s`;
+  }
+
+  return `${num} ${formattedType}`;
+};
+
 export default function CompanyStatementPage() {
   const { companyId } = useParams();
   const navigate = useNavigate();
@@ -144,7 +172,7 @@ export default function CompanyStatementPage() {
           }
           html, body {
             margin: 0 !important;
-            padding: 12mm 10mm !important;
+            padding: 4mm 5mm !important;
             background: white !important;
             color: black !important;
             -webkit-print-color-adjust: exact;
@@ -174,6 +202,10 @@ export default function CompanyStatementPage() {
           tr, td, th {
             page-break-inside: avoid !important;
             break-inside: avoid !important;
+          }
+          th, td {
+            padding: 3px 6px !important;
+            line-height: 1.2 !important;
           }
           thead {
             display: table-row-group !important;
@@ -236,7 +268,7 @@ export default function CompanyStatementPage() {
         <div className="bg-slate-900/60 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl print:bg-white print:border-none print:shadow-none print:p-0 print:m-0 w-full">
           
           {/* Letterhead */}
-          <div className="border-b border-slate-700/60 pb-6 mb-6 print:border-slate-300 print:pb-4 print:mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="border-b border-slate-700/60 pb-6 mb-6 print:border-slate-300 print:pb-2 print:mb-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-cyan-500 flex items-center justify-center font-black text-black text-base print:bg-black print:text-white shrink-0">
@@ -265,7 +297,7 @@ export default function CompanyStatementPage() {
           </div>
 
           {/* Party Details Block with Front Page Total Due Summary */}
-          <div className="bg-slate-800/40 border border-slate-700/50 rounded-2xl p-5 mb-6 print:bg-slate-50 print:border-slate-300 print:rounded-none print:p-4">
+          <div className="bg-slate-800/40 border border-slate-700/50 rounded-2xl p-5 mb-6 print:bg-slate-50 print:border-slate-300 print:rounded-none print:p-2.5 print:mb-2">
             <h3 className="text-[10px] font-bold text-cyan-400 print:text-slate-600 uppercase tracking-widest mb-1">
               Account Holder Details
             </h3>
@@ -406,9 +438,14 @@ export default function CompanyStatementPage() {
                     </td>
                     <td className="px-4 py-3 text-white print:text-black">
                       <div className="font-medium">{row.description}</div>
-                      {row.weight > 0 && (
-                        <div className="text-[10px] text-slate-400 print:text-slate-600 mt-0.5">
-                          Weight: {row.weight} kg
+                      {(row.no_of_packages || row.package_type || row.weight > 0) && (
+                        <div className="text-[10px] text-slate-400 print:text-slate-700 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          {row.no_of_packages && row.package_type && (
+                            <span className="font-semibold text-cyan-300 print:text-black">
+                              Pkg: {formatPackageText(row.no_of_packages, row.package_type)}
+                            </span>
+                          )}
+                          {row.weight > 0 && <span>Weight: {row.weight} kg</span>}
                         </div>
                       )}
                     </td>

@@ -255,6 +255,29 @@ export default function NewBookingPage({ embedded = false }) {
   const [loading, setLoading] = useState(false);
   const [createdWaybill, setCreatedWaybill] = useState(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [invoiceList, setInvoiceList] = useState(['']);
+
+  const handleInvoiceChange = (index, value) => {
+    const updated = [...invoiceList];
+    updated[index] = value;
+    setInvoiceList(updated);
+    set('invoice_number', updated.map(i => i.trim()).filter(Boolean).join(', '));
+  };
+
+  const addInvoiceField = () => {
+    setInvoiceList(prev => [...prev, '']);
+  };
+
+  const removeInvoiceField = (index) => {
+    if (invoiceList.length <= 1) {
+      setInvoiceList(['']);
+      set('invoice_number', '');
+      return;
+    }
+    const updated = invoiceList.filter((_, i) => i !== index);
+    setInvoiceList(updated);
+    set('invoice_number', updated.map(i => i.trim()).filter(Boolean).join(', '));
+  };
 
   const grandTotal = sum(form.freight, form.handling_charges, form.sgst, form.cgst, form.igst);
 
@@ -626,20 +649,67 @@ export default function NewBookingPage({ embedded = false }) {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
           </svg>
         }>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <Field label="Invoice Number">
-              <input name="invoice_number" value={form.invoice_number} onChange={handleChange}
-                placeholder="e.g. INV-2026-001 (Optional)" className={inputCls()} />
-            </Field>
-            <Field label="E-Way Bill Number" required={grandTotal >= 50000}>
-              <input name="eway_bill_number" value={form.eway_bill_number} onChange={handleChange}
-                placeholder={grandTotal >= 50000 ? "Required by GST rules" : "Optional"}
-                className={inputCls(grandTotal >= 50000 && !form.eway_bill_number.trim() ? "border-orange-500" : "")} />
-            </Field>
-            <Field label="Valid Until">
-              <input type="date" name="eway_bill_valid_until" value={form.eway_bill_valid_until}
-                onChange={handleChange} className={inputCls()} />
-            </Field>
+          <div className="space-y-4">
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                  Invoice Numbers {invoiceList.filter(Boolean).length > 0 && `(${invoiceList.filter(Boolean).length} invoice${invoiceList.filter(Boolean).length > 1 ? 's' : ''})`}
+                </label>
+                <button
+                  type="button"
+                  onClick={addInvoiceField}
+                  className="text-xs text-orange-400 hover:text-orange-300 font-medium flex items-center gap-1 bg-orange-500/10 border border-orange-500/20 px-2.5 py-1 rounded-lg transition-colors"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                  </svg>
+                  + Add Invoice Number
+                </button>
+              </div>
+
+              <div className="space-y-2.5">
+                {invoiceList.map((inv, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <div className="relative flex-1">
+                      <input
+                        type="text"
+                        value={inv}
+                        onChange={(e) => handleInvoiceChange(idx, e.target.value)}
+                        placeholder={invoiceList.length > 1 ? `Invoice #${idx + 1} (e.g. INV-2026-00${idx + 1})` : "e.g. INV-2026-001 (Optional)"}
+                        className={inputCls()}
+                      />
+                    </div>
+                    {invoiceList.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeInvoiceField(idx)}
+                        title="Remove Invoice"
+                        className="p-2 text-slate-400 hover:text-red-400 hover:bg-slate-800/80 rounded-xl transition-colors shrink-0"
+                      >
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <p className="text-[11px] text-slate-400 mt-2 flex items-center gap-1">
+                <span>💡</span> Packing multiple products with separate invoices in 1 box/shipment? Click <b>+ Add Invoice Number</b> to include each product invoice.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-800/60">
+              <Field label="E-Way Bill Number" required={grandTotal >= 50000}>
+                <input name="eway_bill_number" value={form.eway_bill_number} onChange={handleChange}
+                  placeholder={grandTotal >= 50000 ? "Required by GST rules" : "Optional"}
+                  className={inputCls(grandTotal >= 50000 && !form.eway_bill_number.trim() ? "border-orange-500" : "")} />
+              </Field>
+              <Field label="Valid Until">
+                <input type="date" name="eway_bill_valid_until" value={form.eway_bill_valid_until}
+                  onChange={handleChange} className={inputCls()} />
+              </Field>
+            </div>
           </div>
           <p className="text-xs text-slate-500 mt-3">
             Note: You can add or edit the invoice and e-way bill numbers later if needed.

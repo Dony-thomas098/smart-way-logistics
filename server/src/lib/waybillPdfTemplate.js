@@ -18,8 +18,9 @@ function generateWaybillHtml(waybill, isDuplicate = false) {
   const checkBox = (label, checked) =>
     `<span class="pay-option ${checked ? 'checked' : ''}">${checked ? '☑' : '☐'} ${label}</span>`;
 
-  const invoiceInfo = waybill.invoice_number
-    ? `<div><span class="eway-label">INVOICE NO.</span> <span class="eway-val">${waybill.invoice_number}</span></div>`
+  const invoices = (waybill.invoice_number || '').split(',').map(s => s.trim()).filter(Boolean);
+  const invoiceInfo = invoices.length > 0
+    ? `<div><span class="eway-label">${invoices.length > 1 ? 'INVOICE NOS.' : 'INVOICE NO.'}</span> <span class="eway-val">${invoices.join(', ')}</span></div>`
     : '';
 
   const ewayRow = (waybill.eway_bill_number || waybill.invoice_number)

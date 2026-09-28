@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Smart Way Logistics — App Demo</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0B1220;--panel:#141B2E;--p2:#0F1626;--line:#1E2A42;--text:#EEF2F7;--muted:#8A99B3;--faint:#5C6B87;--cyan:#22D3EE;--em:#34D399;--am:#FBBF24;--red:#F87171;--vio:#A78BFA}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,sans-serif;background:radial-gradient(circle at 20% 0,#16213a,#080d18 65%);color:var(--text);display:flex;justify-content:center;padding:28px 12px;min-height:100vh}
+.mono{font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums}
+.device{width:375px;max-width:100%;height:720px;background:var(--bg);border:8px solid #05070c;border-radius:40px;box-shadow:0 30px 60px #0009,inset 0 0 0 1px #1a2338;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.sb{display:flex;justify-content:space-between;align-items:center;padding:8px 20px 2px;font-size:13px;font-weight:600;flex-shrink:0}
+.sb-time{font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:13px}
+.sb-icons{display:flex;align-items:center;gap:6px}
+.hd{padding:6px 16px 10px;flex-shrink:0}
+.hd .top{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.hd h1{font-size:18px;margin:0;font-weight:700;letter-spacing:-.01em}
+.cap{font-size:10.5px;color:var(--muted);margin-top:2px}
+.ib{width:32px;height:32px;border-radius:10px;background:var(--panel);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;font-size:14px;color:#c9d3e3}
+.ib.c{background:var(--cyan);color:#08131c;border:0;font-weight:800}
+.scroll{flex:1;overflow-y:auto;padding:4px 16px 90px}.scroll::-webkit-scrollbar{width:0}
+.rail{display:flex;gap:8px;overflow-x:auto;padding:0 16px 8px;flex-shrink:0}.rail::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;padding:6px 12px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:11px;font-weight:600;color:var(--muted);cursor:pointer;transition:all .15s ease}
+.chip.date-on{background:var(--cyan);border-color:var(--cyan);color:#08131c;font-weight:700}
+.chip.on,.chip.status-on{background:#22D3EE22;border-color:var(--cyan);color:var(--cyan);font-weight:600}
+.search{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 12px;margin:0 16px 8px}
+.search input{flex:1;background:none;border:0;outline:0;color:var(--text);font:12.5px Inter}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:13px;margin-bottom:10px}
+.card.tap{cursor:pointer}
+.div-list{border-top:1px solid var(--line);margin-bottom:12px}
+.div-item{padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.wb{font-size:14px;font-weight:600}.sub{font-size:10.5px;color:var(--muted);margin-top:2px}
+.amt{font-size:15px;font-weight:600;text-align:right}
+.tag{font-size:9px;font-weight:700;letter-spacing:.04em;text-align:right;margin-top:2px}
+.tg-PAID{color:var(--em)}.tg-TOPAY{color:var(--red)}.tg-CREDIT{color:var(--cyan)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:11px 0}
+.k{font-size:9.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);font-weight:600}
+.v{font-size:12px;font-weight:600;margin-top:2px}
+.rt{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600}
+.rt i{width:6px;height:6px;border-radius:50%;background:var(--cyan)}
+.rt s{flex:1;height:1px;background:repeating-linear-gradient(90deg,var(--line) 0 4px,transparent 4px 8px)}
+.bt{display:flex;justify-content:space-between;align-items:center;margin-top:11px}
+.badge{display:inline-block;font-size:9px;font-weight:700;padding:2px 8px;border-radius:999px;letter-spacing:.03em}
+.b-BOOKED,.b-SCHEDULED{background:#22D3EE22;color:var(--cyan)}.b-ONTRIP,.b-INPROGRESS,.b-PENDING{background:#FBBF2422;color:var(--am)}
+.b-DELIVERED,.b-COMPLETED,.b-PAID,.b-OK{background:#34D39922;color:var(--em)}.b-OVERDUE,.b-EXPIRED,.b-TOPAY{background:#F8717122;color:var(--red)}.b-CREDIT{background:#22D3EE22;color:var(--cyan)}.b-ACCOUNTANT{background:#A78BFA22;color:var(--vio)}
+.lnk{font-size:11px;font-weight:700;color:var(--cyan);cursor:pointer}
+.kp{display:flex;gap:9px;overflow-x:auto;margin:0 -16px 12px;padding:0 16px}.kp::-webkit-scrollbar{display:none}
+.kpi{flex:0 0 auto;width:132px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 12px;cursor:pointer}
+.kpi .l{font-size:10px;color:var(--muted);margin-bottom:6px}.kpi .n{font-size:17px;font-weight:600}.kpi .d{font-size:10.5px;margin-top:4px;font-weight:600}
+.up{color:var(--em)}.dn{color:var(--red)}.fl{color:var(--muted)}
+h2.sh{font-size:13px;margin:14px 0 9px;display:flex;justify-content:space-between;align-items:baseline}
+.kv{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line);font-size:12px}.kv:last-child{border:0}.kv .a{color:var(--muted)}
+.tot{display:flex;justify-content:space-between;padding-top:10px;font-weight:700;font-size:13px}
+.tabbar{display:flex;border-top:1px solid var(--line);background:var(--p2);padding:9px 6px 14px;flex-shrink:0}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--faint);font-size:9.5px;font-weight:600;cursor:pointer}
+.tab.on{color:var(--cyan)}
+.tab svg{width:18px;height:18px;stroke-width:2}
+.fab{position:absolute;right:16px;bottom:78px;width:46px;height:46px;border-radius:16px;background:linear-gradient(135deg,var(--cyan),#0891b2);display:flex;align-items:center;justify-content:center;box-shadow:0 10px 20px #22D3EE44;color:#08131c;font-size:24px;font-weight:700;cursor:pointer;z-index:5}
+.btn{border:0;border-radius:12px;padding:13px;font:700 13px Inter;cursor:pointer;width:100%;background:linear-gradient(135deg,var(--cyan),#0891b2);color:#062028}
+.btn.g{background:var(--p2);border:1px solid var(--line);color:var(--text)}.btn.gr{background:linear-gradient(135deg,#34D399,#059669);color:#04231a}
+.bar{display:flex;gap:10px;padding:10px 16px;border-top:1px solid var(--line);background:var(--p2)}
+.seg{display:flex;gap:6px;margin:0 16px 10px;background:var(--p2);border:1px solid var(--line);border-radius:12px;padding:4px}
+.seg div{flex:1;text-align:center;padding:8px;border-radius:9px;font-size:12px;font-weight:700;color:var(--muted);cursor:pointer}.seg .on{background:var(--panel);color:var(--cyan)}
+.grp{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:6px}
+.it{display:flex;align-items:center;gap:11px;padding:12px;border-bottom:1px solid var(--line);cursor:pointer}.it:last-child{border:0}
+.ic{width:34px;height:34px;border-radius:10px;background:var(--p2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:15px}
+.it .t{font-size:12.5px;font-weight:600}.it .s{font-size:10.5px;color:var(--muted)}.it .m{flex:1}
+.gl{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);font-weight:700;margin:14px 2px 6px}
+.field{margin-bottom:11px}.field label{display:block;font-size:9.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;margin-bottom:5px}
+.field input,.field select,.field textarea{width:100%;background:var(--p2);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:10px 11px;font:12.5px Inter;outline:0}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#ov{position:absolute;inset:0;background:#000a;z-index:50;display:flex;align-items:flex-end;opacity:0;pointer-events:none;transition:opacity .25s ease}
+#ov.open{opacity:1;pointer-events:auto}
+#sh{width:100%;max-height:85%;overflow-y:auto;background:var(--panel);border-top:1px solid var(--line);border-radius:20px 20px 0 0;padding:12px 18px 24px;transform:translateY(100%);transition:transform .3s cubic-bezier(0.16,1,0.3,1)}
+#ov.open #sh{transform:translateY(0)}
+.sh-handle{width:36px;height:4px;border-radius:2px;background:var(--faint);margin:0 auto 12px}
+#sh h3{margin:0 0 12px;font-size:15px}
+.dot{width:24px;height:24px;border-radius:50%;background:var(--p2);border:1.5px solid var(--faint);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0}
+.tl{display:flex;gap:12px;padding-bottom:16px;position:relative}.tl:not(:last-child)::before{content:'';position:absolute;left:11px;top:24px;bottom:0;width:2px;background:var(--line)}
+.tl.done .dot{background:var(--em);border-color:var(--em);color:#04231a}.tl.cur .dot{border-color:var(--cyan);color:var(--cyan)}
+.cb{width:20px;height:20px;border-radius:6px;border:1.5px solid var(--faint);flex-shrink:0;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:12px;color:#062028}.cb.on{background:var(--cyan);border-color:var(--cyan)}
+.gauge{height:6px;border-radius:9px;background:var(--p2);margin:5px 0 10px}.gauge i{display:block;height:100%;border-radius:9px}
+.tabs{display:flex;gap:18px;padding:0 16px;border-bottom:1px solid var(--line);margin-bottom:10px}.tabs div{padding:8px 0;font-size:12px;font-weight:700;color:var(--muted);cursor:pointer}.tabs .on{color:var(--cyan);border-bottom:2px solid var(--cyan)}
+.empty{text-align:center;padding:40px 20px;color:var(--muted);font-size:12px}.empty h3{color:var(--text);font-size:14px;margin:8px 0 4px}
+.av{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--cyan),#0891b2);color:#062028;display:flex;align-items:center;justify-content:center;font-weight:800}
+#toast{position:fixed;top:64px;left:50%;transform:translateX(-50%);background:var(--em);color:#062018;font:700 12px Inter;padding:8px 14px;border-radius:99px;z-index:99;display:none}
+</style>
+</head>
+<body>
+<div class="device">
+  <div class="sb">
+    <span class="sb-time mono">9:41</span>
+    <span class="sb-icons">
+      <span class="mono" style="font-size:11px;letter-spacing:1px">▂▄▆█</span>
+      <svg width="22" height="11" viewBox="0 0 22 11" fill="none" style="margin-left:2px">
+        <rect x="0.75" y="0.75" width="18" height="9.5" rx="3" stroke="currentColor" stroke-width="1.2"/>
+        <rect x="2.5" y="2.25" width="12" height="6.5" rx="1.5" fill="currentColor"/>
+        <path d="M20.5 4v3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+      </svg>
+    </span>
+  </div>
+  <div id="app" style="flex:1;display:flex;flex-direction:column;min-height:0"></div>
+  <div id="ov" onclick="if(event.target==this)sheetX()"><div id="sh"></div></div>
+</div>
+<div id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s),f=n=>'₹'+Number(n).toLocaleString('en-IN'),cls=s=>s.replace(/[^A-Za-z]/g,'');
+
+let W=[
+{id:'SWL538',t:'Booked · 9:14 AM',amt:170,m:'CREDIT',c:'Speed A Way Pvt Ltd',e:'Popular Autodealers',a:'Ernakulam',b:'Trivandrum',st:'BOOKED'},
+{id:'SWL537',t:'Booked · 9:40 AM',amt:85,m:'CREDIT',c:'Speed A Way Pvt Ltd',e:'Luxon Motors Pvt Ltd',a:'Ernakulam',b:'Trivandrum',st:'BOOKED'},
+{id:'SWL536',t:'Dispatched · 10:05 AM',amt:255,m:'TO-PAY',c:'Popular Tata Motors',e:'New Popular Auto Store',a:'Ernakulam',b:'Pathanamthitta',st:'ON TRIP'},
+{id:'SWL534',t:'Dispatched · 11:22 AM',amt:110,m:'PAID',c:'Popular Tata Motors',e:"Venu's Auto Spares",a:'Ernakulam',b:'Kollam',st:'ON TRIP'},
+{id:'SWL531',t:'Delivered · 1:48 PM',amt:85,m:'CREDIT',c:'Speed A Way Pvt Ltd',e:'Popular Autodealers',a:'Ernakulam',b:'Trivandrum',st:'DELIVERED'}];
+
+let T=[
+{d:'Kollam',dt:'19 Sept · 2 stops',st:'COMPLETED',dr:'Dony Thomas',h:'Rajesh Verma',v:'DL-01-AX-4321',vn:'Mahindra Bolero',cap:100,n:'2 of 2 stops delivered'},
+{d:'Trivandrum',dt:'27 Sept · 4 stops',st:'IN PROGRESS',dr:'Anoop Nair',h:'—',v:'KL-07-BZ-9012',vn:'Tata Ace',cap:72,n:'At stop 2 of 4 · 72% capacity'},
+{d:'Alapuzha',dt:'27 Sept · 3 stops',st:'SCHEDULED',dr:'Bibin Jose',h:'Arun Kumar',v:'KL-07-CX-5544',vn:'Ashok Leyland Dost',cap:0,n:'0 of 3 stops · departs 2:00 PM'}];
+
+let PD=W.filter(w=>w.m!='PAID'&&w.st!='X').map(w=>w.id);
+let IN=[{d:'19 Sept 2026',v:'DL-01-AX-4321 · Dony Thomas',r:'Kollam · 118 km',c:4250,x:380},{d:'18 Sept 2026',v:'KL-07-BZ-9012 · Anoop Nair',r:'Trivandrum · 210 km',c:6120,x:540}];
+let PR=[['Dony Thomas','Driver',4200,'Base ₹4,000 · Incentive +₹300 · Advance −₹100',0],['Anoop Nair','Driver',4000,'Base ₹4,000 · No adjustments',0],['Priya Menon','Office Staff',5000,'Base ₹5,000 · No adjustments',1]];
+let U=[['Admin User','9876543210','ADMIN'],['Accountant User','7777777777','ACCOUNTANT'],['Staff User','8888888888','STAFF'],['Viewer User','6666666666','VIEWER']];
+const CO=[['Speed A Way Pvt Ltd','S',19,'Ernakulam',0,'32AAHCS0229F1Z'],['Popular Tata Motors','P',8,'Ernakulam',310,'32AABCP4410K1Z'],['Popular Autodealers Pvt Ltd','P',6,'Trivandrum',0,'32AAACP8812L1Z']];
+const ST=[['31/08','Opening Balance','',0],['21/09','Billed on account · SWL522 → Popular Motor World',-850,850],['26/09','Monthly payment received · SWL522',850,0],['21/09','Billed on account · SWL538 → Popular Autodealers',-170,170],['29/09','Monthly payment received (NEFT)',170,0]];
+
+let S={v:'home',p:{}},H=[],B={},sel=[],pv='inflow',ps='sheets',dt='details',fs='all',dr='Today',fu='all',q='';
+const MAIN={home:'home',ships:'ships',trips:'trips',pay:'pay',more:'more',detail:'ships',book:'ships',builder:'trips'};
+
+function go(v,p={}){H.push(S);S={v,p};draw()}
+function bk(){S=H.pop()||{v:'home',p:{}};draw()}
+function tb(v){H=[];S={v,p:{}};q='';draw()}
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',1700)}
+
+function sheet(t,body,lbl,cb){
+  $('#sh').innerHTML=`<div class="sh-handle"></div><h3>${t}</h3>${body}${lbl?`<button class="btn" id="shb" style="margin-top:12px">${lbl}</button>`:''}`;
+  $('#ov').classList.add('open');
+  if(lbl)$('#shb').onclick=()=>{
+    const v=[...$('#sh').querySelectorAll('input,select,textarea')].map(i=>i.value);
+    sheetX();
+    cb&&cb(v);
+  };
+}
+function sheetX(){$('#ov').classList.remove('open')}
+
+const fld=(l,v='',ty='text',o)=>`<div class="field"><label>${l}</label>${o?`<select>${o.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('')}</select>`:`<input type="${ty}" value="${v}">`}</div>`;
+const dateChips=(a,cur,fn)=>`<div class="rail">${a.map(x=>`<div class="chip ${x==cur?'date-on':''}" onclick="${fn}('${x}')">${x}</div>`).join('')}</div>`;
+const statusChips=(a,cur,fn)=>`<div class="rail">${a.map(x=>`<div class="chip ${x==cur?'status-on':''}" onclick="${fn}('${x}')">${x}</div>`).join('')}</div>`;
+const hdr=(t,c,o={})=>`<div class="hd"><div class="top">${o.back?`<div class="ib" onclick="bk()">‹</div>`:''}<div style="flex:1"><h1>${t}</h1><div class="cap">${c||''}</div></div>${o.act||''}</div></div>`;
+const srch=ph=>`<div class="search">🔍<input placeholder="${ph}" value="${q}" oninput="q=this.value;draw(1)"></div>`;
+const mt=m=>`<div class="tag tg-${cls(m)}">${m}</div>`;
+
+function wcard(w){
+  return `<div class="card tap" onclick="go('detail',{id:'${w.id}'})">
+<div class="row"><div><div class="wb mono">${w.id}</div><div class="sub">${w.t}</div></div><div><div class="amt mono">${f(w.amt)}</div>${mt(w.m)}</div></div>
+<div class="two"><div><div class="k">Consignor</div><div class="v">${w.c}</div></div><div><div class="k">Consignee</div><div class="v">${w.e}</div></div></div>
+<div class="rt"><i></i><s></s>${w.a} → ${w.b}</div>
+<div class="bt"><span class="badge b-${cls(w.st)}">${w.st}</span><span class="lnk">${w.st=='ON TRIP'?'Track':'View'} →</span></div></div>`;
+}
+
+function wRecentItem(w){
+  return `<div class="div-item" onclick="go('detail',{id:'${w.id}'})">
+<div class="row"><div><span class="wb mono">${w.id}</span><span class="sub" style="margin-left:6px">${w.t}</span></div><div class="amt mono">${f(w.amt)}</div></div>
+<div class="row" style="margin-top:3px"><div class="sub">${w.c} → ${w.e}</div>${mt(w.m)}</div>
+<div class="row" style="margin-top:4px"><div class="rt" style="font-size:10.5px"><i></i><s></s>${w.a} → ${w.b}</div><span class="badge b-${cls(w.st)}">${w.st}</span></div></div>`;
+}
+
+const kpi=(l,n,d,c='fl',fn='')=>`<div class="kpi" onclick="${fn}"><div class="l">${l}</div><div class="n mono">${n}</div><div class="d ${c}">${d}</div></div>`;
+const trend=`<div class="card"><div class="row"><div><div class="amt mono" style="text-align:left;font-size:19px">₹1,84,200</div><div class="cap">Collected vs spent · last 6 months</div></div><div class="cap">● Collected ● Spent</div></div><svg viewBox="0 0 300 70" width="100%" height="70" preserveAspectRatio="none"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22D3EE" stop-opacity=".35"/><stop offset="1" stop-color="#22D3EE" stop-opacity="0"/></linearGradient></defs><path d="M0,55L50,52 100,48 150,40 200,30 250,12 300,4V70H0Z" fill="url(#g)"/><path d="M0,55L50,52 100,48 150,40 200,30 250,12 300,4" fill="none" stroke="#22D3EE" stroke-width="2"/><path d="M0,62L50,60 100,58 150,56 200,53 250,50 300,46" fill="none" stroke="#3B4A66" stroke-width="1.6"/></svg></div>`;
+const kvs=a=>a.map(([k,v,m])=>`<div class="kv"><span class="a">${k}</span><span class="${m?'mono':''}">${v}</span></div>`).join('');
+const outstanding=()=>W.filter(w=>PD.includes(w.id));
+
+function editB(id){
+  const w=W.find(x=>x.id==id);
+  sheet('Edit Waybill',
+    fld('From Location',w.a)+
+    fld('To Location',w.b)+
+    fld('Consignor',w.c)+
+    fld('Consignee',w.e)+
+    fld('Freight (₹)',w.amt,'number')+
+    fld('Payment Mode',w.m,'',['CREDIT','PAID','TO-PAY']),
+    'Save Changes',
+    v=>{
+      w.a=v[0]||w.a;w.b=v[1]||w.b;w.c=v[2]||w.c;w.e=v[3]||w.e;w.amt=+v[4]||w.amt;w.m=v[5]||w.m;
+      toast('Waybill updated');draw();
+    }
+  );
+}
+
+function editT(i){
+  const t=T[i];
+  sheet('Edit Trip',
+    fld('Vehicle',t.v,'',['KL-07-BZ-9012','KL-07-CX-5544','DL-01-AX-4321'])+
+    fld('Driver',t.dr,'',['Anoop Nair','Bibin Jose','Dony Thomas'])+
+    fld('District',t.d),
+    'Save Changes',
+    v=>{
+      t.v=v[0];t.dr=v[1];t.d=v[2];
+      toast('Trip updated');draw();
+    }
+  );
+}
+
+function editV(i){
+  const v=VEHICLES[i];
+  sheet('Edit Vehicle',
+    fld('Vehicle Number',v[0])+
+    fld('Vehicle Name',v[1])+
+    fld('Insurance Status',v[3],'',['OK','EXPIRED']),
+    'Save Changes',
+    res=>{
+      v[0]=res[0];v[1]=res[1];v[3]=res[2];
+      toast('Vehicle updated');draw();
+    }
+  );
+}
+
+function editS(i){
+  const s=STAFF[i];
+  sheet('Edit Staff',
+    fld('Full Name',s[0])+
+    fld('Phone',s[1],'tel')+
+    fld('Role',s[2],'',['DRIVER','STAFF','OFFICE']),
+    'Save Changes',
+    res=>{
+      s[0]=res[0];s[1]=res[1];s[2]=res[2];
+      toast('Staff updated');draw();
+    }
+  );
+}
+
+function editU(i){
+  const u=U[i];
+  sheet('Edit Account',
+    fld('Name',u[0])+
+    fld('Phone / Username',u[1])+
+    fld('System Role',u[2],'',['Admin','Accountant','Staff','Viewer']),
+    'Save Changes',
+    v=>{
+      u[0]=v[0];u[1]=v[1];u[2]=v[2].toUpperCase();
+      toast('Account updated');draw();
+    }
+  );
+}
+
+let VEHICLES=[
+  ['KL-07-BZ-9012','Tata Ace','Anoop Nair','OK','04 Aug'],
+  ['KL-07-CX-5544','Ashok Leyland Dost','Bibin Jose','EXPIRED','21 Jul'],
+  ['DL-01-AX-4321','Mahindra Bolero','Dony Thomas','OK','30 Jun']
+];
+let STAFF=[
+  ['Dony Thomas','+91 98470 11223','DRIVER','On trip'],
+  ['Rajesh Verma','+91 90000 22114','STAFF','At hub'],
+  ['Anoop Nair','+91 98765 40021','DRIVER','On trip'],
+  ['Priya Menon','+91 94470 55823','OFFICE','At hub']
+];
+
+const V={
+home:()=>[hdr('Smart Way Logistics','Ernakulam Hub · Admin',{act:`<div class="ib" onclick="toast('3 new alerts')">🔔</div>`}),
+`<div class="kp">${kpi("Today's Collections",'₹58,400','▲ 12% vs yesterday','up',"tb('pay')")}${kpi('Active Shipments',W.filter(w=>w.st!='DELIVERED').length+19,'6 arriving today','fl',"tb('ships')")}${kpi('Pending Dues',f(outstanding().reduce((s,w)=>s+w.amt,0)),'▲ '+outstanding().length+' unsettled','dn',"tb('pay');pv='outflow';draw()")}${kpi('Vehicles on Road','9 / 14','5 at hub','fl',"go('fleet')")}</div>${trend}
+<h2 class="sh">Popular routes this month <span class="lnk" onclick="go('reports')">See all</span></h2><div class="kp">${[['Trivandrum',600,19],['Kollam',358,8],['Alapuzha',65,2]].map(r=>`<div class="kpi" style="width:168px"><div class="rt" style="justify-content:space-between">Ernakulam<span>${r[0]}</span></div><div class="rt" style="margin:9px 0"><i></i><s></s></div><div class="row cap"><span>Avg freight<br><b class="mono" style="color:var(--text)">${f(r[1])}</b></span><span style="text-align:right">Waybills<br><b class="mono" style="color:var(--text)">${r[2]}</b></span></div></div>`).join('')}</div>
+<h2 class="sh">Recent shipments <span class="lnk" onclick="tb('ships')">View all</span></h2><div class="div-list">${W.slice(0,3).map(wRecentItem).join('')}</div>`],
+
+ships:()=>{
+  const L=W.filter(w=>(fs=='all'||w.st==fs)&&(w.id+w.e+w.c).toLowerCase().includes(q.toLowerCase()));
+  return [hdr('Shipments','Today · 28 Sep 2026',{act:`<div class="ib c" onclick="newB()">+</div>`}),
+dateChips(['Today','Yesterday','This week','Custom'],dr,'setDr')+srch('Waybill or consignee…')+`<div class="rail">${['all','BOOKED','ON TRIP','DELIVERED'].map(x=>`<div class="chip ${x==fs?'status-on':''}" onclick="fs='${x}';draw()">${x=='all'?'All':x} · ${x=='all'?W.length:W.filter(w=>w.st==x).length}</div>`).join('')}</div>
+<div class="scroll" id="sc">${L.map(wcard).join('')||'<div class="empty"><h3>No waybills found</h3></div>'}</div>`,1]},
+
+detail:()=>{
+  const w=W.find(x=>x.id==S.p.id),pm={PAID:'Collected at booking',CREDIT:'Billed to account · settled monthly','TO-PAY':'Consignee pays driver on delivery'}[w.m],
+  sts=['BOOKED','LOADED','ON TRIP','ARRIVED','DELIVERED'],ci=Math.max(sts.indexOf(w.st),0);
+  return [`<div class="hd"><div class="top"><div class="ib" onclick="bk()">‹</div><span class="cap" style="flex:1">Back to Waybills</span><span class="lnk" style="margin-right:8px" onclick="editB('${w.id}')">✎ Edit</span><div class="ib" onclick="sheet('Waybill actions',['📄 Download PDF','🖨 Print','⧉ Duplicate','🔗 Public Tracking Link'].map(x=>'<div class=it onclick=sheetX();toast(this.textContent)>'+x+'</div>').join('')+'<div class=it style=color:var(--red) onclick=sheetX();toast(\\'Delete needs confirmation\\')>🗑 Delete Waybill</div>')">⋯</div></div><div class="row" style="margin-top:10px"><span class="wb mono" style="font-size:20px">${w.id}</span><span class="badge b-${cls(w.st)}">${w.st}</span></div></div>
+<div class="tabs">${['details','status','activity'].map(x=>`<div class="${dt==x?'on':''}" onclick="dt='${x}';draw()">${x[0].toUpperCase()+x.slice(1)}</div>`).join('')}</div>`,
+dt=='details'?`<div class="scroll">
+<div class="card"><h2 class="sh" style="margin-top:0">Payment Details</h2>${kvs([['Payment Mode',`<span class="badge b-${cls(w.m)}">${w.m}</span>`],['How it settles',pm],['Freight',f(w.amt)+'.00',1]])}<div class="tot"><span>Grand Total</span><span class="mono">${f(w.amt)}.00</span></div></div>
+<div class="card"><h2 class="sh" style="margin-top:0">Route</h2>${kvs([['From',w.a],['To',w.b]])}</div>
+<div class="card"><h2 class="sh" style="margin-top:0">Consignor (Sender)</h2>${kvs([['Business',w.c]])}</div>
+<div class="card"><h2 class="sh" style="margin-top:0">Consignee</h2>${kvs([['Name',w.e]])}</div></div>`
+:dt=='status'?`<div class="scroll"><div class="card">${sts.map((s,i)=>`<div class="tl ${i<ci?'done':i==ci?'cur':''}"><div class="dot">${i<ci?'✓':''}</div><div><div class="v">${s}</div>${i<=ci?'<div class="sub">Location not specified · today</div>':''}</div></div>`).join('')}</div><button class="btn gr" onclick="updSt('${w.id}')">Update Status</button></div>`
+:`<div class="scroll"><div class="card">${['Updated status to '+w.st,'Updated waybill '+w.id+' details','Waybill created'].map(x=>`<div class="kv"><span>${x}<div class="sub">Admin User · today</div></span><span class="badge b-BOOKED">UPDATE</span></div>`).join('')}</div></div>`]},
+
+book:()=>{
+  const s=S.p.s||0,st=['Route','Parties','Parcel','Review'];
+  const bd=[`${fld('From Location',B.a||'Ernakulam')}${fld('To Location',B.b||'Trivandrum')}${fld('Booking Date','2026-09-28','date')}<div class="k">Recent routes</div><div class="rail" style="padding:6px 0">${['Trivandrum','Kollam','Alapuzha'].map(x=>`<div class="chip" onclick="document.querySelectorAll('input')[1].value='${x}'">Ernakulam → ${x}</div>`).join('')}</div>`,
+`${fld('Consignor (business name)',B.c||'Speed A Way Pvt Ltd')}${fld('Consignee (business name)',B.e||'')}${fld('Consignee mobile',B.mo||'','tel')}`,
+`<div class="r2">${fld('Packages',B.pk||'1','number')}${fld('Type',B.ty||'Box','text')}</div>${fld('Freight (₹)',B.fr||'600','number')}${fld('Handling (₹)',B.hd||'0','number')}${fld('Tax %',B.tx||'0','number')}`,
+`<div class="card">${kvs([['Route',(B.a||'')+' → '+(B.b||'')],['Consignor',B.c||'—'],['Consignee',B.e||'—'],['Parcel',(B.pk||1)+' '+(B.ty||'Box')],['Grand Total',f(B.tot||0),1]])}</div><div class="k" style="margin-bottom:6px">Payment mode</div>${[['PAID','Paid','Collected from staff at booking'],['TO-PAY','To Pay','Consignee pays driver on delivery'],['CREDIT','Credit','Added to account · monthly billing']].map(m=>`<div class="it card" style="padding:11px;${B.m==m[0]?'border-color:var(--cyan)':''}" onclick="B.m='${m[0]}';draw()"><div class="m"><div class="t">${m[1]}</div><div class="s">${m[2]}</div></div>${B.m==m[0]?'✓':''}</div>`).join('')}`];
+  return [hdr('New Booking','Step '+(s+1)+' of 4 · '+st[s],{back:1}),`<div class="rail">${st.map((x,i)=>`<div class="chip ${i==s?'date-on':''}">${i+1} ${x}</div>`).join('')}</div><div class="scroll">${bd[s]}</div><div class="bar"><button class="btn g" onclick="bStep(${s},-1)">Back</button><button class="btn" onclick="bStep(${s},1)">${s==3?'Issue Waybill':'Continue'}</button></div>`,1]},
+
+trips:()=>[hdr('Trips','Multi-stop district runs',{act:`<div class="ib c" onclick="newT()">+</div>`}),dateChips(['Today','Yesterday','This week','Custom'],dr,'setDr')+`<div class="scroll">${T.map((t,i)=>`<div class="card tap" onclick="go('builder',{i:${i}})"><div class="row"><div><div class="wb">${t.d}</div><div class="sub">${t.dt}</div></div><span class="badge b-${cls(t.st)}">${t.st}</span></div><div class="two"><div><div class="k">Driver</div><div class="v">${t.dr}</div><div class="sub">Helper: ${t.h}</div></div><div><div class="k">Vehicle</div><div class="v mono">${t.v}</div><div class="sub">${t.vn}</div></div></div>${t.cap?`<div class="gauge"><i style="width:${t.cap}%;background:var(--cyan)"></i></div>`:''}<div class="bt"><span class="sub">${t.n}</span><div style="display:flex;gap:10px"><span class="lnk" onclick="event.stopPropagation();editT(${i})">✎ Edit</span><span class="lnk">Open →</span></div></div></div>`).join('')}</div>`,1],
+
+builder:()=>{
+  const t=T[S.p.i],un=W.filter(w=>w.st=='BOOKED');
+  return [hdr('Build Route',t.d+' · '+t.v,{back:1}),`<div class="scroll"><div class="card"><div class="row"><span class="cap">Weight</span><b class="mono">340 / 500 kg</b></div><div class="gauge"><i style="width:68%;background:var(--cyan)"></i></div><div class="row"><span class="cap">Volume</span><b class="mono">1.2 / 2.0 m³</b></div><div class="gauge"><i style="width:60%;background:var(--am)"></i></div></div>
+<h2 class="sh">Stops <span class="lnk" onclick="toast('Stop added')">+ Add stop</span></h2>${[[t.d+' Town',['SWL536 ₹255','SWL530 ₹170']],['Adoor',['SWL529 ₹85']]].map((s,i)=>`<div class="card"><div class="row"><span><b class="badge b-BOOKED">${i+1}</b> &nbsp;<b>${s[0]}</b></span><span class="cap">${s[1].length} waybills</span></div><div style="margin-top:8px">${s[1].map(x=>`<span class="chip mono" style="margin:0 4px 4px 0;display:inline-block">${x}</span>`).join('')}</div></div>`).join('')}
+<h2 class="sh">Unassigned waybills</h2>${un.map(w=>`<div class="card row"><div><div class="wb mono" style="font-size:12px">${w.id}</div><div class="sub">${w.a} → ${w.b} · ${f(w.amt)}</div></div><div class="ib c" onclick="toast('${w.id} added to route')">+</div></div>`).join('')}</div><div class="bar"><button class="btn g" onclick="bk()">Save</button><button class="btn" onclick="toast('Trip started');bk()">Start Trip</button></div>`,1]},
+
+pay:()=>[hdr('Payments','Collections, dues & settlements'),`<div class="seg"><div class="${pv=='inflow'?'on':''}" onclick="pv='inflow';draw()">Inflow</div><div class="${pv=='outflow'?'on':''}" onclick="pv='outflow';sel=[];draw()">Outflow / Pending</div></div>`+(pv=='inflow'?`<div class="tabs">${[['sheets','Collection Sheets'],['history','Entry History']].map(x=>`<div class="${ps==x[0]?'on':''}" onclick="ps='${x[0]}';draw()">${x[1]}</div>`).join('')}</div><div class="scroll">${ps=='sheets'?`<div class="empty">🧾<h3>No collection sheets for today</h3>Log a driver's daily collections and trip expenses.<br><br><button class="btn" style="width:auto;padding:10px 18px" onclick="logC()">+ Log Collection</button></div>`:IN.map(e=>`<div class="card"><div class="row"><div><div class="wb" style="font-size:12.5px">${e.d}</div><div class="sub mono">${e.v}</div></div><span class="cap">${e.r}</span></div><div class="two" style="grid-template-columns:1fr 1fr 1fr"><div><div class="k">Collections</div><div class="v up mono">${f(e.c)}</div></div><div><div class="k">Expenses</div><div class="v dn mono">${f(e.x)}</div></div><div><div class="k">Balance</div><div class="v mono" style="color:var(--cyan)">${f(e.c-e.x)}</div></div></div></div>`).join('')}</div>`:`<div class="scroll"><div class="kp">${kpi('Outstanding',f(outstanding().reduce((s,w)=>s+w.amt,0)),outstanding().length+' unsettled')}${kpi('To-Pay (driver)',f(outstanding().filter(w=>w.m=='TO-PAY').reduce((s,w)=>s+w.amt,0)),'collect on delivery','dn')}${kpi('Credit (monthly)',f(outstanding().filter(w=>w.m=='CREDIT').reduce((s,w)=>s+w.amt,0)),'next bill 30 Sep','fl')}</div>${outstanding().map(w=>`<div class="card row" style="align-items:flex-start"><div class="cb ${sel.includes(w.id)?'on':''}" onclick="tg('${w.id}')">${sel.includes(w.id)?'✓':''}</div><div style="flex:1"><div class="row"><span class="wb mono" style="font-size:12.5px">${w.id}</span><span class="amt mono" style="font-size:13px">${f(w.amt)}</span></div><div class="sub">${w.c} → ${w.e}</div><div class="bt" style="margin-top:8px"><span><span class="badge b-${cls(w.m)}">${w.m}</span> <span class="cap">${w.m=='CREDIT'?'Due at month end':'Due on delivery'}</span></span><span class="lnk" onclick="pay1(['${w.id}'])">Mark Paid</span></div></div></div>`).join('')||'<div class="empty">✅<h3>All settled</h3></div>'}</div>${sel.length?`<div class="bar" style="position:absolute;bottom:64px;left:0;right:0"><div style="flex:1;align-self:center" class="v">${sel.length} selected</div><button class="btn" style="width:auto;padding:10px 16px" onclick="pay1(sel)">Mark as Paid</button></div>`:''}`)+(pv=='inflow'?`<div class="fab" onclick="logC()">+</div>`:''),1],
+
+more:()=>[hdr('More'),`<div class="scroll"><div class="card row" style="justify-content:flex-start;gap:12px"><div class="av">A</div><div><div class="wb" style="font-size:14px">Admin User</div><div class="sub"><span class="badge b-BOOKED">ADMIN</span> Ernakulam Hub</div></div></div>${[['Overview',[['📊','Reports & Audit','Revenue, trips & reconciliation','reports'],['📍','Track Cargo','Public tracking portal','track']]],['Clients',[['🏢','Companies & Statements','Passbook & account ledger','companies']]],['Operations',[['🚚','Fleet & Staff','Vehicles, drivers & attendance','fleet'],['⛽','Daily Logs','Fuel, toll & daily expenses','logs']]],['Finance',[['💵','Payroll','Weekly salaries & advances','payroll']]],['Admin',[['🛡','Users & Roles','Team access & permissions','users']]]].map(g=>`<div class="gl">${g[0]}</div><div class="grp">${g[1].map(i=>`<div class="it" onclick="go('${i[3]}')"><div class="ic">${i[0]}</div><div class="m"><div class="t">${i[1]}</div><div class="s">${i[2]}</div></div>›</div>`).join('')}</div>`).join('')}<div class="card tap" style="text-align:center;color:var(--red);font-weight:700;margin-top:12px" onclick="toast('Signed out (demo)')">Sign Out</div><div class="cap mono" style="text-align:center">Smart Way Logistics · v2.4.1</div></div>`,1],
+
+reports:()=>{
+  const tot=W.reduce((s,w)=>s+w.amt,0);
+  return [hdr('Reports & Audit','Key metrics and reconciliation',{back:1}),`<div class="scroll"><div class="kp">${kpi('Waybills','30','▲ 100%','up',"tb('ships')")}${kpi('Collected','₹14,270','▲ 100%','up')}${kpi('Spent','₹0','▲ 100%','up')}${kpi('Net Balance','₹14,270','▲ 100%','up')}${kpi('Pending',String(outstanding().length),'tap to view','dn',"tb('pay');pv='outflow';draw()")}</div>${trend}<h2 class="sh">Top routes this month</h2><div class="card">${[['Trivandrum',19],['Kollam',8],['Alapuzha',2],['Pathanamthitta',1]].map((r,i)=>`<div class="kv"><span>${i+1}. Ernakulam → ${r[0]}</span><b class="mono">${r[1]}</b></div>`).join('')}</div>
+<h2 class="sh">Waybills vs payments audit</h2>${CO.map(c=>`<div class="card"><div class="row"><b style="font-size:12.5px">${c[0]}</b><span class="badge b-${c[4]?'PENDING':'PAID'}">${c[4]?'VARIANCE':'CLEAN'}</span></div><div class="two" style="grid-template-columns:1fr 1fr 1fr"><div><div class="k">Billed</div><div class="v mono">${f(c[2]*620)}</div></div><div><div class="k">Received</div><div class="v mono">${f(c[2]*620-c[4])}</div></div><div><div class="k">Variance</div><div class="v mono ${c[4]?'dn':'up'}">${f(c[4])}</div></div></div></div>`).join('')}
+${['Export as Excel','Export as PDF','Print'].map(x=>`<div class="card tap row" onclick="toast('${x} started')"><b style="font-size:12.5px">${x}</b>›</div>`).join('')}</div>`,1]},
+
+companies:()=>[hdr('Companies','Clients & account ledgers',{back:1}),`<div class="scroll">${CO.map((c,i)=>`<div class="card tap row" onclick="go('stmt',{i:${i}})"><div class="av">${c[1]}</div><div style="flex:1"><div class="wb" style="font-size:13px">${c[0]}</div><div class="sub">${c[2]} shipments · ${c[3]}</div></div><div><div class="amt mono ${c[4]?'dn':''}">${f(c[4])}</div><div class="cap" style="text-align:right">Closing bal.</div></div></div>`).join('')}</div>`,1],
+
+stmt:()=>{
+  const c=CO[S.p.i];
+  return [hdr('Company Statement','Passbook for '+c[0],{back:1}),`<div class="scroll"><div class="card"><div class="row"><b>SMART WAY LOGISTICS</b><span class="badge b-BOOKED">STATEMENT</span></div><div class="cap">31/08 – 29/09/2026 · GSTIN <span class="mono">${c[5]}</span> · Kerala (32)</div><div class="two" style="grid-template-columns:1fr 1fr 1fr"><div><div class="k">Shipments</div><div class="v mono">${c[2]}</div></div><div><div class="k">Billed</div><div class="v mono">${f(c[2]*620)}</div></div><div><div class="k">Closing</div><div class="v mono ${c[4]?'dn':'up'}">${f(c[4])}</div></div></div><div class="cap">Paid &amp; Credit waybills are billed to the account and settled monthly; To-Pay is collected by the driver and not billed here.</div></div><h2 class="sh">Transactions <span class="lnk" onclick="toast('Printing…')">Print</span></h2><div class="card">${ST.map(r=>`<div class="kv"><span style="flex:1;padding-right:8px"><span class="cap mono">${r[0]}</span><br>${r[1]}</span><span style="text-align:right"><b class="mono ${r[2]>0?'up':'dn'}">${r[2]===''?'—':(r[2]>0?'+':'−')+f(Math.abs(r[2]))}</b><br><span class="cap mono">Bal ${f(r[3])}</span></span></div>`).join('')}</div></div>`,1]},
+
+track:()=>[hdr('Track Cargo','Public tracking portal',{back:1}),`<div class="scroll"><div class="search" style="margin:0 0 10px">🔍<input id="ti" value="SWL534" placeholder="Enter waybill no."></div><button class="btn" onclick="draw(1)">Track Cargo</button><div id="tr" style="margin-top:12px">${(w=>w?`<div class="card"><div class="row"><span class="wb mono">${w.id}</span><span class="badge b-${cls(w.st)}">${w.st}</span></div><div class="two"><div><div class="k">Origin</div><div class="v">${w.a} Hub</div></div><div><div class="k">Destination</div><div class="v">${w.b}</div></div></div><div class="cap">Last seen: NH-66 near Alappuzha · <span class="mono">62 km/h</span></div><div class="rt" style="margin-top:12px"><i></i><s></s>${w.a} → ${w.b}</div></div>`:'<div class="empty"><h3>Not found</h3>Check the waybill number.</div>')(W.find(x=>x.id==((document.getElementById('ti')||{}).value||'SWL534').toUpperCase()))}</div></div>`,1],
+
+fleet:()=>[hdr('Fleet & Staff','Vehicles and operations staff',{back:1,act:`<div class="ib c" onclick="sheet(pv2=='v'?'Add Vehicle':'Add Staff',pv2=='v'?fld('Vehicle Number')+fld('Vehicle Name')+fld('Insurance Expiry','','date'):fld('Full Name')+fld('Phone','','tel')+fld('Role','','',['Driver','Staff','Office Staff']),'Save',res=>{if(pv2=='v'&&res[0]){VEHICLES.unshift([res[0],res[1]||'Truck','Driver Assigned','OK','Today']);toast('Vehicle saved');draw()}else if(res[0]){STAFF.unshift([res[0],res[1]||'—',res[2].toUpperCase(),'At hub']);toast('Staff saved');draw()}})">+</div>`}),`<div class="seg">${[['v','Vehicles'],['s','Staff']].map(x=>`<div class="${pv2==x[0]?'on':''}" onclick="pv2='${x[0]}';draw()">${x[1]}</div>`).join('')}</div><div class="scroll">${pv2=='v'?VEHICLES.map((v,i)=>`<div class="card"><div class="row"><b class="mono">${v[0]}</b><span class="badge b-${v[3]}">INSURANCE ${v[3]}</span></div><div class="sub">${v[1]} · Driver ${v[2]}</div><div class="row" style="margin-top:8px"><div class="cap">RC OK · Pollution OK · Last service ${v[4]}</div><span class="lnk" onclick="editV(${i})">✎ Edit</span></div></div>`).join(''):STAFF.map((s,i)=>`<div class="card row"><div class="av">${s[0][0]}</div><div style="flex:1"><div class="wb" style="font-size:13px">${s[0]}</div><div class="sub mono">${s[1]}</div></div><div style="text-align:right"><span class="badge b-BOOKED">${s[2]}</span><div class="cap">${s[3]}</div><span class="lnk" style="display:inline-block;margin-top:4px" onclick="editS(${i})">✎ Edit</span></div></div>`).join('')}</div>`,1],
+
+logs:()=>[hdr('Daily Logs','Fuel, toll & expenses',{back:1}),`<div class="scroll">${[['MH-04-EK-9821','Rajesh Kumar',180,2400,18600],['KA-01-MJ-4310','Suresh Verma',210,3100,21800]].map(l=>`<div class="card"><div class="row"><b class="mono">${l[0]}</b><span class="cap mono">28 Sep 2026</span></div><div class="sub">${l[1]}</div><div class="two" style="grid-template-columns:1fr 1fr 1fr"><div><div class="k">Fuel</div><div class="v mono">${l[2]} L</div></div><div><div class="k">Toll</div><div class="v mono">${f(l[3])}</div></div><div><div class="k">Total</div><div class="v mono" style="color:var(--cyan)">${f(l[4])}</div></div></div></div>`).join('')}</div><div class="fab" onclick="sheet('Add Daily Log',fld('Vehicle')+fld('Fuel litres','','number')+fld('Toll (₹)','','number'),'Save',()=>toast('Log saved'))">+</div>`,1],
+
+payroll:()=>[hdr('Payroll','Weekly staff salaries & advances',{back:1}),`<div class="scroll"><div class="card"><div class="cap">Total outstanding</div><div class="amt mono" style="text-align:left;font-size:24px">${f(PR.filter(p=>!p[4]).reduce((s,p)=>s+p[2],0))}</div><div class="cap mono">22–28 Sep 2026</div></div>${PR.map((p,i)=>`<div class="card"><div class="row"><div><div class="wb" style="font-size:13px">${p[0]}</div><div class="sub">${p[1]}</div></div><div class="amt mono">${f(p[2])}</div></div><div class="cap" style="margin:8px 0">${p[3]}</div><div class="row"><span class="badge b-${p[4]?'PAID':'PENDING'}">${p[4]?'PAID':'PENDING'}</span>${p[4]?'':`<span class="lnk" onclick="PR[${i}][4]=1;toast('Salary marked paid');draw()">Mark Paid</span>`}</div></div>`).join('')}</div><div class="fab" onclick="sheet('Generate Weekly Salaries',fld('Week start','2026-09-27','date')+fld('Week end','2026-10-03','date'),'Generate Records',()=>toast('4 staff records generated'))">+</div>`,1],
+
+users:()=>{
+  const L=U.filter(u=>fu=='all'||u[2]==fu);
+  return [hdr('Users & Roles','Login credentials and system roles',{back:1,act:`<div class="ib c" onclick="sheet('Create New Account',fld('Name')+fld('Phone / Username')+fld('Password','','password')+fld('System Role','','',['Admin','Accountant','Staff','Viewer']),'Create Account',v=>{if(v[0]){U.push([v[0],v[1],v[3].toUpperCase()]);draw();toast('Account created')}})">+</div>`}),
+statusChips(['all','ADMIN','ACCOUNTANT','STAFF','VIEWER'],fu,'setFu')+
+`<div class="scroll">${L.map((u,i)=>`<div class="card row"><div class="av">${u[0][0]}</div><div style="flex:1"><div class="wb" style="font-size:13px">${u[0]}${u[2]=='ADMIN'?' <span class="badge b-BOOKED">YOU</span>':''}</div><div class="sub mono">${u[1]} <span style="font-family:Inter;color:var(--muted)">· Created 14/9/2026</span></div></div><div style="display:flex;align-items:center;gap:8px"><span class="badge b-${u[2]=='ACCOUNTANT'?'ACCOUNTANT':u[2]=='ADMIN'?'PAID':u[2]=='STAFF'?'PENDING':'BOOKED'}">${u[2]}</span><span class="lnk" onclick="editU(${U.indexOf(u)})">✎ Edit</span></div></div>`).join('')}</div>`,1]}
+};
+
+let pv2='v';
+
+const TABS=[
+  ['home',`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>`,'Home'],
+  ['ships',`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="16.5" y1="9.4" x2="7.5" y2="4.21"></line><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>`,'Shipments'],
+  ['trips',`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>`,'Trips'],
+  ['pay',`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>`,'Payments'],
+  ['more',`<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.5"></circle><circle cx="19" cy="12" r="1.5"></circle><circle cx="5" cy="12" r="1.5"></circle></svg>`,'More']
+];
+
+function draw(keep){
+  const c=document.activeElement&&document.activeElement.tagName=='INPUT'&&keep&&S.v!='track',pos=c?document.activeElement.selectionStart:0,[h,b,raw]=V[S.v]();
+  const hideTabs = S.v === 'book' || S.v === 'builder';
+  $('#app').innerHTML=h+(raw?b:`<div class="scroll">${b}</div>`)+(hideTabs ? '' : `<div class="tabbar">${TABS.map(t=>`<div class="tab ${MAIN[S.v]==t[0]||(S.v!='detail'&&!MAIN[S.v]&&t[0]=='more')?'on':''}" onclick="tb('${t[0]}')">${t[1]}<span>${t[2]}</span></div>`).join('')}</div>`);
+  if(c){const i=$('.search input');if(i){i.focus();i.setSelectionRange(pos,pos)}}
+}
+
+function setDr(x){dr=x;draw()}
+function setFu(x){fu=x;draw()}
+function tg(id){sel=sel.includes(id)?sel.filter(x=>x!=id):[...sel,id];draw()}
+function pay1(ids){PD=PD.filter(x=>!ids.includes(x));sel=[];toast(ids.length+' marked as paid');draw()}
+
+function updSt(id){
+  sheet('Update Consignment Status',
+    fld('New Status','','',['LOADED','ON TRIP','ARRIVED','DELIVERED'])+fld('Location')+fld('Remarks'),
+    'Update Status',
+    v=>{
+      const w=W.find(x=>x.id==id);
+      w.st=v[0];
+      toast('Status updated');
+      draw();
+    }
+  );
+}
+
+function logC(){
+  sheet('Log Collection',
+    fld('Vehicle','DL-01-AX-4321')+fld('Collections (₹)','','number')+fld('Expenses (₹)','','number'),
+    'Save',
+    v=>{
+      IN.unshift({d:'28 Sept 2026',v:v[0]+' · Today',r:'Ernakulam',c:+v[1]||0,x:+v[2]||0});
+      ps='history';
+      toast('Collection logged');
+      draw();
+    }
+  );
+}
+
+function newT(){
+  sheet('New Trip',
+    fld('Vehicle','','',['KL-07-BZ-9012','KL-07-CX-5544','DL-01-AX-4321'])+
+    fld('Driver','','',['Anoop Nair','Bibin Jose','Dony Thomas'])+
+    fld('District','Kollam'),
+    'Create Trip',
+    v=>{
+      T.unshift({d:v[2],dt:'28 Sept · 0 stops',st:'SCHEDULED',dr:v[1],h:'—',v:v[0],vn:'Vehicle',cap:0,n:'0 stops · not started'});
+      toast('Trip created');
+      draw();
+    }
+  );
+}
+
+function newB(){B={m:'CREDIT'};go('book',{s:0})}
+
+function bStep(s,d){
+  const i=[...document.querySelectorAll('.scroll input')].map(x=>x.value);
+  if(s==0){B.a=i[0];B.b=i[1]}
+  if(s==1){B.c=i[0];B.e=i[1];B.mo=i[2]}
+  if(s==2){B.pk=i[0];B.ty=i[1];B.fr=i[2];B.hd=i[3];B.tx=i[4];B.tot=Math.round((+i[2]+ +i[3])*(1+(+i[4]||0)/100))}
+  if(s+d<0)return bk();
+  if(s+d>3){
+    W.unshift({id:'SWL'+(539+W.length-5),t:'Booked · now',amt:B.tot||0,m:B.m,c:B.c,e:B.e||'—',a:B.a,b:B.b,st:'BOOKED'});
+    if(B.m!='PAID')PD.push(W[0].id);
+    H=[];S={v:'ships',p:{}};
+    toast('Waybill issued');
+    return draw();
+  }
+  S={v:'book',p:{s:s+d}};
+  draw();
+}
+
+draw();
+</script>
+</body>
+</html>

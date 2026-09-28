@@ -256,6 +256,8 @@ router.get('/:id/statement', authenticateToken, requireRole('admin', 'accountant
         waybillNumber: wb.waybill_number,
         description: `${modeLabel} - ${wb.waybill_number} to ${destLabel}`,
         weight,
+        no_of_packages: wb.no_of_packages,
+        package_type: wb.package_type,
         debit: amount,
         credit: 0,
         paymentStatus: wb.payment?.status || 'pending',
