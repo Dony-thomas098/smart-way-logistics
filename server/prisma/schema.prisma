@@ -281,11 +281,14 @@ model Waybill {
   sender_company      Company? @relation("SenderCompany", fields: [sender_company_id], references: [id])
   receiver_company_id String?
   receiver_company    Company? @relation("ReceiverCompany", fields: [receiver_company_id], references: [id])
+  billed_company_id   String?
+  billed_company      Company? @relation("BilledCompany", fields: [billed_company_id], references: [id])
 
   @@index([booking_date])
   @@index([status])
   @@index([sender_company_id])
   @@index([receiver_company_id])
+  @@index([billed_company_id])
   @@map("waybills")
 }
 
@@ -297,9 +300,12 @@ model Payment {
   waybill        Waybill       @relation(fields: [waybill_id], references: [id], onDelete: Cascade)
   amount         Decimal       @db.Decimal(10, 2)
   status         PaymentStatus
-  due_date       DateTime?     @db.Date
-  paid_date      DateTime?     @db.Date
-  payment_method String?
+  due_date         DateTime?     @db.Date
+  paid_date        DateTime?     @db.Date
+  payment_method   String?
+  reference        String?
+  settled_by       String?
+  settlement_batch String?
 
   @@map("payments")
 }
@@ -430,10 +436,12 @@ model Company {
   district   String?
   phone      String?
   address    String?
+  is_account Boolean  @default(false)
   created_at DateTime @default(now())
 
   sent_waybills     Waybill[] @relation("SenderCompany")
   received_waybills Waybill[] @relation("ReceiverCompany")
+  billed_waybills   Waybill[] @relation("BilledCompany")
 
   @@unique([name])
   @@map("companies")

@@ -104,3 +104,12 @@ router.delete('/resource/:id', authenticateToken, requireRole('admin'), handler)
 // Admin or accountant
 router.get('/reports', authenticateToken, requireRole('admin', 'accountant'), handler);
 ```
+
+## Core Accounting Concepts
+
+- **`topay` (Retail Consignee):** Consignee pays cash/UPI to driver on delivery. Never creates an account company receivable or company ledger row. Remitted via daily collection register (`cash_collection` + `upi_collection`). Consignees are not auto-saved as companies.
+- **`credit` (Account Company):** Billed to account company (`billed_company_id`, `is_account = true`). Debit at booking date, credit only when payment is actually received (`payment.status = 'paid'`), dated `paid_date`. Due date = last day of booking month + `CREDIT_GRACE_DAYS` (default 15).
+- **`paid` (Prepaid):** Freight already received at booking (or settled account). Requires `payment_method`. `paid_date` is the actual date money arrived.
+- **Single Source of Truth for Collections:**
+  `collected = register(cash + upi) + payments with status='paid' by paid_date, excluding topay waybills already linked to a daily collection register`.
+

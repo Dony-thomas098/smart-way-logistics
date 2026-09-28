@@ -2,6 +2,7 @@ const express = require('express');
 const prisma = require('../lib/prisma');
 const { authenticateToken } = require('../middleware/auth');
 const puppeteer = require('puppeteer');
+const { getCollectionsMetrics } = require('../lib/collections');
 
 const router = express.Router();
 router.use(authenticateToken);
@@ -119,83 +120,54 @@ router.get('/summary', async (req, res) => {
   try {
     const now = new Date();
     const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const currentMonthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
     const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
     
-    // 1. Waybills this month vs last month
+    // 1. Waybills count
     const waybillsCurrent = await prisma.waybill.count({ where: { booking_date: { gte: currentMonthStart } } });
     const waybillsLast = await prisma.waybill.count({ where: { booking_date: { gte: lastMonthStart, lte: lastMonthEnd } } });
     
-    // 2. Collections & Expenses this month vs last month
-    const collectionsCurrent = await prisma.dailyCollection.aggregate({
-      where: { date: { gte: currentMonthStart } },
-      _sum: { total_collection: true, total_expense: true }
-    });
-    const collectionsLast = await prisma.dailyCollection.aggregate({
-      where: { date: { gte: lastMonthStart, lte: lastMonthEnd } },
-      _sum: { total_collection: true, total_expense: true }
-    });
-    
-    // Waybill counter collections (Paid at booking or settled payments)
-    const waybillsPaidCurrentAgg = await prisma.waybill.aggregate({
-      where: {
-        booking_date: { gte: currentMonthStart },
-        OR: [
-          { payment_mode: 'paid' },
-          { payment: { status: 'paid' } }
-        ]
-      },
-      _sum: { grand_total: true }
+    // 2. Collections & Expenses using single source of truth (counted once by arrival date)
+    const collectionsCurrent = await getCollectionsMetrics({
+      startDate: currentMonthStart,
+      endDate: currentMonthEnd,
+      prismaClient: prisma,
     });
 
-    const waybillsPaidLastAgg = await prisma.waybill.aggregate({
-      where: {
-        booking_date: { gte: lastMonthStart, lte: lastMonthEnd },
-        OR: [
-          { payment_mode: 'paid' },
-          { payment: { status: 'paid' } }
-        ]
-      },
-      _sum: { grand_total: true }
+    const collectionsLast = await getCollectionsMetrics({
+      startDate: lastMonthStart,
+      endDate: lastMonthEnd,
+      prismaClient: prisma,
     });
 
-    const collectedCurrent = Number(collectionsCurrent._sum.total_collection || 0) + Number(waybillsPaidCurrentAgg._sum.grand_total || 0);
-    const spentCurrent = Number(collectionsCurrent._sum.total_expense || 0);
-    const collectedLast = Number(collectionsLast._sum.total_collection || 0) + Number(waybillsPaidLastAgg._sum.grand_total || 0);
-    const spentLast = Number(collectionsLast._sum.total_expense || 0);
+    const collectedCurrent = collectionsCurrent.moneyCollected;
+    const spentCurrent = collectionsCurrent.registerSpent;
+    const collectedLast = collectionsLast.moneyCollected;
+    const spentLast = collectionsLast.registerSpent;
     
-    const netCurrent = collectedCurrent - spentCurrent;
-    const netLast = collectedLast - spentLast;
+    const netCurrent = Number((collectedCurrent - spentCurrent).toFixed(2));
+    const netLast = Number((collectedLast - spentLast).toFixed(2));
     
     // 3. Pending Deliveries
     const pendingCurrent = await prisma.waybill.count({ where: { status: { not: 'delivered' } } });
     
-    // 4. Trends (Last 6 months)
+    // 4. Trends (Last 6 months) using single collection rule
     const trends = [];
     for (let i = 5; i >= 0; i--) {
       const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59, 999);
       
-      const m = await prisma.dailyCollection.aggregate({
-        where: { date: { gte: start, lte: end } },
-        _sum: { total_collection: true, total_expense: true }
-      });
-
-      const wPaid = await prisma.waybill.aggregate({
-        where: {
-          booking_date: { gte: start, lte: end },
-          OR: [
-            { payment_mode: 'paid' },
-            { payment: { status: 'paid' } }
-          ]
-        },
-        _sum: { grand_total: true }
+      const mMetrics = await getCollectionsMetrics({
+        startDate: start,
+        endDate: end,
+        prismaClient: prisma,
       });
 
       trends.push({
         name: start.toLocaleString('default', { month: 'short' }),
-        collected: Number(m._sum.total_collection || 0) + Number(wPaid._sum.grand_total || 0),
-        spent: Number(m._sum.total_expense || 0)
+        collected: mMetrics.moneyCollected,
+        spent: mMetrics.registerSpent,
       });
     }
     
@@ -203,7 +175,11 @@ router.get('/summary', async (req, res) => {
     const recentWaybills = await prisma.waybill.findMany({
       take: 100,
       orderBy: { booking_date: 'desc' },
-      include: { payment: true, assigned_staff: true }
+      include: {
+        payment: true,
+        assigned_staff: true,
+        billed_company: { select: { id: true, name: true } }
+      }
     });
 
     const dailyCollectionsList = await prisma.dailyCollection.findMany({
@@ -233,17 +209,15 @@ router.get('/summary', async (req, res) => {
       balance: Number(c.balance || 0),
     }));
 
-    const paidWaybillsList = recentWaybills.filter(w => 
-      w.payment_mode === 'paid' || w.payment?.status === 'paid'
-    ).map(w => ({
-      waybill_number: w.waybill_number,
-      date: formatDate(w.payment?.paid_date || w.booking_date),
-      consignor: w.consignor_name || '',
-      consignee: w.consignee_name || '',
-      route: `${w.from_location} → ${w.to_location}`,
-      amount: Number(w.grand_total || 0),
-      payment_method: w.payment?.payment_method || w.payment_mode?.toUpperCase() || 'PAID',
-      status: w.status,
+    const paidWaybillsList = collectionsCurrent.directPayments.map(p => ({
+      waybill_number: p.waybill?.waybill_number || 'N/A',
+      date: formatDate(p.paid_date),
+      consignor: p.waybill?.consignor_name || '',
+      consignee: p.waybill?.consignee_name || '',
+      route: `${p.waybill?.from_location || ''} → ${p.waybill?.to_location || ''}`,
+      amount: Number(p.amount || 0),
+      payment_method: p.payment_method || 'PAID',
+      status: p.waybill?.status || 'delivered',
     }));
     
     // 6. Right Sidebar Stats
@@ -274,8 +248,12 @@ router.get('/summary', async (req, res) => {
         collected: { value: collectedCurrent, delta: collectedLast > 0 ? ((collectedCurrent - collectedLast) / collectedLast) * 100 : 100 },
         spent: { value: spentCurrent, delta: spentLast > 0 ? ((spentCurrent - spentLast) / spentLast) * 100 : 100 },
         net: { value: netCurrent, delta: netLast !== 0 ? ((netCurrent - netLast) / Math.abs(netLast)) * 100 : 100 },
-        pending: { value: pendingCurrent, delta: null }
+        pending: { value: pendingCurrent, delta: null },
+        topayPending: { value: collectionsCurrent.topayPendingTotal, count: collectionsCurrent.topayPendingCount },
+        creditOutstanding: { value: collectionsCurrent.creditOutstandingTotal, count: collectionsCurrent.creditOutstandingCount },
+        creditOverdue: { value: collectionsCurrent.creditOverdueTotal, count: collectionsCurrent.creditOverdueCount },
       },
+      paymentMix: collectionsCurrent.paymentMix,
       trends,
       recentWaybills: recentWaybills.map(w => ({
         waybill_number: w.waybill_number,
@@ -1156,35 +1134,59 @@ router.get('/income', async (req, res) => {
   }
 
   try {
-    // Income pulls ONLY from Payments where status = 'paid' and paid_date is in range
-    const payments = await prisma.payment.findMany({
-      where: {
-        status: 'paid',
-        paid_date: { gte: start, lte: end }
-      },
-      include: { waybill: true },
-      orderBy: { paid_date: 'desc' }
+    const metrics = await getCollectionsMetrics({
+      startDate: start,
+      endDate: end,
+      prismaClient: prisma,
     });
 
-    const totalIncomeValue = payments.reduce((sum, p) => sum + Number(p.amount), 0);
+    const dailyRows = await prisma.dailyCollection.findMany({
+      where: { date: { gte: start, lte: end } },
+      include: { staff: true, vehicle: true },
+      orderBy: { date: 'desc' }
+    });
+
+    const rows = [
+      ...dailyRows.map(d => ({
+        source: 'Trip Register',
+        reference: d.route,
+        paid_date: formatDate(d.date),
+        party: d.staff?.name || 'Driver Collection',
+        payment_method: `Cash (₹${Number(d.cash_collection || 0)}) + UPI (₹${Number(d.upi_collection || 0)})`,
+        amount: Number(d.total_collection || 0),
+      })),
+      ...metrics.directPayments.map(p => ({
+        source: 'Waybill Settlement',
+        reference: p.waybill?.waybill_number || 'N/A',
+        paid_date: formatDate(p.paid_date),
+        party: p.waybill?.consignor_name || p.waybill?.consignee_name || 'Counter Customer',
+        payment_method: p.payment_method || 'Settled',
+        amount: Number(p.amount || 0),
+      }))
+    ];
+
+    const totalIncomeValue = metrics.moneyCollected;
 
     const reportData = {
-      summary: { totalCount: payments.length, totalIncomeValue },
-      rows: payments.map(p => ({
-        waybill_number: p.waybill.waybill_number,
-        paid_date: formatDate(p.paid_date),
-        consignee_name: p.waybill.consignee_name,
-        payment_method: p.payment_method || 'N/A',
-        amount: Number(p.amount)
-      }))
+      summary: {
+        totalCount: rows.length,
+        totalIncomeValue,
+        registerInflow: metrics.registerCollected,
+        directSettlementInflow: metrics.directSettledTotal,
+      },
+      rows
     };
 
     if (req.query.format === 'pdf') {
       const html = `
         <div class="summary-grid">
           <div class="summary-card">
-            <div class="summary-label">Collections Volume</div>
-            <div class="summary-val">${payments.length} Payments</div>
+            <div class="summary-label">Trip Collections</div>
+            <div class="summary-val">${INR(metrics.registerCollected)}</div>
+          </div>
+          <div class="summary-card">
+            <div class="summary-label">Direct Settlements</div>
+            <div class="summary-val">${INR(metrics.directSettledTotal)}</div>
           </div>
           <div class="summary-card">
             <div class="summary-label">Total Realized Income</div>
@@ -1194,21 +1196,23 @@ router.get('/income', async (req, res) => {
         <table>
           <thead>
             <tr>
-              <th>Waybill No</th>
-              <th>Paid Date</th>
-              <th>Consignee</th>
-              <th>Payment Method</th>
-              <th class="text-right">Income Received</th>
+              <th>Source</th>
+              <th>Reference / Route</th>
+              <th>Date</th>
+              <th>Party</th>
+              <th>Method</th>
+              <th class="text-right">Amount</th>
             </tr>
           </thead>
           <tbody>
-            ${reportData.rows.length === 0 
-              ? '<tr><td colspan="5">No income receipts recorded</td></tr>' 
-              : reportData.rows.map(r => `
+            ${rows.length === 0 
+              ? '<tr><td colspan="6">No income receipts recorded</td></tr>' 
+              : rows.map(r => `
                 <tr>
-                  <td style="font-weight:bold;">${r.waybill_number}</td>
+                  <td>${r.source}</td>
+                  <td style="font-weight:bold;">${r.reference}</td>
                   <td>${r.paid_date}</td>
-                  <td>${r.consignee_name}</td>
+                  <td>${r.party}</td>
                   <td>${r.payment_method}</td>
                   <td class="text-right" style="font-weight:bold; color: #16a34a;">${INR(r.amount)}</td>
                 </tr>
@@ -1221,19 +1225,144 @@ router.get('/income', async (req, res) => {
 
     if (req.query.format === 'excel') {
       const cols = [
-        { header: 'Waybill Number', key: 'waybill_number' },
+        { header: 'Source', key: 'source' },
+        { header: 'Reference', key: 'reference' },
         { header: 'Paid Date', key: 'paid_date' },
-        { header: 'Consignee Name', key: 'consignee_name' },
+        { header: 'Party', key: 'party' },
         { header: 'Payment Method', key: 'payment_method' },
-        { header: 'Income Amount', key: 'amount' }
+        { header: 'Amount', key: 'amount' }
       ];
-      return streamExcelResponse(res, 'income-report.xlsx', cols, reportData.rows);
+      return streamExcelResponse(res, 'income-report.xlsx', cols, rows);
     }
 
     return res.json(reportData);
   } catch (err) {
     console.error(err);
     return res.status(500).json({ error: 'Database error' });
+  }
+});
+
+// ─── 9. COMPANY MONTHLY BILLING REPORT ─────────────────────────────────────────
+router.get('/company-billing', async (req, res) => {
+  const { month } = req.query; // YYYY-MM
+  const now = new Date();
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  let targetYear = now.getFullYear();
+  let targetMonth = now.getMonth();
+
+  if (month && /^\d{4}-\d{2}$/.test(month)) {
+    const [y, m] = month.split('-').map(Number);
+    targetYear = y;
+    targetMonth = m - 1;
+  }
+
+  const startOfMonth = new Date(targetYear, targetMonth, 1);
+  const endOfMonth = new Date(targetYear, targetMonth + 1, 0, 23, 59, 59, 999);
+  const monthLabel = startOfMonth.toLocaleString('en-US', { month: 'short', year: 'numeric' });
+
+  try {
+    const companies = await prisma.company.findMany({
+      where: {
+        OR: [
+          { is_account: true },
+          { billed_waybills: { some: {} } }
+        ]
+      },
+      include: {
+        billed_waybills: {
+          include: { payment: true }
+        }
+      },
+      orderBy: { name: 'asc' }
+    });
+
+    const rows = [];
+
+    for (const c of companies) {
+      let billedThisMonth = 0;
+      let receivedThisMonth = 0;
+      let totalOutstanding = 0;
+      let bucketCurrent = 0;
+      let bucket0_30 = 0;
+      let bucket31_60 = 0;
+      let bucket60_plus = 0;
+
+      for (const wb of c.billed_waybills) {
+        const amt = Number(wb.grand_total) || 0;
+        const bDate = new Date(wb.booking_date);
+
+        if (bDate >= startOfMonth && bDate <= endOfMonth) {
+          billedThisMonth += amt;
+        }
+
+        if (wb.payment?.status === 'paid' && wb.payment.paid_date) {
+          const pDate = new Date(wb.payment.paid_date);
+          if (pDate >= startOfMonth && pDate <= endOfMonth) {
+            receivedThisMonth += amt;
+          }
+        }
+
+        if (wb.payment?.status !== 'paid') {
+          totalOutstanding += amt;
+
+          if (wb.payment?.due_date) {
+            const due = new Date(wb.payment.due_date);
+            due.setHours(0, 0, 0, 0);
+            const daysPastDue = Math.floor((today - due) / (1000 * 60 * 60 * 24));
+            if (daysPastDue <= 0) {
+              bucketCurrent += amt;
+            } else if (daysPastDue <= 30) {
+              bucket0_30 += amt;
+            } else if (daysPastDue <= 60) {
+              bucket31_60 += amt;
+            } else {
+              bucket60_plus += amt;
+            }
+          } else {
+            bucketCurrent += amt;
+          }
+        }
+      }
+
+      rows.push({
+        company_id: c.id,
+        company_name: c.name,
+        month: monthLabel,
+        billed: Number(billedThisMonth.toFixed(2)),
+        received: Number(receivedThisMonth.toFixed(2)),
+        outstanding: Number(totalOutstanding.toFixed(2)),
+        current: Number(bucketCurrent.toFixed(2)),
+        days_0_30: Number(bucket0_30.toFixed(2)),
+        days_31_60: Number(bucket31_60.toFixed(2)),
+        days_60_plus: Number(bucket60_plus.toFixed(2)),
+      });
+    }
+
+    if (req.query.format === 'csv') {
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', `attachment; filename="company-billing-${targetYear}-${String(targetMonth + 1).padStart(2, '0')}.csv"`);
+      let csv = 'Company,Month,Billed (₹),Received (₹),Outstanding (₹),Current (₹),0-30 Days Due (₹),31-60 Days Due (₹),60+ Days Due (₹)\n';
+      rows.forEach(r => {
+        csv += `"${r.company_name.replace(/"/g, '""')}","${r.month}",${r.billed},${r.received},${r.outstanding},${r.current},${r.days_0_30},${r.days_31_60},${r.days_60_plus}\n`;
+      });
+      return res.send(csv);
+    }
+
+    return res.json({
+      month: monthLabel,
+      summary: {
+        totalCompanies: rows.length,
+        totalBilled: Number(rows.reduce((sum, r) => sum + r.billed, 0).toFixed(2)),
+        totalReceived: Number(rows.reduce((sum, r) => sum + r.received, 0).toFixed(2)),
+        totalOutstanding: Number(rows.reduce((sum, r) => sum + r.outstanding, 0).toFixed(2)),
+      },
+      rows
+    });
+  } catch (err) {
+    console.error('[reports:company-billing]', err);
+    return res.status(500).json({ error: 'Failed to generate company billing report' });
   }
 });
 

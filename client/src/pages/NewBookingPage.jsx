@@ -238,6 +238,7 @@ const EMPTY = {
   cgst: '0',
   igst: '0',
   payment_mode: 'paid',
+  payment_method: 'Cash',
   invoice_number: '',
   eway_bill_number: '',
   eway_bill_valid_until: '',
@@ -272,6 +273,20 @@ export default function NewBookingPage({ embedded = false }) {
     if (!form.consignor_name.trim()) e.consignor_name = 'Required';
     if (!form.consignor_address.trim()) e.consignor_address = 'Required';
     if (!form.consignee_name.trim()) e.consignee_name = 'Required';
+    
+    // Mode-specific validations
+    if (form.payment_mode === 'paid' && !form.payment_method?.trim()) {
+      e.payment_method = 'Payment method is required for paid shipments';
+    }
+    if (form.payment_mode === 'credit' && !form.consignor_name.trim()) {
+      e.consignor_name = 'Account company is required for credit shipments';
+    }
+    if (form.payment_mode === 'topay') {
+      if (!form.consignee_mobile?.trim()) {
+        e.consignee_mobile = 'Consignee mobile is required for To-Pay delivery';
+      }
+    }
+
     if (form.consignee_mobile.trim() && !/^[0-9+\s-]{7,15}$/.test(form.consignee_mobile.trim())) {
       e.consignee_mobile = 'Must be a valid contact number (7-15 digits)';
     }
@@ -296,6 +311,8 @@ export default function NewBookingPage({ embedded = false }) {
         sgst: parseFloat(form.sgst || 0),
         cgst: parseFloat(form.cgst || 0),
         igst: parseFloat(form.igst || 0),
+        payment_method: form.payment_mode === 'paid' ? (form.payment_method || 'Cash') : undefined,
+        billed_company_id: (form.payment_mode === 'credit' || form.payment_mode === 'paid') ? (form.sender_company_id || undefined) : undefined,
         eway_bill_number: form.eway_bill_number?.trim() || undefined,
         eway_bill_valid_until: form.eway_bill_valid_until || undefined,
       });
@@ -630,20 +647,20 @@ export default function NewBookingPage({ embedded = false }) {
         </Section>
 
         {/* ── Section 6: Payment Mode ───────────────────────────── */}
-        <Section title="Payment Mode" icon={
+        <Section title="Payment Mode & Accounting Terms" icon={
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
           </svg>
         }>
           <div className="flex gap-3 flex-wrap">
             {[
-              { value: 'paid', label: 'Paid', desc: 'Freight collected from staff' },
-              { value: 'topay', label: 'To Pay', desc: 'Collected on delivery' },
-              { value: 'credit', label: 'Credit', desc: 'Monthly account billing' },
+              { value: 'paid', label: 'Paid', desc: 'Freight received at booking' },
+              { value: 'credit', label: 'Credit', desc: 'Billed to account company (monthly)' },
+              { value: 'topay', label: 'To Pay', desc: 'Driver collects on delivery' },
             ].map(({ value, label, desc }) => (
               <label key={value}
                 className={`flex-1 min-w-[140px] flex items-start gap-3 p-4 rounded-xl border cursor-pointer transition-all ${form.payment_mode === value
-                    ? 'bg-orange-500/10 border-orange-500/40'
+                    ? 'bg-orange-500/10 border-orange-500/40 ring-1 ring-orange-500/30'
                     : 'bg-slate-800/40 border-slate-700/40 hover:border-slate-600'
                   }`}>
                 <input type="radio" name="payment_mode" value={value}
@@ -656,6 +673,42 @@ export default function NewBookingPage({ embedded = false }) {
               </label>
             ))}
           </div>
+
+          {/* Mode specific fields & explanations */}
+          {form.payment_mode === 'paid' && (
+            <div className="mt-4 pt-4 border-t border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Field label="Payment Method" required error={errors.payment_method}>
+                <select
+                  name="payment_method"
+                  value={form.payment_method}
+                  onChange={handleChange}
+                  className={inputCls(errors.payment_method)}
+                >
+                  <option value="Cash">Cash</option>
+                  <option value="GPay">GPay / UPI</option>
+                  <option value="PhonePe">PhonePe</option>
+                  <option value="Bank Transfer">Bank Transfer (NEFT/RTGS)</option>
+                  <option value="Net Banking">Net Banking</option>
+                  <option value="Cheque">Cheque</option>
+                </select>
+              </Field>
+              <div className="flex items-center text-xs text-slate-400 p-3 bg-slate-800/30 rounded-xl border border-slate-700/30">
+                Direct booking payment. Marked as PAID immediately and counted in collections today.
+              </div>
+            </div>
+          )}
+
+          {form.payment_mode === 'credit' && (
+            <div className="mt-4 pt-4 border-t border-slate-800 text-xs text-slate-400 p-3 bg-amber-500/5 rounded-xl border border-amber-500/20">
+              <strong className="text-amber-300 font-semibold">Account Company Credit:</strong> Freight debited to consignor company monthly ledger. Due date calculated as end of booking month + 15 days grace period. Status remains CREDIT until bill is settled.
+            </div>
+          )}
+
+          {form.payment_mode === 'topay' && (
+            <div className="mt-4 pt-4 border-t border-slate-800 text-xs text-slate-400 p-3 bg-cyan-500/5 rounded-xl border border-cyan-500/20">
+              <strong className="text-cyan-300 font-semibold">Retail Consignee To-Pay:</strong> Cash or UPI collected by delivery driver upon handover. Remitted through daily collection register. Does not create any company receivable.
+            </div>
+          )}
         </Section>
 
         {/* ── Error + Submit ─────────────────────────────────────── */}

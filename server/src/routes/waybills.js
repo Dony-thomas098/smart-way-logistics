@@ -15,6 +15,21 @@ function calcTotal(freight, handling, sgst, cgst, igst) {
 // Configurable threshold for E-Way Bill requirement (₹50,000 under GST)
 const EWAY_BILL_THRESHOLD = 50000;
 
+function statusFor(mode) {
+  if (mode === 'paid') return 'paid';
+  if (mode === 'credit') return 'credit';
+  return 'pending'; // topay
+}
+
+function calcCreditDueDate(bookingDate) {
+  const graceDays = parseInt(process.env.CREDIT_GRACE_DAYS || '15', 10);
+  const b = new Date(bookingDate);
+  // Last day of the booking month
+  const lastDay = new Date(b.getFullYear(), b.getMonth() + 1, 0);
+  lastDay.setDate(lastDay.getDate() + graceDays);
+  return lastDay;
+}
+
 function mapWaybillResponse(waybill) {
   if (!waybill) return waybill;
 
@@ -34,17 +49,14 @@ function mapWaybillResponse(waybill) {
     assigned_staff: combined_staff,
     eway_bill_required: parseFloat(waybill.grand_total) >= EWAY_BILL_THRESHOLD
   };
-  delete result.daily_collection; // optional cleanup
+  delete result.daily_collection;
   return result;
 }
 
 async function nextWaybillNumber(tx) {
-  // Ensure the counter row exists
   const existing = await tx.waybillCounter.findUnique({ where: { id: 1 } });
   if (!existing) await tx.waybillCounter.create({ data: { id: 1, seq: 500 } });
 
-  // Keep incrementing until we find a waybill_number that isn't already taken
-  // (guards against counter drift from cancelled transactions or manual DB edits)
   for (let attempt = 0; attempt < 20; attempt++) {
     const updated = await tx.waybillCounter.update({
       where: { id: 1 },
@@ -53,7 +65,6 @@ async function nextWaybillNumber(tx) {
     const candidate = `SWL${updated.seq}`;
     const collision = await tx.waybill.findUnique({ where: { waybill_number: candidate }, select: { id: true } });
     if (!collision) return candidate;
-    // collision — loop again to grab the next seq
   }
   throw new Error('Unable to allocate a unique waybill number after 20 attempts');
 }
@@ -87,10 +98,19 @@ router.post('/', requireRole('admin', 'staff'), [
     consignor_name, consignor_contact, consignor_address, consignor_gst,
     assigned_staff_ids = [],
     consignee_name, consignee_mobile, consignee_address, consignee_gst,
-    sender_company_id, receiver_company_id,
+    sender_company_id, receiver_company_id, billed_company_id,
     no_of_packages, package_type, weight, volume, description,
-    freight, handling_charges, sgst, cgst, igst, payment_mode,
+    freight, handling_charges, sgst, cgst, igst, payment_mode, payment_method,
     invoice_number, eway_bill_number, eway_bill_valid_until } = req.body;
+
+  // Step 2 Validation by mode
+  if (payment_mode === 'paid' && (!payment_method || !payment_method.trim())) {
+    return res.status(400).json({ error: 'Payment method is required for paid waybills' });
+  }
+
+  if (payment_mode === 'topay' && (!consignee_mobile || !consignee_mobile.trim())) {
+    return res.status(400).json({ error: 'Consignee mobile is required for TOPAY waybills' });
+  }
 
   const grand_total = calcTotal(freight, handling_charges, sgst, cgst, igst);
 
@@ -104,47 +124,52 @@ router.post('/', requireRole('admin', 'staff'), [
       
       const bDate = booking_date ? new Date(booking_date) : new Date();
       
-      const paymentData = {
-        amount: grand_total,
-      };
-
-      if (payment_mode === 'paid') {
-        paymentData.status = 'paid';
-        paymentData.paid_date = bDate;
-      } else if (payment_mode === 'credit') {
-        paymentData.status = 'credit';
-        const dueDate = new Date(bDate);
-        dueDate.setDate(dueDate.getDate() + 15);
-        paymentData.due_date = dueDate;
-      } else {
-        paymentData.status = 'pending';
-      }
-
-      // Auto-resolve or register sender company
+      // Auto-resolve or register sender company only for paid and credit
       let resolvedSenderCompanyId = sender_company_id || null;
-      if (!resolvedSenderCompanyId && consignor_name && consignor_name.trim()) {
-        try {
-          const comp = await tx.company.upsert({
-            where: { name: consignor_name.trim() },
-            update: {
-              ...(consignor_address ? { address: consignor_address.trim() } : {}),
-              ...(consignor_contact ? { phone: consignor_contact.trim() } : {}),
-            },
-            create: {
-              name: consignor_name.trim(),
-              address: consignor_address ? consignor_address.trim() : null,
-              phone: consignor_contact ? consignor_contact.trim() : null,
-            },
+      let resolvedBilledCompanyId = billed_company_id || null;
+
+      if (['paid', 'credit'].includes(payment_mode)) {
+        if (!resolvedSenderCompanyId && consignor_name && consignor_name.trim()) {
+          try {
+            const comp = await tx.company.upsert({
+              where: { name: consignor_name.trim() },
+              update: {
+                ...(consignor_address ? { address: consignor_address.trim() } : {}),
+                ...(consignor_contact ? { phone: consignor_contact.trim() } : {}),
+                ...(payment_mode === 'credit' ? { is_account: true } : {}),
+              },
+              create: {
+                name: consignor_name.trim(),
+                address: consignor_address ? consignor_address.trim() : null,
+                phone: consignor_contact ? consignor_contact.trim() : null,
+                is_account: payment_mode === 'credit',
+              },
+            });
+            resolvedSenderCompanyId = comp.id;
+          } catch (e) {
+            console.warn('Failed to upsert sender company:', e.message);
+          }
+        }
+
+        if (!resolvedBilledCompanyId) {
+          resolvedBilledCompanyId = resolvedSenderCompanyId;
+        }
+
+        // If credit, ensure an account company is assigned and flagged as is_account
+        if (payment_mode === 'credit') {
+          if (!resolvedBilledCompanyId) {
+            throw Object.assign(new Error('An account company is required for credit waybills'), { code: 'ACCOUNT_REQUIRED' });
+          }
+          await tx.company.update({
+            where: { id: resolvedBilledCompanyId },
+            data: { is_account: true }
           });
-          resolvedSenderCompanyId = comp.id;
-        } catch (e) {
-          console.warn('Failed to upsert sender company:', e.message);
         }
       }
 
-      // Auto-resolve or register receiver company
+      // DO NOT auto-create a receiver Company for topay consignees
       let resolvedReceiverCompanyId = receiver_company_id || null;
-      if (!resolvedReceiverCompanyId && consignee_name && consignee_name.trim()) {
+      if (['paid', 'credit'].includes(payment_mode) && !resolvedReceiverCompanyId && consignee_name && consignee_name.trim()) {
         try {
           const comp = await tx.company.upsert({
             where: { name: consignee_name.trim() },
@@ -156,12 +181,36 @@ router.post('/', requireRole('admin', 'staff'), [
               name: consignee_name.trim(),
               address: consignee_address ? consignee_address.trim() : null,
               phone: consignee_mobile ? consignee_mobile.trim() : null,
+              is_account: false,
             },
           });
           resolvedReceiverCompanyId = comp.id;
         } catch (e) {
           console.warn('Failed to upsert receiver company:', e.message);
         }
+      }
+
+      // Build payment record based on mode invariants
+      const paymentData = {
+        amount: grand_total,
+      };
+
+      if (payment_mode === 'paid') {
+        paymentData.status = 'paid';
+        paymentData.paid_date = bDate;
+        paymentData.payment_method = payment_method ? payment_method.trim() : 'Cash';
+        paymentData.due_date = null;
+      } else if (payment_mode === 'credit') {
+        paymentData.status = 'credit';
+        paymentData.due_date = calcCreditDueDate(bDate);
+        paymentData.paid_date = null;
+        paymentData.payment_method = null;
+      } else {
+        // topay
+        paymentData.status = 'pending';
+        paymentData.due_date = null;
+        paymentData.paid_date = null;
+        paymentData.payment_method = null;
       }
 
       const waybill_number = await nextWaybillNumber(tx);
@@ -175,6 +224,7 @@ router.post('/', requireRole('admin', 'staff'), [
           consignor_gst: consignor_gst?.trim() || null,
           sender_company_id: resolvedSenderCompanyId,
           receiver_company_id: resolvedReceiverCompanyId,
+          billed_company_id: payment_mode === 'topay' ? null : resolvedBilledCompanyId,
           ...(assigned_staff_ids && assigned_staff_ids.length > 0 && {
             assigned_staff: {
               connect: assigned_staff_ids.map(id => ({ id }))
@@ -195,13 +245,22 @@ router.post('/', requireRole('admin', 'staff'), [
             create: paymentData
           }
         },
-        include: { assigned_staff: true, creator: { select: { id: true, name: true } }, payment: true, daily_collection: { include: { staff: true, helper: true } } },
+        include: {
+          assigned_staff: true,
+          creator: { select: { id: true, name: true } },
+          payment: true,
+          daily_collection: { include: { staff: true, helper: true } },
+          billed_company: { select: { id: true, name: true } },
+        },
       });
     });
+
     await logActivity(req, 'waybill', 'CREATE', waybill.id, `Created waybill ${waybill.waybill_number} from ${waybill.from_location} to ${waybill.to_location}`);
     return res.status(201).json({ message: 'Waybill created', waybill: mapWaybillResponse(waybill) });
   } catch (err) {
-    if (err.code === 'NOT_FOUND') return res.status(404).json({ error: err.message });
+    if (err.code === 'NOT_FOUND' || err.code === 'ACCOUNT_REQUIRED') {
+      return res.status(400).json({ error: err.message });
+    }
     console.error('[waybills:create]', err);
     return res.status(500).json({ error: 'Failed to create waybill' });
   }
@@ -210,17 +269,24 @@ router.post('/', requireRole('admin', 'staff'), [
 // ─── GET /api/waybills ────────────────────────────────────────────────────────
 
 router.get('/', async (req, res) => {
-  const { search, status, staffId, startDate, endDate, eway_missing } = req.query;
+  const { search, status, staffId, startDate, endDate, eway_missing, payment_mode, billed_company_id } = req.query;
   try {
     const where = {};
     if (search) where.OR = [
       { waybill_number: { contains: search, mode: 'insensitive' } },
       { consignee_name: { contains: search, mode: 'insensitive' } },
+      { consignor_name: { contains: search, mode: 'insensitive' } },
     ];
     if (status === 'in_transit') {
       where.status = { in: ['loaded', 'in_transit', 'arrived', 'out_for_delivery'] };
     } else if (status) {
       where.status = status;
+    }
+    if (payment_mode) {
+      where.payment_mode = payment_mode;
+    }
+    if (billed_company_id) {
+      where.billed_company_id = billed_company_id;
     }
     if (eway_missing === 'true') {
       where.grand_total = { gte: EWAY_BILL_THRESHOLD };
@@ -242,6 +308,7 @@ router.get('/', async (req, res) => {
         assigned_staff: { select: { id: true, name: true, phone: true, role: true, role_other_specify: true } },
         creator: { select: { id: true, name: true } },
         payment: true,
+        billed_company: { select: { id: true, name: true } },
         daily_collection: { include: { staff: true, helper: true } },
         stop_item: {
           include: {
@@ -284,6 +351,7 @@ router.get('/:id', async (req, res) => {
       assigned_staff: true,
       creator: { select: { id: true, name: true } },
       payment: true,
+      billed_company: { select: { id: true, name: true } },
       daily_collection: { include: { staff: true, helper: true } },
       stop_item: {
         include: {
@@ -317,26 +385,93 @@ router.put('/:id', requireRole('admin', 'staff'), async (req, res) => {
     const sgst = f('sgst', existing.sgst), cgst = f('cgst', existing.cgst), igst = f('igst', existing.igst);
     const grand_total = freight + handling + sgst + cgst + igst;
 
-    if (existing.payment?.status === 'paid' && grand_total !== parseFloat(existing.grand_total)) {
-      return res.status(400).json({ error: 'Cannot change charges because the payment is already marked as paid' });
-    }
-
-    const { from_location, to_location, consignee_name, consignee_mobile, consignee_address,
+    const { booking_date, from_location, to_location, consignee_name, consignee_mobile, consignee_address,
       consignee_gst, no_of_packages, package_type, weight, volume, description, payment_mode, status,
       invoice_number, eway_bill_number, eway_bill_valid_until,
       payment_status, payment_due_date, payment_paid_date, payment_method,
-      sender_company_id, receiver_company_id,
+      sender_company_id, receiver_company_id, billed_company_id,
       consignor_name, consignor_contact, consignor_address, consignor_gst, assigned_staff_ids } = req.body;
+
+    // Do not allow changing charges or mode after the payment is paid (unless admin)
+    if (existing.payment?.status === 'paid' && req.user.role !== 'admin') {
+      if (grand_total !== parseFloat(existing.grand_total)) {
+        return res.status(400).json({ error: 'Cannot change charges because the payment is already marked as paid' });
+      }
+      if (payment_mode && payment_mode !== existing.payment_mode) {
+        return res.status(400).json({ error: 'Cannot change payment mode because the payment has already been settled as paid' });
+      }
+    }
+
+    // Determine target payment mode
+    const targetMode = payment_mode || existing.payment_mode;
+
+    // Resolve company for credit billing if changing to credit
+    let resolvedBilledCompanyId = billed_company_id !== undefined ? billed_company_id : existing.billed_company_id;
+    if (targetMode === 'credit' && !resolvedBilledCompanyId) {
+      resolvedBilledCompanyId = sender_company_id || existing.sender_company_id;
+      if (!resolvedBilledCompanyId && (consignor_name || existing.consignor_name)) {
+        const cName = (consignor_name || existing.consignor_name).trim();
+        try {
+          const comp = await prisma.company.upsert({
+            where: { name: cName },
+            update: { is_account: true },
+            create: { name: cName, is_account: true }
+          });
+          resolvedBilledCompanyId = comp.id;
+        } catch (e) {
+          console.warn('Failed to resolve company for credit update:', e);
+        }
+      }
+    }
+
+    // Build payment update object according to statusFor(mode)
+    let paymentUpdate = { amount: grand_total };
+    if (existing.payment) {
+      if (payment_mode) {
+        const newStatus = statusFor(targetMode);
+        paymentUpdate.status = newStatus;
+        if (targetMode === 'credit') {
+          paymentUpdate.due_date = calcCreditDueDate(booking_date ? new Date(booking_date) : existing.booking_date);
+          paymentUpdate.paid_date = null;
+          paymentUpdate.payment_method = null;
+        } else if (targetMode === 'paid') {
+          paymentUpdate.due_date = null;
+          paymentUpdate.paid_date = payment_paid_date ? new Date(payment_paid_date) : (booking_date ? new Date(booking_date) : new Date());
+          paymentUpdate.payment_method = payment_method || 'Cash';
+        } else {
+          // topay
+          paymentUpdate.due_date = null;
+          paymentUpdate.paid_date = null;
+          paymentUpdate.payment_method = null;
+        }
+      }
+
+      // Explicit overrides (e.g. from accountant/admin edits)
+      if (payment_status && ['admin', 'accountant'].includes(req.user.role)) {
+        paymentUpdate.status = payment_status;
+      }
+      if (payment_due_date !== undefined) {
+        paymentUpdate.due_date = payment_due_date ? new Date(payment_due_date) : null;
+      }
+      if (payment_paid_date !== undefined) {
+        paymentUpdate.paid_date = payment_paid_date ? new Date(payment_paid_date) : null;
+      }
+      if (payment_method !== undefined) {
+        paymentUpdate.payment_method = payment_method || null;
+      }
+    }
 
     const waybill = await prisma.waybill.update({
       where: { id: targetId },
       data: {
+        ...(booking_date && { booking_date: new Date(booking_date) }),
         ...(from_location && { from_location }), ...(to_location && { to_location }),
         ...(consignor_name && { consignor_name }), ...(consignor_contact && { consignor_contact }),
         ...(consignor_address && { consignor_address }),
         ...(consignor_gst !== undefined && { consignor_gst: consignor_gst || null }),
         ...(sender_company_id !== undefined && { sender_company_id: sender_company_id || null }),
         ...(receiver_company_id !== undefined && { receiver_company_id: receiver_company_id || null }),
+        billed_company_id: targetMode === 'topay' ? null : resolvedBilledCompanyId,
         ...(assigned_staff_ids && {
           assigned_staff: {
             set: assigned_staff_ids.map(id => ({ id }))
@@ -356,29 +491,24 @@ router.put('/:id', requireRole('admin', 'staff'), async (req, res) => {
         ...(eway_bill_valid_until !== undefined && { eway_bill_valid_until: eway_bill_valid_until ? new Date(eway_bill_valid_until) : null }),
         ...(existing.payment && {
           payment: {
-            update: {
-              amount: grand_total,
-              // If payment mode changes and not paid, update status appropriately
-              ...(payment_mode && payment_mode !== existing.payment_mode && existing.payment.status !== 'paid' ? {
-                status: payment_mode === 'credit' ? 'credit' : 'pending',
-                ...(payment_mode === 'credit' ? {
-                  due_date: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000)
-                } : { due_date: null })
-              } : {}),
-              ...(payment_status && { status: payment_status }),
-              ...(payment_due_date !== undefined && { due_date: payment_due_date ? new Date(payment_due_date) : null }),
-              ...(payment_paid_date !== undefined && { paid_date: payment_paid_date ? new Date(payment_paid_date) : null }),
-              ...(payment_method !== undefined && { payment_method: payment_method || null }),
-            }
+            update: paymentUpdate
           }
         })
       },
-      include: { assigned_staff: true, creator: { select: { id: true, name: true } }, payment: true, daily_collection: { include: { staff: true, helper: true } } },
+      include: {
+        assigned_staff: true,
+        creator: { select: { id: true, name: true } },
+        payment: true,
+        billed_company: { select: { id: true, name: true } },
+        daily_collection: { include: { staff: true, helper: true } }
+      },
     });
+
     await logActivity(req, 'waybill', 'UPDATE', waybill.id, `Updated waybill ${waybill.waybill_number} details`);
     return res.status(200).json({ message: 'Waybill updated', waybill: mapWaybillResponse(waybill) });
   } catch (err) {
     if (err.code === 'P2025') return res.status(404).json({ error: 'Waybill not found' });
+    console.error('[waybills:update]', err);
     return res.status(500).json({ error: 'Failed to update waybill' });
   }
 });
@@ -392,14 +522,22 @@ router.post('/:id/status', requireRole('admin', 'staff'), [
   if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
 
   const { status, location, remarks, confirmPaymentCollected, payment_method, payment_status, timestamp } = req.body;
-
-  // Parse custom timestamp for backdating; fall back to current time
   const eventDate = timestamp ? new Date(timestamp) : new Date();
 
   try {
     const existing = await findWaybillByIdOrNumber(req.params.id, { payment: true });
     if (!existing) return res.status(404).json({ error: 'Waybill not found' });
     const targetId = existing.id;
+
+    // confirmPaymentCollected is allowed ONLY for TOPAY waybills
+    if (confirmPaymentCollected && existing.payment_mode !== 'topay') {
+      return res.status(400).json({ error: 'Payment collection on delivery confirmation is only allowed for TOPAY waybills' });
+    }
+
+    // Manual payment_status overrides are restricted to admin and accountant
+    if (payment_status && !['admin', 'accountant'].includes(req.user.role)) {
+      return res.status(403).json({ error: 'Manual payment status overrides are restricted to admin and accountant' });
+    }
 
     const isDelivered = status === 'delivered';
     const isTopayPending = existing.payment_mode === 'topay' && existing.payment?.status === 'pending';
@@ -414,7 +552,7 @@ router.post('/:id/status', requireRole('admin', 'staff'), [
           location: location?.trim() || null,
           remarks: remarks?.trim() || null,
           updated_by: req.user.id,
-          timestamp: eventDate,  // uses custom date if provided, otherwise now()
+          timestamp: eventDate,
         }
       });
 
@@ -422,10 +560,16 @@ router.post('/:id/status', requireRole('admin', 'staff'), [
       const waybill = await tx.waybill.update({
         where: { id: targetId },
         data: { status },
-        include: { assigned_staff: true, creator: { select: { id: true, name: true } }, payment: true, daily_collection: { include: { staff: true, helper: true } } }
+        include: {
+          assigned_staff: true,
+          creator: { select: { id: true, name: true } },
+          payment: true,
+          billed_company: { select: { id: true, name: true } },
+          daily_collection: { include: { staff: true, helper: true } }
+        }
       });
 
-      // 3. Update payment details
+      // 3. Update payment details if confirmed or overridden
       if ((confirmPaymentCollected && isTopayPending) || payment_status) {
         const finalStatus = payment_status || 'paid';
         await tx.payment.upsert({
@@ -433,11 +577,11 @@ router.post('/:id/status', requireRole('admin', 'staff'), [
           update: {
             status: finalStatus,
             ...(finalStatus === 'paid' ? {
-              paid_date: eventDate,  // uses custom date if provided
-              payment_method: payment_method || null,
+              paid_date: eventDate,
+              payment_method: payment_method || 'Cash',
               due_date: null,
             } : finalStatus === 'credit' ? {
-              due_date: existing.payment?.due_date || new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
+              due_date: existing.payment?.due_date || calcCreditDueDate(existing.booking_date),
               paid_date: null,
               payment_method: null,
             } : {
@@ -451,10 +595,10 @@ router.post('/:id/status', requireRole('admin', 'staff'), [
             amount: existing.grand_total,
             status: finalStatus,
             ...(finalStatus === 'paid' ? {
-              paid_date: eventDate,  // uses custom date if provided
-              payment_method: payment_method || null,
+              paid_date: eventDate,
+              payment_method: payment_method || 'Cash',
             } : finalStatus === 'credit' ? {
-              due_date: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
+              due_date: calcCreditDueDate(existing.booking_date),
             } : {})
           }
         });
@@ -512,7 +656,8 @@ router.delete('/:id', requireRole('admin', 'staff'), async (req, res) => {
           assigned_staff: { set: [] },
           daily_collection_id: null,
           sender_company_id: null,
-          receiver_company_id: null
+          receiver_company_id: null,
+          billed_company_id: null,
         }
       }),
       prisma.stopItem.deleteMany({ where: { waybill_id: targetId } }),

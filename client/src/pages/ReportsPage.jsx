@@ -1,15 +1,19 @@
 import React, { useState, useEffect } from 'react';
-import { getReportsSummary, downloadReportBlob } from '../api/reportsApi';
+import { getReportsSummary, downloadReportBlob, getCompanyBillingReport } from '../api/reportsApi';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { getCompanies } from '../api/companiesApi';
 import { deleteDailyCollection } from '../api/dailyCollectionsApi';
-import { deleteWaybill } from '../api/waybillApi';
+import { deleteWaybill, updateWaybill } from '../api/waybillApi';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import ConfirmModal from '../components/common/ConfirmModal';
 
 const INR = (amount) => Number(amount || 0).toLocaleString('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 0 });
 
 export default function ReportsPage() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
+
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -27,6 +31,80 @@ export default function ReportsPage() {
   const [companySearch, setCompanySearch] = useState('');
   const [companies, setCompanies] = useState([]);
   const navigate = useNavigate();
+
+  // Quick inline update state
+  const [updatingWaybillId, setUpdatingWaybillId] = useState(null);
+
+  const handleQuickUpdatePaymentMode = async (waybill, newMode) => {
+    const wbId = waybill.id || waybill.waybill_number;
+    setUpdatingWaybillId(wbId);
+
+    // Optimistically update local data state for instant visual feedback
+    setData((prevData) => {
+      if (!prevData) return prevData;
+      const updateList = (list) =>
+        (list || []).map((w) =>
+          (w.id === wbId || w.waybill_number === waybill.waybill_number)
+            ? { ...w, payment_mode: newMode, payment_status: newMode === 'topay' ? 'pending' : newMode }
+            : w
+        );
+      return {
+        ...prevData,
+        recentWaybills: updateList(prevData.recentWaybills),
+        paidWaybills: updateList(prevData.paidWaybills),
+      };
+    });
+
+    try {
+      await updateWaybill(wbId, { payment_mode: newMode });
+      await loadData();
+    } catch (err) {
+      console.error('Failed to update payment mode:', err);
+      showAlert(err?.response?.data?.error || 'Failed to update payment mode', 'Error', 'danger');
+      await loadData();
+    } finally {
+      setUpdatingWaybillId(null);
+    }
+  };
+
+  const handleQuickUpdateWaybillStatus = async (waybill, newStatus) => {
+    const wbId = waybill.id || waybill.waybill_number;
+    setUpdatingWaybillId(wbId);
+
+    // Optimistically update local data state for instant visual feedback
+    setData((prevData) => {
+      if (!prevData) return prevData;
+      const updateList = (list) =>
+        (list || []).map((w) =>
+          (w.id === wbId || w.waybill_number === waybill.waybill_number)
+            ? { ...w, status: newStatus }
+            : w
+        );
+      return {
+        ...prevData,
+        recentWaybills: updateList(prevData.recentWaybills),
+        paidWaybills: updateList(prevData.paidWaybills),
+      };
+    });
+
+    try {
+      await updateWaybill(wbId, { status: newStatus });
+      await loadData();
+    } catch (err) {
+      console.error('Failed to update status:', err);
+      showAlert(err?.response?.data?.error || 'Failed to update status', 'Error', 'danger');
+      await loadData();
+    } finally {
+      setUpdatingWaybillId(null);
+    }
+  };
+
+  // Company Monthly Billing state
+  const [billingMonth, setBillingMonth] = useState(new Date().getMonth() + 1);
+  const [billingYear, setBillingYear] = useState(new Date().getFullYear());
+  const [billingData, setBillingData] = useState(null);
+  const [billingLoading, setBillingLoading] = useState(false);
+  const [billingExporting, setBillingExporting] = useState(false);
 
   // Modals state
   const [selectedCollectionDetails, setSelectedCollectionDetails] = useState(null);
@@ -114,6 +192,43 @@ export default function ReportsPage() {
       setCompanies([]);
     }
   }, [reportType, companySearch]);
+
+  useEffect(() => {
+    if (reportType === 'company_billing') {
+      loadBillingReport();
+    }
+  }, [reportType, billingMonth, billingYear]);
+
+  async function loadBillingReport() {
+    setBillingLoading(true);
+    try {
+      const res = await getCompanyBillingReport({ month: billingMonth, year: billingYear });
+      setBillingData(res);
+    } catch (err) {
+      console.error('Failed to load company billing report:', err);
+    } finally {
+      setBillingLoading(false);
+    }
+  }
+
+  async function handleExportBillingCsv() {
+    setBillingExporting(true);
+    try {
+      const blob = await downloadReportBlob('/reports/company-billing', { month: billingMonth, year: billingYear }, 'csv');
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `company-billing-${billingYear}-${String(billingMonth).padStart(2, '0')}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.parentNode.removeChild(link);
+    } catch (err) {
+      console.error('Export failed:', err);
+      showAlert('Failed to export CSV');
+    } finally {
+      setBillingExporting(false);
+    }
+  }
 
   const handleExport = async (format) => {
     setExporting(true);
@@ -253,7 +368,7 @@ export default function ReportsPage() {
               className="bg-black/50 border border-white/5 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-cyan-500 transition-colors font-semibold text-cyan-400"
             >
               <option value="overview">Overview</option>
-              <option value="company_statement">Company Statement</option>
+              <option value="company_billing">Company Monthly Billing</option>
             </select>
             
             {reportType === 'overview' && (
@@ -301,43 +416,147 @@ export default function ReportsPage() {
           </div>
         </header>
 
-        {reportType === 'company_statement' ? (
-          <div className="bg-black/40 backdrop-blur-md rounded-2xl p-6 border border-white/10 shadow-xl">
-            <h2 className="text-lg font-bold mb-4 text-white">Search Company</h2>
-            <div className="relative max-w-md">
-              <input 
-                type="text" 
-                placeholder="Type company name..." 
-                value={companySearch}
-                onChange={e => setCompanySearch(e.target.value)}
-                className="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-cyan-500 text-white placeholder:text-white/30"
-              />
-              {companies.length > 0 && (
-                <div className="absolute top-full left-0 right-0 mt-2 bg-slate-800 border border-white/10 rounded-xl shadow-2xl overflow-hidden z-50">
-                  {companies.map(c => (
-                    <div 
-                      key={c.id} 
-                      onClick={() => navigate(`/reports/companies/${c.id}`)}
-                      className="px-4 py-3 hover:bg-white/10 cursor-pointer text-sm text-white flex justify-between items-center transition-colors"
-                    >
-                      <span className="font-semibold">{c.name}</span>
-                      <span className="text-xs text-white/40">{c.district || ''}</span>
-                    </div>
+        {reportType === 'company_billing' ? (
+          <div className="flex flex-col gap-6">
+            {/* Controls Strip */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-black/40 backdrop-blur-md p-4 rounded-2xl border border-white/10 shadow-xl">
+              <div>
+                <h2 className="text-lg font-bold text-white">Company Monthly Billing Report</h2>
+                <p className="text-xs text-slate-400 mt-0.5">Account company receivables, settlements, and aging breakdown</p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <select
+                  value={billingMonth}
+                  onChange={(e) => setBillingMonth(parseInt(e.target.value))}
+                  className="bg-black/50 border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-cyan-500"
+                >
+                  {[
+                    'January', 'February', 'March', 'April', 'May', 'June',
+                    'July', 'August', 'September', 'October', 'November', 'December'
+                  ].map((m, idx) => (
+                    <option key={m} value={idx + 1}>{m}</option>
                   ))}
+                </select>
+
+                <select
+                  value={billingYear}
+                  onChange={(e) => setBillingYear(parseInt(e.target.value))}
+                  className="bg-black/50 border border-white/10 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-cyan-500"
+                >
+                  {[2024, 2025, 2026, 2027].map((y) => (
+                    <option key={y} value={y}>{y}</option>
+                  ))}
+                </select>
+
+                <button
+                  onClick={handleExportBillingCsv}
+                  disabled={billingExporting}
+                  className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-bold rounded-xl text-xs flex items-center gap-1.5 transition-all shadow-lg shadow-emerald-500/20 cursor-pointer"
+                >
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                  {billingExporting ? 'Exporting...' : 'Export CSV'}
+                </button>
+              </div>
+            </div>
+
+            {/* Billing Summary Strip */}
+            {billingData?.summary && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div className="bg-black/40 backdrop-blur-md rounded-2xl p-5 border border-white/10 shadow-xl">
+                  <span className="text-xs uppercase tracking-wider text-white/50 font-semibold">Account Companies</span>
+                  <div className="text-2xl font-bold text-white mt-1">{billingData.summary.totalCompanies}</div>
                 </div>
-              )}
+                <div className="bg-black/40 backdrop-blur-md rounded-2xl p-5 border border-white/10 shadow-xl">
+                  <span className="text-xs uppercase tracking-wider text-slate-400 font-semibold">Total Billed ({billingData.month})</span>
+                  <div className="text-2xl font-bold text-slate-200 mt-1">{INR(billingData.summary.totalBilled)}</div>
+                </div>
+                <div className="bg-black/40 backdrop-blur-md rounded-2xl p-5 border border-white/10 shadow-xl">
+                  <span className="text-xs uppercase tracking-wider text-emerald-400 font-semibold">Total Received ({billingData.month})</span>
+                  <div className="text-2xl font-bold text-emerald-400 mt-1">{INR(billingData.summary.totalReceived)}</div>
+                </div>
+                <div className="bg-black/40 backdrop-blur-md rounded-2xl p-5 border border-white/10 shadow-xl">
+                  <span className="text-xs uppercase tracking-wider text-amber-400 font-semibold">Total Outstanding</span>
+                  <div className="text-2xl font-bold text-amber-400 mt-1">{INR(billingData.summary.totalOutstanding)}</div>
+                </div>
+              </div>
+            )}
+
+            {/* Billing Data Table */}
+            <div className="bg-black/40 backdrop-blur-md rounded-2xl border border-white/10 shadow-xl overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="border-b border-white/10 text-white/50 uppercase text-[10px] font-bold bg-white/5">
+                      <th className="px-4 py-3.5">Company</th>
+                      <th className="px-4 py-3.5">Month</th>
+                      <th className="px-4 py-3.5 text-right">Billed (₹)</th>
+                      <th className="px-4 py-3.5 text-right">Received (₹)</th>
+                      <th className="px-4 py-3.5 text-right">Outstanding (₹)</th>
+                      <th className="px-4 py-3.5 text-right">Current (₹)</th>
+                      <th className="px-4 py-3.5 text-right text-amber-300">0–30 Days (₹)</th>
+                      <th className="px-4 py-3.5 text-right text-orange-400">31–60 Days (₹)</th>
+                      <th className="px-4 py-3.5 text-right text-red-400">60+ Days (₹)</th>
+                      <th className="px-4 py-3.5 text-center">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5 text-white/90">
+                    {billingLoading ? (
+                      <tr>
+                        <td colSpan={10} className="px-4 py-12 text-center text-slate-400">
+                          <div className="w-6 h-6 border-2 border-slate-700 border-t-cyan-400 rounded-full animate-spin mx-auto mb-2" />
+                          Loading billing report...
+                        </td>
+                      </tr>
+                    ) : !billingData?.rows || billingData.rows.length === 0 ? (
+                      <tr>
+                        <td colSpan={10} className="px-4 py-12 text-center text-slate-400">
+                          No account company billing data found for this period.
+                        </td>
+                      </tr>
+                    ) : (
+                      billingData.rows.map((r) => (
+                        <tr key={r.company_id} className="hover:bg-white/5 transition-colors">
+                          <td className="px-4 py-3.5 font-bold text-white">{r.company_name}</td>
+                          <td className="px-4 py-3.5 text-slate-400">{r.month}</td>
+                          <td className="px-4 py-3.5 text-right text-slate-200">{INR(r.billed)}</td>
+                          <td className="px-4 py-3.5 text-right text-emerald-400 font-medium">{INR(r.received)}</td>
+                          <td className={`px-4 py-3.5 text-right font-bold ${r.outstanding > 0 ? 'text-amber-400' : 'text-slate-400'}`}>
+                            {INR(r.outstanding)}
+                          </td>
+                          <td className="px-4 py-3.5 text-right text-slate-300">{INR(r.current)}</td>
+                          <td className="px-4 py-3.5 text-right text-amber-300">{INR(r.days_0_30)}</td>
+                          <td className="px-4 py-3.5 text-right text-orange-400">{INR(r.days_31_60)}</td>
+                          <td className="px-4 py-3.5 text-right text-red-400 font-semibold">{INR(r.days_60_plus)}</td>
+                          <td className="px-4 py-3.5 text-center">
+                            <button
+                              onClick={() => navigate(`/reports/companies/${r.company_id}`)}
+                              className="text-[11px] bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                            >
+                              Statement
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         ) : (
           <>
         {/* Top Stat Row (Interactive Clickable Filter Cards) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
           {[
-            { id: 'waybills', label: 'Waybills This Month', val: data.stats.waybills.value, delta: data.stats.waybills.delta, prefix: '', hint: 'Click to filter waybills' },
-            { id: 'collected', label: 'Money Collected', val: data.stats.collected.value, delta: data.stats.collected.delta, prefix: '₹', hint: 'Click to view collections' },
-            { id: 'spent', label: 'Money Spent', val: data.stats.spent.value, delta: data.stats.spent.delta, prefix: '₹', hint: 'Click to view expenses' },
-            { id: 'net', label: 'Net Balance', val: data.stats.net.value, delta: data.stats.net.delta, prefix: '₹', isRed: data.stats.net.value < 0, hint: 'Click to view net ledger' },
-            { id: 'pending', label: 'Pending Deliveries', val: data.stats.pending.value, delta: null, prefix: '', hint: 'Click to view pending' }
+            { id: 'collected', label: 'Money Collected', val: data.stats.collected.value, delta: data.stats.collected.delta, prefix: '₹', hint: 'Inflow received' },
+            { id: 'topay', label: 'To-Pay Pending', val: data.stats.topayPending?.value || 0, sub: `${data.stats.topayPending?.count || 0} wb`, prefix: '₹', isCyan: true, hint: 'Driver pending' },
+            { id: 'credit', label: 'Credit Outstanding', val: data.stats.creditOutstanding?.value || 0, sub: `${data.stats.creditOutstanding?.count || 0} wb`, prefix: '₹', isAmber: true, hint: 'Accounts due' },
+            { id: 'overdue', label: 'Credit Overdue', val: data.stats.creditOverdue?.value || 0, sub: `${data.stats.creditOverdue?.count || 0} past due`, prefix: '₹', isRed: true, hint: 'Past grace period' },
+            { id: 'spent', label: 'Money Spent', val: data.stats.spent.value, delta: data.stats.spent.delta, prefix: '₹', hint: 'Expenses' },
+            { id: 'net', label: 'Net Profit', val: data.stats.net.value, delta: data.stats.net.delta, prefix: '₹', isRed: data.stats.net.value < 0, hint: 'Collected - Spent' }
           ].map((stat) => {
             const isActive = activeCardFilter === stat.id;
             return (
@@ -348,33 +567,38 @@ export default function ReportsPage() {
                   setExpandedRowId(null);
                   tableSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 }}
-                className={`backdrop-blur-md rounded-2xl p-5 flex flex-col justify-between border shadow-xl transition-all cursor-pointer relative overflow-hidden group select-none ${
+                className={`backdrop-blur-md rounded-2xl p-4 flex flex-col justify-between border shadow-xl transition-all cursor-pointer relative overflow-hidden group select-none ${
                   isActive 
                     ? 'bg-cyan-950/40 border-cyan-400 ring-2 ring-cyan-500/50 shadow-[0_0_25px_rgba(6,182,212,0.25)] scale-[1.02]' 
                     : 'bg-black/40 border-white/10 hover:border-white/30 hover:bg-white/5 hover:scale-[1.01]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-1 mb-2">
-                  <span className={`text-xs font-semibold ${isActive ? 'text-cyan-300 font-bold' : 'text-white/50'}`}>
+                <div className="flex items-center justify-between gap-1 mb-1.5">
+                  <span className={`text-[11px] font-semibold ${isActive ? 'text-cyan-300 font-bold' : 'text-white/60'}`}>
                     {stat.label}
                   </span>
                   {isActive && (
-                    <span className="text-[10px] bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 px-1.5 py-0.5 rounded font-bold uppercase tracking-wider">
+                    <span className="text-[9px] bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 px-1 py-0.5 rounded font-bold uppercase tracking-wider">
                       Active
                     </span>
                   )}
                 </div>
-                <div className="flex items-end justify-between gap-2">
-                  <span className={`text-2xl font-bold ${stat.isRed ? 'text-red-400' : isActive ? 'text-cyan-200' : 'text-white'}`}>
+                <div className="flex items-end justify-between gap-1">
+                  <span className={`text-xl font-bold ${
+                    stat.isRed ? 'text-red-400' : stat.isAmber ? 'text-amber-300' : stat.isCyan ? 'text-cyan-300' : isActive ? 'text-cyan-200' : 'text-white'
+                  }`}>
                     {stat.prefix === '₹' ? INR(stat.val) : stat.val}
                   </span>
-                  {stat.delta !== null && stat.delta !== 0 && (
-                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${stat.delta > 0 ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}`}>
+                  {stat.sub && (
+                    <span className="text-[10px] text-white/40">{stat.sub}</span>
+                  )}
+                  {stat.delta !== null && stat.delta !== undefined && stat.delta !== 0 && (
+                    <span className={`text-[10px] font-bold px-1 py-0.5 rounded ${stat.delta > 0 ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}`}>
                       {stat.delta > 0 ? '+' : ''}{stat.delta.toFixed(1)}%
                     </span>
                   )}
                 </div>
-                <span className="text-[10px] text-white/30 group-hover:text-white/60 mt-2 transition-colors">
+                <span className="text-[9px] text-white/30 group-hover:text-white/60 mt-1.5 transition-colors">
                   {isActive ? 'Click to clear filter' : stat.hint}
                 </span>
               </div>
@@ -1003,19 +1227,53 @@ export default function ReportsPage() {
                             <td className="px-5 py-4 font-bold text-cyan-400 hover:text-cyan-300 cursor-pointer" onClick={(e) => { e.stopPropagation(); navigate(`/waybills/${w.waybill_number}`); }}>{w.waybill_number}</td>
                             <td className="px-5 py-4 truncate max-w-[150px]">{w.route}</td>
                             <td className="px-5 py-4 truncate max-w-[150px] font-semibold text-white">{w.consignee}</td>
-                            <td className="px-5 py-4">
-                              <span className="inline-flex px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-400 border border-amber-500/30">
-                                {w.status.replace(/_/g, ' ')}
-                              </span>
+                            <td className="px-5 py-4" onClick={(e) => e.stopPropagation()}>
+                              {isAdmin ? (
+                                <select
+                                  value={w.status}
+                                  onChange={(e) => handleQuickUpdateWaybillStatus(w, e.target.value)}
+                                  disabled={updatingWaybillId === (w.id || w.waybill_number)}
+                                  className="px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-black/60 text-amber-300 border border-amber-500/30 outline-none cursor-pointer hover:bg-black/80 transition-all"
+                                >
+                                  <option value="booked" className="bg-slate-900 text-white">BOOKED</option>
+                                  <option value="loaded" className="bg-slate-900 text-white">LOADED</option>
+                                  <option value="in_transit" className="bg-slate-900 text-white">IN TRANSIT</option>
+                                  <option value="arrived" className="bg-slate-900 text-white">ARRIVED</option>
+                                  <option value="out_for_delivery" className="bg-slate-900 text-white">OUT FOR DELIVERY</option>
+                                  <option value="delivered" className="bg-slate-900 text-emerald-400">DELIVERED</option>
+                                  <option value="returned" className="bg-slate-900 text-rose-400">RETURNED</option>
+                                </select>
+                              ) : (
+                                <span className="inline-flex px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                                  {w.status.replace(/_/g, ' ')}
+                                </span>
+                              )}
                             </td>
-                            <td className="px-5 py-4">
-                              <span className={`inline-flex px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                                w.payment_status === 'paid' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 
-                                w.payment_status === 'pending' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20' :
-                                'bg-red-500/10 text-red-400 border border-red-500/20'
-                              }`}>
-                                {w.payment_status}
-                              </span>
+                            <td className="px-5 py-4" onClick={(e) => e.stopPropagation()}>
+                              {isAdmin ? (
+                                <select
+                                  value={w.payment_mode || (w.payment_status === 'paid' ? 'paid' : w.payment_status === 'credit' ? 'credit' : 'topay')}
+                                  onChange={(e) => handleQuickUpdatePaymentMode(w, e.target.value)}
+                                  disabled={updatingWaybillId === (w.id || w.waybill_number)}
+                                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider cursor-pointer border outline-none transition-all ${
+                                    (w.payment_mode || w.payment_status) === 'paid' ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40 hover:bg-emerald-500/30' :
+                                    (w.payment_mode || w.payment_status) === 'credit' ? 'bg-blue-500/20 text-blue-400 border-blue-500/40 hover:bg-blue-500/30' :
+                                    'bg-amber-500/20 text-amber-400 border-amber-500/40 hover:bg-amber-500/30'
+                                  }`}
+                                >
+                                  <option value="paid" className="bg-slate-900 text-emerald-400 font-bold">PAID</option>
+                                  <option value="topay" className="bg-slate-900 text-amber-400 font-bold">TO PAY</option>
+                                  <option value="credit" className="bg-slate-900 text-blue-400 font-bold">CREDIT</option>
+                                </select>
+                              ) : (
+                                <span className={`inline-flex px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                                  w.payment_status === 'paid' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 
+                                  w.payment_status === 'pending' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20' :
+                                  'bg-red-500/10 text-red-400 border border-red-500/20'
+                                }`}>
+                                  {w.payment_status}
+                                </span>
+                              )}
                             </td>
                             <td className="px-5 py-4 text-right font-bold text-white">{INR(w.freight)}</td>
                             <td className="px-5 py-4 text-slate-500">
@@ -1100,19 +1358,53 @@ export default function ReportsPage() {
                             <td className="px-5 py-4 font-bold text-cyan-400 hover:text-cyan-300 cursor-pointer" onClick={(e) => { e.stopPropagation(); navigate(`/waybills/${w.waybill_number}`); }}>{w.waybill_number}</td>
                             <td className="px-5 py-4 truncate max-w-[150px]">{w.route}</td>
                             <td className="px-5 py-4 truncate max-w-[150px]">{w.consignee}</td>
-                            <td className="px-5 py-4">
-                              <span className="inline-flex px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-black/50 text-white/70 border border-white/10">
-                                {w.status.replace(/_/g, ' ')}
-                              </span>
+                            <td className="px-5 py-4" onClick={(e) => e.stopPropagation()}>
+                              {isAdmin ? (
+                                <select
+                                  value={w.status}
+                                  onChange={(e) => handleQuickUpdateWaybillStatus(w, e.target.value)}
+                                  disabled={updatingWaybillId === (w.id || w.waybill_number)}
+                                  className="px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider bg-black/60 text-cyan-300 border border-cyan-500/30 outline-none cursor-pointer hover:bg-black/80 transition-all font-sans"
+                                >
+                                  <option value="booked" className="bg-slate-900 text-white">BOOKED</option>
+                                  <option value="loaded" className="bg-slate-900 text-white">LOADED</option>
+                                  <option value="in_transit" className="bg-slate-900 text-white">IN TRANSIT</option>
+                                  <option value="arrived" className="bg-slate-900 text-white">ARRIVED</option>
+                                  <option value="out_for_delivery" className="bg-slate-900 text-white">OUT FOR DELIVERY</option>
+                                  <option value="delivered" className="bg-slate-900 text-emerald-400">DELIVERED</option>
+                                  <option value="returned" className="bg-slate-900 text-rose-400">RETURNED</option>
+                                </select>
+                              ) : (
+                                <span className="inline-flex px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-black/50 text-white/70 border border-white/10">
+                                  {w.status.replace(/_/g, ' ')}
+                                </span>
+                              )}
                             </td>
-                            <td className="px-5 py-4">
-                              <span className={`inline-flex px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                                w.payment_status === 'paid' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 
-                                w.payment_status === 'pending' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20' :
-                                'bg-red-500/10 text-red-400 border border-red-500/20'
-                              }`}>
-                                {w.payment_status}
-                              </span>
+                            <td className="px-5 py-4" onClick={(e) => e.stopPropagation()}>
+                              {isAdmin ? (
+                                <select
+                                  value={w.payment_mode || (w.payment_status === 'paid' ? 'paid' : w.payment_status === 'credit' ? 'credit' : 'topay')}
+                                  onChange={(e) => handleQuickUpdatePaymentMode(w, e.target.value)}
+                                  disabled={updatingWaybillId === (w.id || w.waybill_number)}
+                                  className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider cursor-pointer border outline-none transition-all ${
+                                    (w.payment_mode || w.payment_status) === 'paid' ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40 hover:bg-emerald-500/30' :
+                                    (w.payment_mode || w.payment_status) === 'credit' ? 'bg-blue-500/20 text-blue-400 border-blue-500/40 hover:bg-blue-500/30' :
+                                    'bg-amber-500/20 text-amber-400 border-amber-500/40 hover:bg-amber-500/30'
+                                  }`}
+                                >
+                                  <option value="paid" className="bg-slate-900 text-emerald-400 font-bold">PAID</option>
+                                  <option value="topay" className="bg-slate-900 text-amber-400 font-bold">TO PAY</option>
+                                  <option value="credit" className="bg-slate-900 text-blue-400 font-bold">CREDIT</option>
+                                </select>
+                              ) : (
+                                <span className={`inline-flex px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                                  w.payment_status === 'paid' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 
+                                  w.payment_status === 'pending' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20' :
+                                  'bg-red-500/10 text-red-400 border border-red-500/20'
+                                }`}>
+                                  {w.payment_status}
+                                </span>
+                              )}
                             </td>
                             <td className="px-5 py-4 text-right font-bold text-white">{INR(w.freight)}</td>
                             <td className="px-5 py-4 text-slate-500">

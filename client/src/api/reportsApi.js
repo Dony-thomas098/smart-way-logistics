@@ -52,3 +52,9 @@ export const downloadReportBlob = async (endpoint, params, format) => {
   });
   return response.data;
 };
+
+export const getCompanyBillingReport = async (params = {}) => {
+  const response = await api.get('/reports/company-billing', { params });
+  return response.data;
+};
+

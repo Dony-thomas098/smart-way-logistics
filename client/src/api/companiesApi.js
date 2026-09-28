@@ -25,13 +25,14 @@ export async function getCompanyStatement(id, params) {
   if (data) {
     if (data.summary) {
       data.summary.totalShipments = Number(data.summary.totalShipments || 0);
-      data.summary.totalWeightSent = parseFloat(data.summary.totalWeightSent) || 0;
-      data.summary.totalWeightReceived = parseFloat(data.summary.totalWeightReceived) || 0;
-      data.summary.totalCredit = parseFloat(data.summary.totalCredit) || 0;
-      data.summary.totalDebit = parseFloat(data.summary.totalDebit) || 0;
+      data.summary.totalWeight = parseFloat(data.summary.totalWeight || data.summary.totalWeightSent || 0);
+      data.summary.totalBilled = parseFloat(data.summary.totalBilled ?? data.summary.totalDebit) || 0;
+      data.summary.totalReceived = parseFloat(data.summary.totalReceived ?? data.summary.totalCredit) || 0;
+      data.summary.totalDebit = data.summary.totalBilled;
+      data.summary.totalCredit = data.summary.totalReceived;
       data.summary.openingBalance = parseFloat(data.summary.openingBalance) || 0;
       data.summary.closingBalance = parseFloat(data.summary.closingBalance) || 0;
-      data.summary.netBalance = parseFloat(data.summary.netBalance) || 0;
+      data.summary.netDue = parseFloat(data.summary.netDue || (data.summary.closingBalance > 0 ? data.summary.closingBalance : 0));
     }
     if (data.rows) {
       data.rows = data.rows.map(row => ({

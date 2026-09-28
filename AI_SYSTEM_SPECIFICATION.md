@@ -88,18 +88,44 @@ erDiagram
   3. **GST & Charge Calculations:** Calculates base freight, handling charges, SGST, CGST, IGST, and computes `grand_total`.
   4. **Status Machine & Audit Logs:** Every status change inserts an entry into `ParcelTracking` with location, remarks, timestamp, and user ID.
 
-### 3.3 Payment Modes & Ledger Accounting Rules
-- **Payment Modes:**
-  - **`paid` (Prepaid):** Consignor pays upfront at booking time. Recorded immediately under `Money Collected` in revenue dashboards and generates both a **Debit** (freight charge for service) and **Credit** (cash/bank payment received) entry in the company passbook statement so net balance remains zero.
-  - **`topay` (Cash on Delivery):** Consignee pays upon destination arrival. Pending until collected by driver/delivery staff. Once collected, synced into `DailyCollection` and marked as `paid`.
-  - **`credit` (Corporate Account Billing):** Consignor/Consignee account is billed. Generates a **Debit** entry on the company passbook statement. Outstanding balances are tracked under `Pending Dues` and settled periodically via `PaymentsLedgerPage.jsx` / `SettlePaymentModal.jsx`.
+### 3.3 Single Source of Truth Accounting Definitions & Ledger Rules
+- **Business Context:** The company acts as the **delivery intermediary** between consignor and consignee, earning the freight delivery charges.
+- **Three Payment Modes:**
+  - **`topay` (Retail Consignee Cash/UPI on Delivery):**
+    - The retail consignee pays cash or UPI directly to the delivery driver upon destination delivery.
+    - **NEVER** appears in any company ledger and **NEVER** creates a receivable from an account company.
+    - Consignees are **not** auto-created as entities in the `Company` table.
+    - Invariant: `Waybill.payment_mode = 'topay'`, unpaid `Payment.status = 'pending'`.
+    - Remitted exclusively through the driver's daily collection register (`cash_collection` + `upi_collection`).
+  - **`credit` (Account Company Monthly Freight Billing):**
+    - Freight billed to a corporate account company (`billed_company_id`, `is_account = true`).
+    - We do **not** collect cash per delivery. One monthly consolidated bill is issued, settled later (usually via cheque or bank transfer).
+    - Generates a **Debit** row on the account company's ledger at `booking_date` (Freight credit).
+    - Generates a **Credit** row **ONLY** when the payment is actually received (`payment.status === 'paid'`), dated `payment.paid_date`.
+    - Invariant: `Waybill.payment_mode = 'credit'`, unpaid `Payment.status = 'credit'`.
+    - **Credit Due Date:** Set to the last day of the booking month + `CREDIT_GRACE_DAYS` (default 15 days), rather than booking date + 15.
+  - **`paid` (Prepaid / Direct Settlement):**
+    - Freight already received—either an account company settled the bill or a walk-in consignor paid at booking.
+    - Requires `payment_method`.
+    - `payment.paid_date` is the **actual date money arrived**, not the booking date.
+    - Invariant: `Waybill.payment_mode = 'paid'`, `Payment.status = 'paid'`.
+- **Single Source of Truth for Collections (Count Each Rupee Once):**
+  $$\text{Money Collected} = \text{Register}(\text{cash} + \text{upi}) + \sum \text{Payments}(\text{status} = \text{'paid' by paid\_date}) \setminus \text{Topay Waybills linked to Daily Collections}$$
+  - A September bill paid in October counts in October.
+  - Credit freight never counts as cash/collections until paid.
 
 ### 3.4 Company Statement & Passbook Ledger Module
 - **Entry Points:** `server/src/routes/companies.js`, `client/src/pages/CompanyStatementPage.jsx`, `client/src/pages/CompaniesPage.jsx`.
 - **Statement Ledger Logic:**
-  - **Debit Rows:** Cargo freight charges incurred by the company for shipments sent or received where they are liable.
-  - **Credit Rows:** Payments received from the company (or counter payments settled at booking time).
-  - **Chronological Running Balance:** Transactions are sorted by date ascending (`a.date - b.date`), running balance is computed (`balance += debit - credit`), and then presented in reverse chronological order for display.
+  - Fetches all waybills where `billed_company_id = id` and `booking_date <= toEnd`.
+  - Excludes `topay` shipments completely.
+  - **Debit Rows:** Billed freight at `booking_date` (labeled "Freight (credit)" or "Freight (paid)").
+  - **Credit Rows:** Generated **only** when `payment.status === 'paid'` with date set to `payment.paid_date`, displaying payment method and reference.
+  - **Chronological Running Balance:** Runs from 0 over the entire historical ledger with Debit before Credit on the same timestamp.
+  - **Opening Balance:** Running balance accumulated strictly prior to the `from` date.
+  - **Period Summary:** Period Billed, Period Received, and Closing Balance. Positive closing balance represents **Due / Receivable** (highlighted in Amber/Red).
+  - **Aging Block:** Outstanding uncollected credit freight broken down by booking month and aging buckets (Current, 0–30 days overdue, 31–60 days overdue, 60+ days overdue from due date).
+  - **Bulk Settlement:** Allows settling multiple monthly credit waybills in a single transaction via `/api/payments/settle-bulk`.
 
 ### 3.5 Trips & Dispatch Management Module
 - **Entry Points:** `server/src/routes/trips.js`, `client/src/pages/TripBuilderPage.jsx`, `client/src/pages/AssignTripsPage.jsx`, `client/src/pages/TripsPage.jsx`.
@@ -111,10 +137,12 @@ erDiagram
 
 ### 3.6 Driver Daily Collections Reconciliation Module
 - **Entry Points:** `server/src/routes/dailyCollections.js`, `client/src/pages/DailyCollectionsPage.jsx`.
-- **Function:** Reconciles cash and digital payments collected by drivers against operational trip expenses:
-  - **Collections:** Cash collection + UPI collection + Credit collection = `total_collection`.
-  - **Expenses:** Fuel expense (cash/owner) + Vehicle rent + Driver wage + Helper wage + Advance + Other expenses = `total_expense`.
-  - **Net Balance:** `balance = total_collection - total_expense` (Cash to be remitted to hub office).
+- **Function:** Reconciles physical cash and digital payments collected by drivers against operational trip expenses:
+  - **Inflow Collection:** $\text{total\_collection} = \text{cash\_collection} + \text{upi\_collection}$ (**strictly excludes** `credit_collection`).
+  - **Credit Collection Memo:** `credit_collection` is maintained strictly as an informational memo field ("Billed on credit (not cash)") and is excluded from every collection and cash balance total.
+  - **Trip Expenses:** Fuel expense (cash) + Vehicle rent + Driver wage + Helper wage + Advance + Other expenses = $\text{total\_expense}$.
+  - **Net Remittance Balance:** $\text{balance} = \text{total\_collection} - \text{total\_expense}$ (Cash/UPI to be remitted to hub office).
+  - Auto-fills cash/UPI from linked TOPAY waybill payment methods. Warns if credit waybills are linked.
 
 ### 3.7 Fleet & Vehicle Maintenance Logs Module
 - **Entry Points:** `server/src/routes/vehicles.js`, `server/src/routes/dailyLogs.js`, `client/src/pages/VehiclesPage.jsx`, `client/src/pages/DailyLogsPage.jsx`, `client/src/pages/FleetStaffPage.jsx`.

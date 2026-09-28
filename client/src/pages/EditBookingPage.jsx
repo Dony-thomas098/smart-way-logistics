@@ -87,7 +87,7 @@ export default function EditBookingPage() {
           receiver_company_id: w.receiver_company_id || null,
           no_of_packages: String(w.no_of_packages),
           package_type: w.package_type,
-          weight: String(w.weight),
+          weight: String(w.weight || '0.0'),
           volume: w.volume ? String(w.volume) : '',
           description: w.description || '',
           freight: String(w.freight),
@@ -99,6 +99,7 @@ export default function EditBookingPage() {
           invoice_number: w.invoice_number || '',
           eway_bill_number: w.eway_bill_number || '',
           eway_bill_valid_until: w.eway_bill_valid_until ? w.eway_bill_valid_until.slice(0, 10) : '',
+          assigned_staff_ids: Array.isArray(w.assigned_staff) ? w.assigned_staff.map(s => s.id) : [],
         });
       } catch {
         setServerError('Failed to load waybill');
@@ -138,15 +139,16 @@ export default function EditBookingPage() {
     try {
       await updateWaybill(id, {
         ...form,
-        assigned_staff_ids: [],
+        assigned_staff_ids: form.assigned_staff_ids || [],
         no_of_packages: parseInt(form.no_of_packages),
-        weight: 0.0,
+        weight: form.weight ? parseFloat(form.weight) : 0.0,
         volume: form.volume ? parseFloat(form.volume) : null,
         freight: parseFloat(form.freight),
         handling_charges: parseFloat(form.handling_charges || 0),
         sgst: parseFloat(form.sgst || 0),
         cgst: parseFloat(form.cgst || 0),
         igst: parseFloat(form.igst || 0),
+        billed_company_id: (form.payment_mode === 'credit' || form.payment_mode === 'paid') ? (form.sender_company_id || null) : null,
         eway_bill_number: form.eway_bill_number?.trim() || null,
         eway_bill_valid_until: form.eway_bill_valid_until || null,
       });

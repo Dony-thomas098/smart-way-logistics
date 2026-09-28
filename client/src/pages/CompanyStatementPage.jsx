@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getCompanyStatement } from '../api/companiesApi';
+import BulkSettleModal from '../components/payments/BulkSettleModal';
 
-const INR = (amount) => Number(amount || 0).toLocaleString('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0, maximumFractionDigits: 0 });
+const INR = (amount) => Number(amount || 0).toLocaleString('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const formatDate = (dateStr) => {
   if (!dateStr) return '';
@@ -21,6 +22,7 @@ export default function CompanyStatementPage() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [showBulkSettle, setShowBulkSettle] = useState(false);
   
   const today = new Date();
   const firstDay = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().substring(0, 10);
@@ -63,27 +65,41 @@ export default function CompanyStatementPage() {
     );
   }
 
-  const { company, summary, rows = [] } = data;
+  const { company, summary, aging, rows = [] } = data;
   const currentDateStr = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 
   return (
-    <div className="min-h-screen font-sans text-white print:text-black print:bg-white pb-12">
+    <div className="min-h-screen font-sans text-white print:text-black print:bg-white print:min-h-0 print:h-auto print:overflow-visible pb-12">
       <style>{`
         @media print {
           @page {
             size: A4 portrait;
             margin: 10mm;
           }
-          body {
+          html, body, #root {
             background: white !important;
             color: black !important;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
+            height: auto !important;
+            min-height: auto !important;
+            max-height: none !important;
+            overflow: visible !important;
+            position: static !important;
+          }
+          div, main, section, article {
+            overflow: visible !important;
+            max-height: none !important;
           }
           .print\\:hidden {
             display: none !important;
           }
-          tr {
+          table {
+            page-break-inside: auto !important;
+            break-inside: auto !important;
+            width: 100% !important;
+          }
+          tr, td, th {
             page-break-inside: avoid !important;
             break-inside: avoid !important;
           }
@@ -102,7 +118,7 @@ export default function CompanyStatementPage() {
               &larr; Back
             </button>
             <h1 className="text-2xl font-bold text-white">Company Statement</h1>
-            <p className="text-sm text-slate-400 mt-0.5">Passbook statement for {company.name}</p>
+            <p className="text-sm text-slate-400 mt-0.5">Account ledger &amp; billing for {company.name}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 bg-slate-900/80 backdrop-blur-md p-2.5 rounded-2xl border border-slate-700/60 shadow-xl">
@@ -121,6 +137,17 @@ export default function CompanyStatementPage() {
                 className="bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-cyan-500 transition-colors [color-scheme:dark]" 
               />
             </div>
+            
+            <button
+              onClick={() => setShowBulkSettle(true)}
+              className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-xl text-xs font-bold flex items-center gap-2 transition-all shadow-lg shadow-emerald-500/20 active:scale-95 cursor-pointer"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              Settle Month
+            </button>
+
             <button
               onClick={() => window.print()}
               className="px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-white rounded-xl text-xs font-semibold flex items-center gap-2 transition-all shadow-lg shadow-cyan-500/20 active:scale-95 cursor-pointer"
@@ -165,12 +192,12 @@ export default function CompanyStatementPage() {
             </div>
           </div>
 
-          {/* Party Details Block */}
+          {/* Party Details Block with Front Page Total Due Summary */}
           <div className="bg-slate-800/40 border border-slate-700/50 rounded-2xl p-5 mb-6 print:bg-slate-50 print:border-slate-300 print:rounded-none print:p-4">
             <h3 className="text-[10px] font-bold text-cyan-400 print:text-slate-600 uppercase tracking-widest mb-1">
               Account Holder Details
             </h3>
-            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-2">
+            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
               <div>
                 <h4 className="text-xl font-bold text-white print:text-black">{company.name}</h4>
                 <p className="text-xs text-slate-400 print:text-slate-700 mt-0.5">
@@ -178,55 +205,122 @@ export default function CompanyStatementPage() {
                   {company.district && company.address ? ' • ' : ''}
                   {company.address || ''}
                 </p>
+                {company.phone && (
+                  <p className="text-xs text-slate-400 print:text-slate-800 font-medium mt-0.5">
+                    Phone: <span className="text-white print:text-black font-semibold">{company.phone}</span>
+                  </p>
+                )}
               </div>
-              {company.phone && (
-                <div className="text-xs text-slate-400 print:text-slate-800 font-medium">
-                  Phone: <span className="text-white print:text-black font-semibold">{company.phone}</span>
-                </div>
-              )}
+
+              {/* Total Payable Due Highlight on Front Page */}
+              <div className="sm:text-right border-t sm:border-t-0 sm:border-l border-slate-700/60 print:border-slate-300 pt-3 sm:pt-0 sm:pl-6 shrink-0">
+                <span className="text-[10px] font-bold text-cyan-400 print:text-slate-600 uppercase tracking-widest block">
+                  {summary.closingBalance > 0 ? 'Total Amount Due' : 'Closing Balance'}
+                </span>
+                <span className={`text-2xl font-black ${
+                  summary.closingBalance > 0 ? 'text-amber-400 print:text-black' : 'text-emerald-400 print:text-black'
+                }`}>
+                  {INR(summary.closingBalance)}
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* Summary Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6 print:grid-cols-6 print:gap-2 print:mb-4">
-            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-3 print:bg-slate-50 print:border-slate-300 print:rounded-none">
-              <span className="text-[10px] font-semibold text-slate-400 print:text-slate-500 uppercase">Shipments</span>
-              <div className="text-sm font-bold text-white print:text-black mt-0.5">{summary.totalShipments}</div>
+          {/* Summary Strip: Opening, Billed, Received, Closing (Due) - Hidden in Print (Bank Statement Mode) */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6 print:hidden">
+            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+              <span className="text-[10px] font-semibold text-slate-400 uppercase">Shipments</span>
+              <div className="text-sm font-bold text-white mt-0.5">{summary.totalShipments}</div>
             </div>
-            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-3 print:bg-slate-50 print:border-slate-300 print:rounded-none">
-              <span className="text-[10px] font-semibold text-slate-400 print:text-slate-500 uppercase">Wt Sent</span>
-              <div className="text-sm font-bold text-white print:text-black mt-0.5">{summary.totalWeightSent} kg</div>
+            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+              <span className="text-[10px] font-semibold text-slate-400 uppercase">Opening Bal</span>
+              <div className={`text-sm font-bold mt-0.5 ${summary.openingBalance > 0 ? 'text-amber-400' : 'text-slate-200'}`}>
+                {INR(summary.openingBalance)}
+              </div>
             </div>
-            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-3 print:bg-slate-50 print:border-slate-300 print:rounded-none">
-              <span className="text-[10px] font-semibold text-slate-400 print:text-slate-500 uppercase">Wt Received</span>
-              <div className="text-sm font-bold text-white print:text-black mt-0.5">{summary.totalWeightReceived} kg</div>
+            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+              <span className="text-[10px] font-semibold text-slate-400 uppercase">Period Billed</span>
+              <div className="text-sm font-bold text-slate-200 mt-0.5">{INR(summary.totalBilled)}</div>
             </div>
-            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-3 print:bg-slate-50 print:border-slate-300 print:rounded-none">
-              <span className="text-[10px] font-semibold text-slate-400 print:text-slate-500 uppercase">Total Debit</span>
-              <div className="text-sm font-bold text-red-400 print:text-black mt-0.5">{INR(summary.totalDebit)}</div>
+            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+              <span className="text-[10px] font-semibold text-slate-400 uppercase">Period Received</span>
+              <div className="text-sm font-bold text-emerald-400 mt-0.5">{INR(summary.totalReceived)}</div>
             </div>
-            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-3 print:bg-slate-50 print:border-slate-300 print:rounded-none">
-              <span className="text-[10px] font-semibold text-slate-400 print:text-slate-500 uppercase">Total Credit</span>
-              <div className="text-sm font-bold text-emerald-400 print:text-black mt-0.5">{INR(summary.totalCredit)}</div>
+            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+              <span className="text-[10px] font-semibold text-slate-400 uppercase">Total Weight</span>
+              <div className="text-sm font-bold text-white mt-0.5">{summary.totalWeight || 0} kg</div>
             </div>
-            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-3 print:bg-slate-100 print:border-slate-400 print:rounded-none">
-              <span className="text-[10px] font-semibold text-slate-400 print:text-slate-600 uppercase">Closing Balance</span>
-              <div className={`text-sm font-bold mt-0.5 print:text-black ${summary.closingBalance < 0 ? 'text-red-400' : summary.closingBalance > 0 ? 'text-emerald-400' : 'text-white'}`}>
+            <div className="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+              <span className="text-[10px] font-semibold text-slate-400 uppercase">
+                {summary.closingBalance > 0 ? 'Closing Due' : summary.closingBalance === 0 ? 'Closing (Settled)' : 'Closing Advance'}
+              </span>
+              <div className={`text-sm font-bold mt-0.5 ${
+                summary.closingBalance > 0 
+                  ? 'text-amber-400 font-extrabold' 
+                  : summary.closingBalance === 0 
+                  ? 'text-white' 
+                  : 'text-emerald-400'
+              }`}>
                 {INR(summary.closingBalance)}
               </div>
             </div>
           </div>
 
+          {/* Aging Block (Outstanding per Booking Month & Aging Buckets) - Hidden in Print (Bank Statement Mode) */}
+          {aging && (
+            <div className="bg-slate-800/30 border border-slate-700/40 rounded-2xl p-4 mb-6 print:hidden">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3 border-b border-slate-700/40 pb-2">
+                <h4 className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-amber-400"></span>
+                  Outstanding Aging &amp; Overdue Analysis
+                </h4>
+                <div className="text-xs text-slate-400">
+                  Total Overdue: <span className="font-bold text-amber-400">{INR(aging.buckets?.totalOverdue || 0)}</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
+                <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-2.5">
+                  <p className="text-[10px] font-medium text-slate-400 uppercase">Current (Not Due)</p>
+                  <p className="text-xs font-bold text-white mt-0.5">{INR(aging.buckets?.current || 0)}</p>
+                </div>
+                <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-2.5">
+                  <p className="text-[10px] font-medium text-amber-400 uppercase">0–30 Days Due</p>
+                  <p className="text-xs font-bold text-amber-300 mt-0.5">{INR(aging.buckets?.days_0_30 || 0)}</p>
+                </div>
+                <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-2.5">
+                  <p className="text-[10px] font-medium text-orange-400 uppercase">31–60 Days Due</p>
+                  <p className="text-xs font-bold text-orange-300 mt-0.5">{INR(aging.buckets?.days_31_60 || 0)}</p>
+                </div>
+                <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-2.5">
+                  <p className="text-[10px] font-medium text-red-400 uppercase">60+ Days Due</p>
+                  <p className="text-xs font-bold text-red-400 mt-0.5">{INR(aging.buckets?.days_60_plus || 0)}</p>
+                </div>
+              </div>
+
+              {aging.byMonth && Object.keys(aging.byMonth).length > 0 && (
+                <div className="pt-2 border-t border-slate-700/30 flex flex-wrap items-center gap-3">
+                  <span className="text-[10px] font-semibold text-slate-400 uppercase">Unpaid by Month:</span>
+                  {Object.entries(aging.byMonth).map(([mKey, amt]) => (
+                    <span key={mKey} className="text-xs bg-slate-900/80 border border-slate-700 px-2 py-0.5 rounded-lg text-slate-300">
+                      {mKey}: <strong className="text-white">{INR(amt)}</strong>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Passbook Table */}
-          <div className="overflow-x-auto rounded-2xl border border-slate-800 print:border-slate-300 print:rounded-none">
+          <div className="overflow-x-auto rounded-2xl border border-slate-800 print:border-slate-300 print:rounded-none print:overflow-visible">
             <table className="w-full text-left text-xs border-collapse">
               <thead className="print:table-header-group">
                 <tr className="border-b border-slate-700 text-slate-400 uppercase text-[11px] font-bold bg-slate-900/90 print:bg-slate-100 print:text-slate-800 print:border-slate-400">
                   <th className="px-4 py-3 w-28">Date</th>
                   <th className="px-4 py-3">Description</th>
-                  <th className="px-4 py-3 text-right w-32">Debit (₹)</th>
-                  <th className="px-4 py-3 text-right w-32">Credit (₹)</th>
-                  <th className="px-4 py-3 text-right w-36">Balance (₹)</th>
+                  <th className="px-4 py-3 text-right w-32">Debit / Billed (₹)</th>
+                  <th className="px-4 py-3 text-right w-32">Credit / Paid (₹)</th>
+                  <th className="px-4 py-3 text-right w-36">Running Balance (₹)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 print:divide-slate-200">
@@ -234,14 +328,14 @@ export default function CompanyStatementPage() {
                 <tr className="bg-slate-800/30 font-semibold print:bg-slate-50 print:break-inside-avoid">
                   <td className="px-4 py-3 text-slate-400 print:text-slate-700 whitespace-nowrap">{formatDate(from)}</td>
                   <td className="px-4 py-3 text-slate-300 print:text-slate-900" colSpan={3}>
-                    Opening Balance
+                    Opening Balance (Prior to {formatDate(from)})
                   </td>
-                  <td className={`px-4 py-3 text-right font-bold whitespace-nowrap print:text-black ${summary.openingBalance < 0 ? 'text-red-400' : 'text-slate-200'}`}>
+                  <td className={`px-4 py-3 text-right font-bold whitespace-nowrap print:text-black ${summary.openingBalance > 0 ? 'text-amber-400' : 'text-slate-200'}`}>
                     {INR(summary.openingBalance)}
                   </td>
                 </tr>
 
-                {/* Transaction Rows */}
+                {/* Transaction Rows (Sorted newest first with stable tie-break) */}
                 {rows.map((row, idx) => (
                   <tr key={idx} className="hover:bg-slate-800/40 print:hover:bg-transparent print:break-inside-avoid">
                     <td className="px-4 py-3 text-slate-300 print:text-slate-800 whitespace-nowrap">
@@ -255,13 +349,15 @@ export default function CompanyStatementPage() {
                         </div>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-right text-red-400 print:text-black font-semibold whitespace-nowrap">
+                    <td className="px-4 py-3 text-right text-slate-200 print:text-black font-semibold whitespace-nowrap">
                       {row.debit > 0 ? INR(row.debit) : '—'}
                     </td>
                     <td className="px-4 py-3 text-right text-emerald-400 print:text-black font-semibold whitespace-nowrap">
                       {row.credit > 0 ? INR(row.credit) : '—'}
                     </td>
-                    <td className={`px-4 py-3 text-right font-bold whitespace-nowrap print:text-black ${row.runningBalance < 0 ? 'text-red-400' : row.runningBalance > 0 ? 'text-emerald-400' : 'text-slate-200'}`}>
+                    <td className={`px-4 py-3 text-right font-bold whitespace-nowrap print:text-black ${
+                      row.runningBalance > 0 ? 'text-amber-400' : row.runningBalance === 0 ? 'text-white' : 'text-emerald-400'
+                    }`}>
                       {INR(row.runningBalance)}
                     </td>
                   </tr>
@@ -275,17 +371,19 @@ export default function CompanyStatementPage() {
                   </tr>
                 )}
 
-                {/* Closing Balance Row */}
+                {/* Closing Balance Row (Renders ONLY ONCE at the end of the statement) */}
                 <tr className="border-t-2 border-slate-700 bg-slate-900/90 font-bold text-white print:bg-slate-100 print:border-slate-400 print:text-black print:break-inside-avoid">
                   <td className="px-4 py-3 text-slate-400 print:text-slate-700 whitespace-nowrap">{formatDate(to)}</td>
-                  <td className="px-4 py-3">Closing Balance</td>
-                  <td className="px-4 py-3 text-right text-red-400 print:text-black font-bold whitespace-nowrap">
-                    {summary.totalDebit > 0 ? INR(summary.totalDebit) : '—'}
+                  <td className="px-4 py-3 text-white print:text-black font-bold">Closing Balance as of {formatDate(to)}</td>
+                  <td className="px-4 py-3 text-right text-slate-200 print:text-black font-bold whitespace-nowrap">
+                    {summary.totalBilled > 0 ? INR(summary.totalBilled) : '—'}
                   </td>
                   <td className="px-4 py-3 text-right text-emerald-400 print:text-black font-bold whitespace-nowrap">
-                    {summary.totalCredit > 0 ? INR(summary.totalCredit) : '—'}
+                    {summary.totalReceived > 0 ? INR(summary.totalReceived) : '—'}
                   </td>
-                  <td className={`px-4 py-3 text-right font-black whitespace-nowrap print:text-black ${summary.closingBalance < 0 ? 'text-red-400' : 'text-white'}`}>
+                  <td className={`px-4 py-3 text-right font-black whitespace-nowrap print:text-black ${
+                    summary.closingBalance > 0 ? 'text-amber-400 font-extrabold' : 'text-white'
+                  }`}>
                     {INR(summary.closingBalance)}
                   </td>
                 </tr>
@@ -300,6 +398,16 @@ export default function CompanyStatementPage() {
 
         </div>
       </div>
+
+      {/* Bulk Settle Modal */}
+      <BulkSettleModal
+        isOpen={showBulkSettle}
+        onClose={() => setShowBulkSettle(false)}
+        onComplete={loadStatement}
+        companyId={companyId}
+        companyName={company.name}
+      />
     </div>
   );
 }
+

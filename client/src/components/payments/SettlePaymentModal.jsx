@@ -2,21 +2,34 @@ import { useState } from 'react';
 import { settlePayment } from '../../api/paymentsApi';
 
 export default function SettlePaymentModal({ isOpen, onClose, onComplete, payment }) {
+  const todayStr = new Date().toISOString().slice(0, 10);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('Cash');
+  const [selectedMethod, setSelectedMethod] = useState('Cash');
+  const [customMethod, setCustomMethod] = useState('');
+  const [paidDate, setPaidDate] = useState(todayStr);
+  const [reference, setReference] = useState('');
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!paymentMethod.trim()) {
+    const finalMethod = selectedMethod === 'Other' ? customMethod.trim() : selectedMethod.trim();
+    if (!finalMethod) {
       setError('Please specify a payment method.');
+      return;
+    }
+
+    if (!paidDate) {
+      setError('Please enter the date money was received.');
       return;
     }
 
     setLoading(true);
     setError('');
     try {
-      await settlePayment(payment.id, paymentMethod.trim());
+      await settlePayment(payment.id, finalMethod, {
+        paid_date: paidDate,
+        reference: reference.trim() || undefined,
+      });
       onComplete?.();
       onClose();
     } catch (err) {
@@ -56,7 +69,36 @@ export default function SettlePaymentModal({ isOpen, onClose, onComplete, paymen
               Amount to Settle
             </label>
             <div className="bg-slate-800/50 border border-slate-700/50 rounded-xl px-4 py-2.5 text-white font-bold text-lg">
-              ₹{Number(payment.amount).toFixed(2)}
+              ₹{Number(payment.amount || 0).toFixed(2)}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                Paid Date *
+              </label>
+              <input
+                type="date"
+                value={paidDate}
+                max={todayStr}
+                onChange={(e) => setPaidDate(e.target.value)}
+                className="w-full bg-slate-800/60 border border-slate-600/50 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/50 [color-scheme:dark]"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+                Reference / Cheque
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. CHQ-49210 or UTR"
+                value={reference}
+                onChange={(e) => setReference(e.target.value)}
+                className="w-full bg-slate-800/60 border border-slate-600/50 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/50"
+              />
             </div>
           </div>
 
@@ -65,28 +107,30 @@ export default function SettlePaymentModal({ isOpen, onClose, onComplete, paymen
               Payment Method *
             </label>
             <select
-              value={paymentMethod}
-              onChange={(e) => setPaymentMethod(e.target.value)}
+              value={selectedMethod}
+              onChange={(e) => setSelectedMethod(e.target.value)}
               className="w-full bg-slate-800/60 border border-slate-600/50 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/50"
             >
               <option value="Cash">Cash</option>
               <option value="GPay">GPay</option>
               <option value="PhonePe">PhonePe</option>
+              <option value="Bank Transfer">Bank Transfer (NEFT/RTGS)</option>
               <option value="Net Banking">Net Banking</option>
               <option value="Cheque">Cheque</option>
               <option value="Other">Other</option>
             </select>
           </div>
 
-          {paymentMethod === 'Other' && (
+          {selectedMethod === 'Other' && (
             <div>
               <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
                 Specify Method *
               </label>
               <input
                 type="text"
-                placeholder="e.g. Bank Transfer, UPI"
-                onChange={(e) => setPaymentMethod(e.target.value)}
+                placeholder="e.g. Demand Draft, Wallet"
+                value={customMethod}
+                onChange={(e) => setCustomMethod(e.target.value)}
                 className="w-full bg-slate-800/60 border border-slate-600/50 rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/50"
                 required
               />
@@ -114,3 +158,4 @@ export default function SettlePaymentModal({ isOpen, onClose, onComplete, paymen
     </div>
   );
 }
+

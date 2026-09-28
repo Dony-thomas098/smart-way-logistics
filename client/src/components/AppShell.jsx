@@ -509,7 +509,7 @@ export default function AppShell({ children }) {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-transparent print:bg-white print:text-black print:min-h-0 print:block flex-col md:flex-row">
+    <div className="flex h-screen overflow-hidden bg-transparent print:bg-white print:text-black print:min-h-0 print:h-auto print:overflow-visible print:block flex-col md:flex-row">
 
       {/* ── Mobile Top Bar ──────────────────────────────────────────────────── */}
       <header className="flex md:hidden items-center gap-4 px-5 py-4 bg-transparent border-none print:hidden shrink-0">
@@ -561,7 +561,7 @@ export default function AppShell({ children }) {
       )}
 
       {/* ── Main content ────────────────────────────────────────────────────── */}
-      <main className="flex-1 overflow-y-auto hide-scrollbar print:overflow-visible print:p-0 relative">
+      <main className="flex-1 overflow-y-auto hide-scrollbar print:overflow-visible print:h-auto print:block print:p-0 relative">
         {/* Viewer Mode banner */}
         {user?.role === 'viewer' && (
           <div className="bg-cyan-500/10 border-b border-cyan-500/20 text-cyan-400 text-xs font-semibold px-6 py-2.5 flex items-center justify-between print:hidden">

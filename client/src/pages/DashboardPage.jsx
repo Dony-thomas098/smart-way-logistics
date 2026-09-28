@@ -71,6 +71,7 @@ export default function DashboardPage() {
         <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div>
             <h1 className="text-3xl font-bold tracking-tight">Smart Way Logistics</h1>
+            <p className="text-sm text-slate-400 mt-1">Live operational and financial dashboard</p>
           </div>
           <button 
             onClick={() => navigate('/bookings/new')}
@@ -80,14 +81,143 @@ export default function DashboardPage() {
           </button>
         </header>
 
-        {/* 2. Charts Section */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Monthly Collections Trend */}
-          <section>
+        {/* 2. Key Accounting Cards */}
+        <section>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {/* Card 1: Money Collected */}
+            <div className="bg-black/40 backdrop-blur-md rounded-2xl p-6 border border-white/10 shadow-xl flex flex-col justify-between relative overflow-hidden group">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-xs uppercase tracking-wider font-semibold text-emerald-400 flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+                  Money Collected
+                </span>
+                <span className="text-[10px] text-white/40">This Month</span>
+              </div>
+              <div className="text-3xl font-extrabold text-white">
+                {INR(data?.cards?.moneyCollected || 0)}
+              </div>
+              <p className="text-xs text-slate-400 mt-3 pt-3 border-t border-white/5">
+                Register (Cash/UPI) + Direct settlements
+              </p>
+            </div>
+
+            {/* Card 2: To-Pay Pending */}
+            <div className="bg-black/40 backdrop-blur-md rounded-2xl p-6 border border-white/10 shadow-xl flex flex-col justify-between relative overflow-hidden group">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-xs uppercase tracking-wider font-semibold text-cyan-400 flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-cyan-400"></span>
+                  To-Pay Pending
+                </span>
+                <span className="text-[10px] text-white/40">{data?.cards?.topayPendingCount || 0} waybills</span>
+              </div>
+              <div className="text-3xl font-extrabold text-cyan-300">
+                {INR(data?.cards?.topayPendingTotal || 0)}
+              </div>
+              <p className="text-xs text-slate-400 mt-3 pt-3 border-t border-white/5">
+                Driver collection pending on delivery
+              </p>
+            </div>
+
+            {/* Card 3: Credit Outstanding */}
+            <div className="bg-black/40 backdrop-blur-md rounded-2xl p-6 border border-white/10 shadow-xl flex flex-col justify-between relative overflow-hidden group">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-xs uppercase tracking-wider font-semibold text-amber-400 flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-amber-400"></span>
+                  Credit Outstanding
+                </span>
+                <span className="text-[10px] text-white/40">{data?.cards?.creditOutstandingCount || 0} waybills</span>
+              </div>
+              <div className="text-3xl font-extrabold text-amber-300">
+                {INR(data?.cards?.creditOutstandingTotal || 0)}
+              </div>
+              <p className="text-xs text-slate-400 mt-3 pt-3 border-t border-white/5">
+                Account companies awaiting monthly bill settlement
+              </p>
+            </div>
+
+            {/* Card 4: Credit Overdue */}
+            <div className="bg-black/40 backdrop-blur-md rounded-2xl p-6 border border-white/10 shadow-xl flex flex-col justify-between relative overflow-hidden group">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-xs uppercase tracking-wider font-semibold text-red-400 flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-red-400"></span>
+                  Overdue Credit
+                </span>
+                <span className="text-[10px] text-red-400/80 font-semibold">{data?.cards?.creditOverdueCount || 0} past due</span>
+              </div>
+              <div className="text-3xl font-extrabold text-red-400">
+                {INR(data?.cards?.creditOverdueTotal || 0)}
+              </div>
+              <p className="text-xs text-slate-400 mt-3 pt-3 border-t border-white/5">
+                Waybills past due date (grace period expired)
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* 3. Payment Mix & Total Collections Charts */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          {/* Payment Mix (3 Segments: Paid, Credit, To-Pay) */}
+          <section className="lg:col-span-1">
             <h2 className="text-xs uppercase tracking-[0.2em] font-semibold mb-6 text-white/50">
-              Total Collections (6 Months)
+              Payment Mix (This Month)
             </h2>
-            <div className="bg-black/40 backdrop-blur-md rounded-2xl p-6 border border-white/10 shadow-xl h-[300px] w-full">
+            <div className="bg-black/40 backdrop-blur-md rounded-2xl p-6 border border-white/10 shadow-xl flex flex-col justify-between h-[320px]">
+              {data?.paymentMix && data.paymentMix.length > 0 ? (
+                <div className="flex flex-col h-full justify-between">
+                  {/* Segment bars */}
+                  <div className="space-y-4 my-auto">
+                    {data.paymentMix.map((seg) => {
+                      const totalSum = data.paymentMix.reduce((a, s) => a + Number(s.amount || 0), 0) || 1;
+                      const pct = Math.round((Number(seg.amount || 0) / totalSum) * 100);
+                      const colorMap = {
+                        paid: 'bg-emerald-500 text-emerald-400',
+                        credit: 'bg-amber-500 text-amber-400',
+                        topay: 'bg-cyan-500 text-cyan-400',
+                      };
+                      return (
+                        <div key={seg.mode} className="space-y-1.5">
+                          <div className="flex justify-between items-center text-xs">
+                            <span className="font-semibold text-white flex items-center gap-2">
+                              <span className={`w-2 h-2 rounded-full ${colorMap[seg.mode]?.split(' ')[0]}`}></span>
+                              {seg.label} ({seg.count})
+                            </span>
+                            <span className="font-bold text-white">
+                              {INR(seg.amount)} <span className="text-white/40 text-[10px]">({pct}%)</span>
+                            </span>
+                          </div>
+                          <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                            <div
+                              className={`h-full ${colorMap[seg.mode]?.split(' ')[0]} transition-all duration-500`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Summary Footer */}
+                  <div className="pt-4 border-t border-white/10 flex justify-between items-center text-xs text-slate-400">
+                    <span>Total Booked Volume</span>
+                    <span className="font-bold text-white">
+                      {INR(data.paymentMix.reduce((a, s) => a + Number(s.amount || 0), 0))}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex h-full items-center justify-center text-sm text-slate-400">
+                  No payment data this month.
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Monthly Collections Trend (6 Months) */}
+          <section className="lg:col-span-2">
+            <h2 className="text-xs uppercase tracking-[0.2em] font-semibold mb-6 text-white/50">
+              Total Collections Trend (6 Months)
+            </h2>
+            <div className="bg-black/40 backdrop-blur-md rounded-2xl p-6 border border-white/10 shadow-xl h-[320px] w-full">
               {data?.monthlyCollections && data.monthlyCollections.length > 0 ? (
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.monthlyCollections} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
@@ -109,43 +239,6 @@ export default function DashboardPage() {
                 </ResponsiveContainer>
               ) : (
                 <div className="flex h-full items-center justify-center text-sm text-slate-400">No collection data available.</div>
-              )}
-            </div>
-          </section>
-
-          {/* Financial Trends Area Chart */}
-          <section>
-            <h2 className="text-xs uppercase tracking-[0.2em] font-semibold mb-6 text-white/50">
-              Money Collected vs Spent
-            </h2>
-            <div className="bg-black/40 backdrop-blur-md rounded-2xl p-6 border border-white/10 shadow-xl h-[300px] w-full">
-              {reportsData?.trends && reportsData.trends.length > 0 ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={reportsData.trends} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="colorCollectedDash" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#06b6d4" stopOpacity={0.3}/>
-                        <stop offset="95%" stopColor="#06b6d4" stopOpacity={0}/>
-                      </linearGradient>
-                      <linearGradient id="colorSpentDash" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#64748b" stopOpacity={0.3}/>
-                        <stop offset="95%" stopColor="#64748b" stopOpacity={0}/>
-                      </linearGradient>
-                    </defs>
-                    <XAxis dataKey="name" stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} />
-                    <YAxis stroke="#64748b" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(val) => `₹${val >= 1000 ? (val/1000).toFixed(0)+'k' : val}`} />
-                    <Tooltip 
-                      contentStyle={{ backgroundColor: '#1a1a1a', borderColor: '#333333', borderRadius: '12px' }}
-                      itemStyle={{ fontSize: '12px', fontWeight: 'bold' }}
-                      formatter={(value) => [INR(value), undefined]}
-                    />
-                    <Legend iconType="circle" wrapperStyle={{ fontSize: '12px' }} />
-                    <Area type="monotone" dataKey="collected" name="Money Collected" stroke="#06b6d4" strokeWidth={3} fillOpacity={1} fill="url(#colorCollectedDash)" />
-                    <Area type="monotone" dataKey="spent" name="Money Spent" stroke="#64748b" strokeWidth={2} fillOpacity={1} fill="url(#colorSpentDash)" />
-                  </AreaChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="flex h-full items-center justify-center text-sm text-slate-400">Loading financial trends...</div>
               )}
             </div>
           </section>
