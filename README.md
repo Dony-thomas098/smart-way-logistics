@@ -2,6 +2,8 @@
 
 A full-stack logistics management platform.
 
+> 📄 **AI Agent Reference & Architecture Spec:** For a complete architectural breakdown, database model relationships, financial accounting rules, and API map for AI agents, see [`AI_SYSTEM_SPECIFICATION.md`](file:///h:/New%20project%20%28logistics%29/AI_SYSTEM_SPECIFICATION.md).
+
 ## Tech Stack
 
 | Layer      | Technology                           |

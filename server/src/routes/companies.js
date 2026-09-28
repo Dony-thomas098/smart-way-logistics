@@ -1,8 +1,7 @@
 const express = require('express');
-const { PrismaClient } = require('@prisma/client');
+const prisma = require('../lib/prisma');
 const { authenticateToken, requireRole } = require('../middleware/auth');
 const router = express.Router();
-const prisma = new PrismaClient();
 
 const GST_REGEX = /\b[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}\b/i;
 function extractGst(explicitGst, addressText) {
@@ -60,7 +59,7 @@ router.get('/', authenticateToken, requireRole('admin', 'staff', 'accountant', '
           { consignee_name: { contains: q, mode: 'insensitive' } },
           { consignee_mobile: { contains: q, mode: 'insensitive' } }
         ]
-      } : { consignee_name: { not: null } },
+      } : { consignee_name: { not: '' } },
       select: {
         consignee_name: true,
         consignee_mobile: true,

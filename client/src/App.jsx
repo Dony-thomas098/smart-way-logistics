@@ -4,31 +4,57 @@ import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import AppShell from './components/AppShell';
 
+// Helper for lazy loading pages with automatic retry on build updates/chunk fetch failures
+function safeLazy(importFn) {
+  return lazy(async () => {
+    try {
+      const module = await importFn();
+      window.sessionStorage.removeItem('swl_chunk_reload');
+      return module;
+    } catch (error) {
+      const errorStr = String(error?.message || error);
+      const isChunkError =
+        error?.name === 'TypeError' ||
+        errorStr.includes('Failed to fetch dynamically imported module') ||
+        errorStr.includes('Importing a module script failed') ||
+        errorStr.includes('Loading chunk');
+
+      const reloaded = window.sessionStorage.getItem('swl_chunk_reload');
+      if (isChunkError && !reloaded) {
+        window.sessionStorage.setItem('swl_chunk_reload', 'true');
+        window.location.reload();
+        return new Promise(() => {});
+      }
+      throw error;
+    }
+  });
+}
+
 // Lazy-loaded Pages for lightweight bundle size & fast route transitions
-const LoginPage            = lazy(() => import('./pages/LoginPage'));
-const PublicTrackingPage   = lazy(() => import('./pages/PublicTrackingPage'));
-const DashboardPage        = lazy(() => import('./pages/DashboardPage'));
-const ReportsPage          = lazy(() => import('./pages/ReportsPage'));
-const ShipmentsPage        = lazy(() => import('./pages/ShipmentsPage'));
-const TripsPage            = lazy(() => import('./pages/TripsPage'));
-const TripBuilderPage      = lazy(() => import('./pages/TripBuilderPage'));
-const FleetStaffPage       = lazy(() => import('./pages/FleetStaffPage'));
-const PaymentsLedgerPage   = lazy(() => import('./pages/PaymentsLedgerPage'));
-const SalariesPage         = lazy(() => import('./pages/SalariesPage'));
-const UserManagementPage   = lazy(() => import('./pages/UserManagementPage'));
+const LoginPage            = safeLazy(() => import('./pages/LoginPage'));
+const PublicTrackingPage   = safeLazy(() => import('./pages/PublicTrackingPage'));
+const DashboardPage        = safeLazy(() => import('./pages/DashboardPage'));
+const ReportsPage          = safeLazy(() => import('./pages/ReportsPage'));
+const ShipmentsPage        = safeLazy(() => import('./pages/ShipmentsPage'));
+const TripsPage            = safeLazy(() => import('./pages/TripsPage'));
+const TripBuilderPage      = safeLazy(() => import('./pages/TripBuilderPage'));
+const FleetStaffPage       = safeLazy(() => import('./pages/FleetStaffPage'));
+const PaymentsLedgerPage   = safeLazy(() => import('./pages/PaymentsLedgerPage'));
+const SalariesPage         = safeLazy(() => import('./pages/SalariesPage'));
+const UserManagementPage   = safeLazy(() => import('./pages/UserManagementPage'));
 
 // Sub-pages still accessible via internal navigation / deep-links
-const StaffDetailsPage     = lazy(() => import('./pages/StaffDetailsPage'));
-const WaybillDetailsPage   = lazy(() => import('./pages/WaybillDetailsPage'));
-const EditBookingPage      = lazy(() => import('./pages/EditBookingPage'));
-const CompaniesPage        = lazy(() => import('./pages/CompaniesPage'));
-const CompanyStatementPage = lazy(() => import('./pages/CompanyStatementPage'));
+const StaffDetailsPage     = safeLazy(() => import('./pages/StaffDetailsPage'));
+const WaybillDetailsPage   = safeLazy(() => import('./pages/WaybillDetailsPage'));
+const EditBookingPage      = safeLazy(() => import('./pages/EditBookingPage'));
+const CompaniesPage        = safeLazy(() => import('./pages/CompaniesPage'));
+const CompanyStatementPage = safeLazy(() => import('./pages/CompanyStatementPage'));
 
 // Legacy routes kept alive
-const DailyLogsPage        = lazy(() => import('./pages/DailyLogsPage'));
-const DailyCollectionsPage = lazy(() => import('./pages/DailyCollectionsPage'));
-const PendingPaymentsPage  = lazy(() => import('./pages/PendingPaymentsPage'));
-const AssignTripsPage      = lazy(() => import('./pages/AssignTripsPage'));
+const DailyLogsPage        = safeLazy(() => import('./pages/DailyLogsPage'));
+const DailyCollectionsPage = safeLazy(() => import('./pages/DailyCollectionsPage'));
+const PendingPaymentsPage  = safeLazy(() => import('./pages/PendingPaymentsPage'));
+const AssignTripsPage      = safeLazy(() => import('./pages/AssignTripsPage'));
 
 const PageLoader = () => (
   <div className="flex justify-center items-center min-h-[60vh]">
