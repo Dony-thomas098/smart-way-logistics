@@ -87,6 +87,48 @@ h2.sh{font-size:13px;margin:14px 0 9px;display:flex;justify-content:space-betwee
 .empty{text-align:center;padding:40px 20px;color:var(--muted);font-size:12px}.empty h3{color:var(--text);font-size:14px;margin:8px 0 4px}
 .av{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--cyan),#0891b2);color:#062028;display:flex;align-items:center;justify-content:center;font-weight:800}
 #toast{position:fixed;top:64px;left:50%;transform:translateX(-50%);background:var(--em);color:#062018;font:700 12px Inter;padding:8px 14px;border-radius:99px;z-index:99;display:none}
+.appbar{padding:8px 16px 10px;flex-shrink:0}
+.appbar-top{display:flex;align-items:center;gap:10px}
+.step-count{font-size:11px;color:var(--muted);font-weight:600}
+.progress{display:flex;gap:6px;margin-top:10px}
+.prog-seg{flex:1;height:5px;border-radius:4px;background:#1E2A42;overflow:hidden;position:relative;cursor:pointer}
+.prog-seg i{display:block;height:100%;background:var(--cyan);border-radius:4px;box-shadow:0 0 8px rgba(34,211,238,0.5);transition:width .25s ease}
+.steps-label{display:flex;justify-content:space-between;margin-top:7px;font-size:9.5px;color:var(--faint);font-weight:600}
+.steps-label span.on{color:var(--cyan)}
+.swap-row{display:flex;align-items:center;gap:8px}
+.swap-row .field{flex:1;margin-bottom:0}
+.swap-btn{width:30px;height:30px;border-radius:9px;background:var(--p2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:15px;cursor:pointer}
+.chip-rail{display:flex;gap:6px;overflow-x:auto;margin-top:4px}
+.chip-rail::-webkit-scrollbar{display:none}
+.route-chip{flex:0 0 auto;font-size:10.5px;font-weight:600;color:var(--muted);background:var(--p2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
+.route-chip:hover,.route-chip:active{border-color:var(--cyan);color:var(--text)}
+.tabs2{display:flex;background:var(--p2);border-radius:10px;padding:3px;margin-bottom:12px}
+.tabs2 .t{flex:1;text-align:center;font-size:11.5px;font-weight:700;padding:7px;border-radius:8px;color:var(--muted);cursor:pointer}
+.tabs2 .t.active{background:var(--cyan);color:#062028}
+.charge-total{display:flex;justify-content:space-between;align-items:center;background:var(--p2);border:1px solid var(--line);border-radius:10px;padding:11px 13px;margin-top:4px}
+.charge-total .cap{font-size:10px;color:var(--muted)}
+.charge-total .cap div{font-size:9px;margin-top:1px}
+.charge-total .val{font-size:17px;font-weight:700;color:var(--cyan)}
+.pay-row{display:flex;gap:8px}
+.pay-opt{flex:1;border:1px solid var(--line);background:var(--p2);border-radius:10px;padding:10px;text-align:center;cursor:pointer}
+.pay-opt.active{border-color:var(--cyan);background:#22D3EE14}
+.pay-opt .t{font-size:11.5px;font-weight:700}
+.pay-opt .d{font-size:8.5px;color:var(--faint);margin-top:2px;line-height:1.3}
+.pay-opt.active .t{color:var(--cyan)}
+.invoice-head{display:flex;align-items:center;justify-content:space-between;cursor:pointer}
+.opt-tag{font-size:8.5px;font-weight:600;color:var(--faint);text-transform:none;letter-spacing:0;margin-left:7px;background:var(--p2);padding:2px 7px;border-radius:999px}
+.hint{font-size:9.5px;color:var(--faint);margin-top:6px;line-height:1.4}
+.summary-line{display:flex;justify-content:space-between;font-size:11.5px;padding:7px 0;border-bottom:1px solid var(--line)}
+.summary-line:last-child{border-bottom:none}
+.summary-line .k{color:var(--muted)}
+.summary-line .v{font-weight:600;text-align:right}
+.row2{display:flex;gap:9px}.row2 .field{flex:1;min-width:0}
+.row3{display:flex;gap:7px}.row3 .field{flex:1;min-width:0}
+.bk-card-h3{font-size:12px;font-weight:700;margin:0 0 11px;display:flex;align-items:center;gap:7px}
+.bk-card-h3 .ic{width:18px;height:18px;border-radius:6px;background:var(--p2);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.bottom-bar{display:flex;gap:10px;padding:12px 16px 16px;border-top:1px solid var(--line);background:var(--p2);flex-shrink:0}
+.btn.ghost{background:var(--panel);color:var(--text);border:1px solid var(--line);flex:0 0 84px}
+.btn.primary{background:linear-gradient(135deg,var(--cyan),#0891b2);color:#062028;flex:1}
 </style>
 </head>
 <body>
@@ -110,12 +152,48 @@ h2.sh{font-size:13px;margin:14px 0 9px;display:flex;justify-content:space-betwee
 <script>
 const $=s=>document.querySelector(s),f=n=>'₹'+Number(n).toLocaleString('en-IN'),cls=s=>s.replace(/[^A-Za-z]/g,'');
 
+let openRoutes=['Trivandrum'];
+let shipDensity='compact';
+
+function toggleRoute(dest){
+  if(openRoutes.includes(dest)){
+    openRoutes=openRoutes.filter(d=>d!==dest);
+  } else {
+    openRoutes.push(dest);
+  }
+  draw();
+}
+
+function toggleAllRoutes(allDests){
+  if(openRoutes.length===allDests.length){
+    openRoutes=[];
+  } else {
+    openRoutes=[...allDests];
+  }
+  draw();
+}
+
 let W=[
-{id:'SWL538',t:'Booked · 9:14 AM',amt:170,m:'CREDIT',c:'Speed A Way Pvt Ltd',e:'Popular Autodealers',a:'Ernakulam',b:'Trivandrum',st:'BOOKED'},
-{id:'SWL537',t:'Booked · 9:40 AM',amt:85,m:'CREDIT',c:'Speed A Way Pvt Ltd',e:'Luxon Motors Pvt Ltd',a:'Ernakulam',b:'Trivandrum',st:'BOOKED'},
-{id:'SWL536',t:'Dispatched · 10:05 AM',amt:255,m:'TO-PAY',c:'Popular Tata Motors',e:'New Popular Auto Store',a:'Ernakulam',b:'Pathanamthitta',st:'ON TRIP'},
-{id:'SWL534',t:'Dispatched · 11:22 AM',amt:110,m:'PAID',c:'Popular Tata Motors',e:"Venu's Auto Spares",a:'Ernakulam',b:'Kollam',st:'ON TRIP'},
-{id:'SWL531',t:'Delivered · 1:48 PM',amt:85,m:'CREDIT',c:'Speed A Way Pvt Ltd',e:'Popular Autodealers',a:'Ernakulam',b:'Trivandrum',st:'DELIVERED'}];
+{id:'SWL538',dt:'28 Sep 2026',t:'Booked · 9:14 AM',amt:170,m:'CREDIT',c:'Speed A Way Pvt Ltd',e:'Popular Autodealers',a:'Ernakulam',b:'Trivandrum',st:'BOOKED'},
+{id:'SWL537',dt:'28 Sep 2026',t:'Booked · 9:40 AM',amt:85,m:'CREDIT',c:'Speed A Way Pvt Ltd',e:'Luxon Motors Pvt Ltd',a:'Ernakulam',b:'Trivandrum',st:'BOOKED'},
+{id:'SWL536',dt:'28 Sep 2026',t:'Dispatched · 10:05 AM',amt:255,m:'TO-PAY',c:'Popular Tata Motors',e:'New Popular Auto Store',a:'Ernakulam',b:'Pathanamthitta',st:'ON TRIP'},
+{id:'SWL535',dt:'28 Sep 2026',t:'Dispatched · 10:45 AM',amt:190,m:'CREDIT',c:'Kalyan Logistics',e:'Apex Auto Parts',a:'Ernakulam',b:'Kollam',st:'ON TRIP'},
+{id:'SWL534',dt:'28 Sep 2026',t:'Dispatched · 11:22 AM',amt:110,m:'PAID',c:'Popular Tata Motors',e:"Venu's Auto Spares",a:'Ernakulam',b:'Kollam',st:'ON TRIP'},
+{id:'SWL533',dt:'28 Sep 2026',t:'Booked · 11:50 AM',amt:340,m:'TO-PAY',c:'Speed A Way Pvt Ltd',e:'Central Spares Hub',a:'Ernakulam',b:'Alapuzha',st:'BOOKED'},
+{id:'SWL532',dt:'28 Sep 2026',t:'Booked · 12:15 PM',amt:145,m:'CREDIT',c:'Pioneer Traders',e:'Modern Motor Works',a:'Ernakulam',b:'Trivandrum',st:'BOOKED'},
+{id:'SWL531',dt:'28 Sep 2026',t:'Delivered · 1:48 PM',amt:85,m:'CREDIT',c:'Speed A Way Pvt Ltd',e:'Popular Autodealers',a:'Ernakulam',b:'Trivandrum',st:'DELIVERED'},
+{id:'SWL530',dt:'28 Sep 2026',t:'Delivered · 2:10 PM',amt:220,m:'PAID',c:'Popular Tata Motors',e:'City Auto Center',a:'Ernakulam',b:'Kollam',st:'DELIVERED'},
+{id:'SWL529',dt:'28 Sep 2026',t:'Delivered · 2:40 PM',amt:160,m:'TO-PAY',c:'Express Carriers',e:'United Spare Parts',a:'Ernakulam',b:'Alapuzha',st:'DELIVERED'},
+{id:'SWL528',dt:'28 Sep 2026',t:'Booked · 3:05 PM',amt:95,m:'CREDIT',c:'Speed A Way Pvt Ltd',e:'National Auto Stores',a:'Ernakulam',b:'Trivandrum',st:'BOOKED'},
+{id:'SWL527',dt:'28 Sep 2026',t:'Booked · 3:30 PM',amt:310,m:'PAID',c:'Kalyan Logistics',e:'Highland Motors',a:'Ernakulam',b:'Pathanamthitta',st:'BOOKED'},
+{id:'SWL526',dt:'28 Sep 2026',t:'Dispatched · 3:55 PM',amt:180,m:'TO-PAY',c:'Pioneer Traders',e:'Crown Auto Clinic',a:'Ernakulam',b:'Kollam',st:'ON TRIP'},
+{id:'SWL525',dt:'28 Sep 2026',t:'Booked · 4:15 PM',amt:125,m:'CREDIT',c:'Popular Tata Motors',e:'Omega Spare Agency',a:'Ernakulam',b:'Trivandrum',st:'BOOKED'},
+{id:'SWL524',dt:'28 Sep 2026',t:'Delivered · 4:45 PM',amt:270,m:'PAID',c:'Speed A Way Pvt Ltd',e:'Delta Auto World',a:'Ernakulam',b:'Alapuzha',st:'DELIVERED'},
+{id:'SWL523',dt:'27 Sep 2026',t:'Delivered · 5:10 PM',amt:180,m:'CREDIT',c:'Speed A Way Pvt Ltd',e:'Trivandrum Auto Works',a:'Ernakulam',b:'Trivandrum',st:'DELIVERED'},
+{id:'SWL522',dt:'27 Sep 2026',t:'Delivered · 3:20 PM',amt:850,m:'CREDIT',c:'Speed A Way Pvt Ltd',e:'Popular Motor World',a:'Ernakulam',b:'Kollam',st:'DELIVERED'},
+{id:'SWL521',dt:'27 Sep 2026',t:'Delivered · 11:30 AM',amt:220,m:'TO-PAY',c:'Pioneer Traders',e:'Anand Spare Parts',a:'Ernakulam',b:'Alapuzha',st:'DELIVERED'},
+{id:'SWL520',dt:'27 Sep 2026',t:'Delivered · 9:15 AM',amt:310,m:'PAID',c:'Kalyan Logistics',e:'City Spares',a:'Ernakulam',b:'Trivandrum',st:'DELIVERED'}
+];
 
 let T=[
 {d:'Kollam',dt:'19 Sept · 2 stops',st:'COMPLETED',dr:'Dony Thomas',h:'Rajesh Verma',v:'DL-01-AX-4321',vn:'Mahindra Bolero',cap:100,n:'2 of 2 stops delivered'},
@@ -126,10 +204,21 @@ let PD=W.filter(w=>w.m!='PAID'&&w.st!='X').map(w=>w.id);
 let IN=[{d:'19 Sept 2026',v:'DL-01-AX-4321 · Dony Thomas',r:'Kollam · 118 km',c:4250,x:380},{d:'18 Sept 2026',v:'KL-07-BZ-9012 · Anoop Nair',r:'Trivandrum · 210 km',c:6120,x:540}];
 let PR=[['Dony Thomas','Driver',4200,'Base ₹4,000 · Incentive +₹300 · Advance −₹100',0],['Anoop Nair','Driver',4000,'Base ₹4,000 · No adjustments',0],['Priya Menon','Office Staff',5000,'Base ₹5,000 · No adjustments',1]];
 let U=[['Admin User','9876543210','ADMIN'],['Accountant User','7777777777','ACCOUNTANT'],['Staff User','8888888888','STAFF'],['Viewer User','6666666666','VIEWER']];
-const CO=[['Speed A Way Pvt Ltd','S',19,'Ernakulam',0,'32AAHCS0229F1Z'],['Popular Tata Motors','P',8,'Ernakulam',310,'32AABCP4410K1Z'],['Popular Autodealers Pvt Ltd','P',6,'Trivandrum',0,'32AAACP8812L1Z']];
-const ST=[['31/08','Opening Balance','',0],['21/09','Billed on account · SWL522 → Popular Motor World',-850,850],['26/09','Monthly payment received · SWL522',850,0],['21/09','Billed on account · SWL538 → Popular Autodealers',-170,170],['29/09','Monthly payment received (NEFT)',170,0]];
+const CO=[['Speed A Way Pvt Ltd','S',20,'Ernakulam',11885,'32AAHCS0229F1ZT',11885],['Popular Tata Motors','P',8,'Ernakulam',310,'32AABCP4410K1Z',4960],['Popular Autodealers Pvt Ltd','P',6,'Trivandrum',0,'32AAACP8812L1Z',3720]];
+const ST=[
+  ['31/08/2026','Opening Balance (Prior to 31/08/2026)','',0,''],
+  ['21/09/2026','Freight (credit) – SWL530 to Popular Autodealers Pvt Ltd',-170,11885,'Pkg: 2 Cardboard boxes'],
+  ['21/09/2026','Freight (credit) – SWL525 to Luxon Motors Pvt Ltd',-85,11715,'Pkg: 1 Cardboard box'],
+  ['21/09/2026','Freight (credit) – SWL523 to SLEEBA & SONS MOTOR CORPORATION PVT LTD (CHE)',-65,11630,'Pkg: 1 Cardboard box'],
+  ['21/09/2026','Freight (credit) – SWL526 to Popular Auto Dealers Pvt Ltd',-85,11565,'Pkg: 1 Cardboard box'],
+  ['21/09/2026','Freight (credit) – SWL531 to Popular Auto Dealers Pvt Ltd',-85,11480,'Pkg: 1 Cardboard box'],
+  ['21/09/2026','Freight (credit) – SWL527 to Popular Auto Dealers Pvt Ltd',-255,11395,'Pkg: 3 Cardboard boxes'],
+  ['21/09/2026','Freight (credit) – SWL522 to Popular Motor World Pvt Ltd',-170,11140,'Pkg: 2 Cardboard boxes']
+];
+
 
 let S={v:'home',p:{}},H=[],B={},sel=[],pv='inflow',ps='sheets',dt='details',fs='all',dr='Today',fu='all',q='';
+let customFrom='2026-09-20',customTo='2026-09-28';
 const MAIN={home:'home',ships:'ships',trips:'trips',pay:'pay',more:'more',detail:'ships',book:'ships',builder:'trips'};
 
 function go(v,p={}){H.push(S);S={v,p};draw()}
@@ -155,23 +244,80 @@ const hdr=(t,c,o={})=>`<div class="hd"><div class="top">${o.back?`<div class="ib
 const srch=ph=>`<div class="search">🔍<input placeholder="${ph}" value="${q}" oninput="q=this.value;draw(1)"></div>`;
 const mt=m=>`<div class="tag tg-${cls(m)}">${m}</div>`;
 
+function wCompact(w){
+  const fromCode = (w.a||'EKM').slice(0,3).toUpperCase();
+  const toCode = (w.b||'TVM').slice(0,3).toUpperCase();
+  const shortDate = w.dt ? w.dt.replace(' 2026','') : '28 Sep';
+  return `<div class="card tap" style="padding:9px 12px;margin-bottom:6px" onclick="go('detail',{id:'${w.id}'})">
+    <div class="row">
+      <div style="flex:1;min-width:0;display:flex;align-items:center;gap:7px">
+        <span class="wb mono" style="font-size:12.5px;font-weight:600">${w.id}</span>
+        <span class="badge b-${cls(w.st)}" style="font-size:8px;padding:1px 5px">${w.st}</span>
+        <span class="cap mono" style="color:var(--cyan);font-size:10px;padding:1px 5px;background:rgba(34,211,238,0.12);border-radius:4px;flex-shrink:0">${shortDate}</span>
+        <span class="cap" style="color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+          ${fromCode} → ${toCode} · ${w.e}
+        </span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+        <span class="amt mono" style="font-size:12.5px">${f(w.amt)}</span>
+        <span style="color:var(--faint);font-size:13px">›</span>
+      </div>
+    </div>
+  </div>`;
+}
+
 function wcard(w){
   return `<div class="card tap" onclick="go('detail',{id:'${w.id}'})">
-<div class="row"><div><div class="wb mono">${w.id}</div><div class="sub">${w.t}</div></div><div><div class="amt mono">${f(w.amt)}</div>${mt(w.m)}</div></div>
+<div class="row"><div><div class="wb mono">${w.id}</div><div class="sub"><span class="mono" style="color:var(--cyan);font-weight:600">${w.dt||'28 Sep 2026'}</span> · ${w.t}</div></div><div><div class="amt mono">${f(w.amt)}</div>${mt(w.m)}</div></div>
 <div class="two"><div><div class="k">Consignor</div><div class="v">${w.c}</div></div><div><div class="k">Consignee</div><div class="v">${w.e}</div></div></div>
 <div class="rt"><i></i><s></s>${w.a} → ${w.b}</div>
 <div class="bt"><span class="badge b-${cls(w.st)}">${w.st}</span><span class="lnk">${w.st=='ON TRIP'?'Track':'View'} →</span></div></div>`;
 }
 
 function wRecentItem(w){
-  return `<div class="div-item" onclick="go('detail',{id:'${w.id}'})">
-<div class="row"><div><span class="wb mono">${w.id}</span><span class="sub" style="margin-left:6px">${w.t}</span></div><div class="amt mono">${f(w.amt)}</div></div>
-<div class="row" style="margin-top:3px"><div class="sub">${w.c} → ${w.e}</div>${mt(w.m)}</div>
-<div class="row" style="margin-top:4px"><div class="rt" style="font-size:10.5px"><i></i><s></s>${w.a} → ${w.b}</div><span class="badge b-${cls(w.st)}">${w.st}</span></div></div>`;
+  return `<div class="it" style="padding:10px 0;display:flex;align-items:center;gap:11px;border-bottom:1px solid var(--line);cursor:pointer" onclick="go('detail',{id:'${w.id}'})">
+    <div class="ic" style="width:34px;height:34px;border-radius:10px;background:var(--p2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--cyan)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+        <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+        <line x1="12" y1="22.08" x2="12" y2="12"></line>
+      </svg>
+    </div>
+    <div style="flex:1;min-width:0">
+      <div class="row" style="justify-content:flex-start;gap:6px">
+        <span class="wb mono" style="font-size:13.5px;font-weight:600">${w.id}</span>
+        <span class="cap mono" style="color:var(--cyan);font-size:10.5px">${w.dt||'28 Sep 2026'}</span>
+        <span class="cap" style="color:var(--muted)">· ${w.t}</span>
+      </div>
+      <div class="sub" style="margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+        ${w.a} → ${w.b} · <span style="color:var(--text)">${w.e}</span>
+      </div>
+    </div>
+    <div style="text-align:right;flex-shrink:0">
+      <div class="amt mono" style="font-size:13.5px;font-weight:600">${f(w.amt)}</div>
+      <span class="badge b-${cls(w.st)}" style="margin-top:2px;display:inline-block">${w.st}</span>
+    </div>
+  </div>`;
+}
+
+let hq = '';
+function onHomeSearch(v){
+  hq = v;
+  const listEl = document.getElementById('homeRecentList');
+  if(listEl){
+    listEl.innerHTML = renderHomeShipments();
+  }
+}
+function renderHomeShipments(){
+  const filtered = W.filter(w => (w.id + w.c + w.e + w.a + w.b).toLowerCase().includes(hq.toLowerCase()));
+  if(filtered.length === 0){
+    return '<div class="empty" style="padding:24px 0"><h3>No matching shipments</h3><div class="sub">Check the search term</div></div>';
+  }
+  return filtered.slice(0, 5).map(wRecentItem).join('');
 }
 
 const kpi=(l,n,d,c='fl',fn='')=>`<div class="kpi" onclick="${fn}"><div class="l">${l}</div><div class="n mono">${n}</div><div class="d ${c}">${d}</div></div>`;
-const trend=`<div class="card"><div class="row"><div><div class="amt mono" style="text-align:left;font-size:19px">₹1,84,200</div><div class="cap">Collected vs spent · last 6 months</div></div><div class="cap">● Collected ● Spent</div></div><svg viewBox="0 0 300 70" width="100%" height="70" preserveAspectRatio="none"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22D3EE" stop-opacity=".35"/><stop offset="1" stop-color="#22D3EE" stop-opacity="0"/></linearGradient></defs><path d="M0,55L50,52 100,48 150,40 200,30 250,12 300,4V70H0Z" fill="url(#g)"/><path d="M0,55L50,52 100,48 150,40 200,30 250,12 300,4" fill="none" stroke="#22D3EE" stroke-width="2"/><path d="M0,62L50,60 100,58 150,56 200,53 250,50 300,46" fill="none" stroke="#3B4A66" stroke-width="1.6"/></svg></div>`;
+const trend=`<div class="card"><div class="row"><div><div class="amt mono" style="text-align:left;font-size:19px">₹1,84,200</div><div class="cap">Collected vs spent · last 6 months</div></div><div class="cap" style="font-size:10.5px;display:flex;align-items:center;gap:6px"><span style="color:var(--cyan)">●</span> Collected <span style="color:#5C6B87">●</span> Spent</div></div><svg viewBox="0 0 300 70" width="100%" height="70" preserveAspectRatio="none"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22D3EE" stop-opacity=".35"/><stop offset="1" stop-color="#22D3EE" stop-opacity="0"/></linearGradient></defs><path d="M0,55L50,52 100,48 150,40 200,30 250,12 300,4V70H0Z" fill="url(#g)"/><path d="M0,55L50,52 100,48 150,40 200,30 250,12 300,4" fill="none" stroke="#22D3EE" stroke-width="2.2"/><path d="M0,62L50,60 100,58 150,56 200,53 250,50 300,46" fill="none" stroke="#3B4A66" stroke-width="1.6"/></svg></div>`;
 const kvs=a=>a.map(([k,v,m])=>`<div class="kv"><span class="a">${k}</span><span class="${m?'mono':''}">${v}</span></div>`).join('');
 const outstanding=()=>W.filter(w=>PD.includes(w.id));
 
@@ -180,13 +326,14 @@ function editB(id){
   sheet('Edit Waybill',
     fld('From Location',w.a)+
     fld('To Location',w.b)+
+    fld('Booking Date',w.dt||'28 Sep 2026')+
     fld('Consignor',w.c)+
     fld('Consignee',w.e)+
     fld('Freight (₹)',w.amt,'number')+
     fld('Payment Mode',w.m,'',['CREDIT','PAID','TO-PAY']),
     'Save Changes',
     v=>{
-      w.a=v[0]||w.a;w.b=v[1]||w.b;w.c=v[2]||w.c;w.e=v[3]||w.e;w.amt=+v[4]||w.amt;w.m=v[5]||w.m;
+      w.a=v[0]||w.a;w.b=v[1]||w.b;w.dt=v[2]||w.dt;w.c=v[3]||w.c;w.e=v[4]||w.e;w.amt=+v[5]||w.amt;w.m=v[6]||w.m;
       toast('Waybill updated');draw();
     }
   );
@@ -197,10 +344,19 @@ function editT(i){
   sheet('Edit Trip',
     fld('Vehicle',t.v,'',['KL-07-BZ-9012','KL-07-CX-5544','DL-01-AX-4321'])+
     fld('Driver',t.dr,'',['Anoop Nair','Bibin Jose','Dony Thomas'])+
-    fld('District',t.d),
+    fld('Helper (Optional)',t.h==='—'?'None':t.h,'',['None','Rajesh Verma','Arun Kumar','Suresh Kumar'])+
+    fld('District',t.d)+
+    fld('Trip Date',t.rawDate||'2026-09-28','date'),
     'Save Changes',
     v=>{
-      t.v=v[0];t.dr=v[1];t.d=v[2];
+      t.v=v[0];
+      t.dr=v[1];
+      t.h=(v[2]==='None'||!v[2])?'—':v[2];
+      t.d=v[3];
+      t.rawDate=v[4];
+      const tripDate=v[4]?new Date(v[4]).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'28 Sep';
+      const m=(t.dt||'').match(/·\s*(\d+\s*stops?.*)/);
+      t.dt=tripDate+(m?' · '+m[1]:' · 0 stops');
       toast('Trip updated');draw();
     }
   );
@@ -260,40 +416,343 @@ let STAFF=[
   ['Priya Menon','+91 94470 55823','OFFICE','At hub']
 ];
 
+function downloadReportSheet(){
+  sheet('Download & Export',
+    [['📊','Export as Excel','Spreadsheet with all metrics & variance data'],
+     ['📄','Export as PDF','Formatted document with charts and route ledger'],
+     ['🖨','Print Report','Compact summary layout for printing']
+    ].map(x=>`<div class="it" onclick="sheetX();toast('${x[1]} started')"><div class="ic">${x[0]}</div><div class="m"><div class="t">${x[1]}</div><div class="s">${x[2]}</div></div>›</div>`).join(''),
+    ''
+  );
+}
+
 const V={
-home:()=>[hdr('Smart Way Logistics','Ernakulam Hub · Admin',{act:`<div class="ib" onclick="toast('3 new alerts')">🔔</div>`}),
-`<div class="kp">${kpi("Today's Collections",'₹58,400','▲ 12% vs yesterday','up',"tb('pay')")}${kpi('Active Shipments',W.filter(w=>w.st!='DELIVERED').length+19,'6 arriving today','fl',"tb('ships')")}${kpi('Pending Dues',f(outstanding().reduce((s,w)=>s+w.amt,0)),'▲ '+outstanding().length+' unsettled','dn',"tb('pay');pv='outflow';draw()")}${kpi('Vehicles on Road','9 / 14','5 at hub','fl',"go('fleet')")}</div>${trend}
-<h2 class="sh">Popular routes this month <span class="lnk" onclick="go('reports')">See all</span></h2><div class="kp">${[['Trivandrum',600,19],['Kollam',358,8],['Alapuzha',65,2]].map(r=>`<div class="kpi" style="width:168px"><div class="rt" style="justify-content:space-between">Ernakulam<span>${r[0]}</span></div><div class="rt" style="margin:9px 0"><i></i><s></s></div><div class="row cap"><span>Avg freight<br><b class="mono" style="color:var(--text)">${f(r[1])}</b></span><span style="text-align:right">Waybills<br><b class="mono" style="color:var(--text)">${r[2]}</b></span></div></div>`).join('')}</div>
-<h2 class="sh">Recent shipments <span class="lnk" onclick="tb('ships')">View all</span></h2><div class="div-list">${W.slice(0,3).map(wRecentItem).join('')}</div>`],
+home:()=>{
+  const hdrHome = `<div class="hd" style="padding:8px 16px 10px">
+  <div class="top">
+    <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0">
+      <div style="width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--cyan),#0891b2);display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 4px 10px #22D3EE33">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#062028" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="1" y="3" width="15" height="13"></rect>
+          <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+          <circle cx="5.5" cy="18.5" r="2.5"></circle>
+          <circle cx="18.5" cy="18.5" r="2.5"></circle>
+        </svg>
+      </div>
+      <div>
+        <h1 style="font-size:14.5px;font-weight:700;margin:0;letter-spacing:-.01em;color:var(--text);line-height:1.2">Smart Way Logistics</h1>
+        <div class="cap" style="font-size:10.5px;color:var(--muted);margin-top:1px">Ernakulam Hub · Admin</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <div class="ib" style="position:relative" onclick="toast('3 new alerts')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FBBF24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+        </svg>
+        <span style="position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--cyan)"></span>
+      </div>
+      <div class="ib mono" style="font-weight:700;color:var(--cyan);font-size:13px" onclick="go('more')">A</div>
+    </div>
+  </div>
+</div>`;
+
+  const kpis = `<div class="kp" style="scroll-snap-type:x mandatory">
+    ${kpi("Today's Collections",'₹58,400','▲ 12% vs yesterday','up',"tb('pay')")}
+    ${kpi('Active Shipments','23','6 arriving today','fl',"tb('ships')")}
+    ${kpi('Pending Dues','₹595','▲ 4 unsettled','dn',"tb('pay');pv='outflow';draw()")}
+    ${kpi('Vehicles on Road','9 / 14','5 at hub','fl',"go('fleet')")}
+  </div>`;
+
+  const searchBar = `<div style="display:flex;align-items:center;gap:8px;margin:0 0 12px">
+    <div class="search" style="flex:1;margin:0">
+      🔍<input id="homeSearchInput" placeholder="Search shipments, waybills..." value="${hq}" oninput="onHomeSearch(this.value)">
+    </div>
+    <div class="ib" onclick="sheet('Filter Shipments',fld('Status','','',['All','BOOKED','ON TRIP','DELIVERED'])+fld('Payment Mode','','',['All','PAID','CREDIT','TO-PAY']),'Apply Filters',v=>toast('Filters applied'))">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+      </svg>
+    </div>
+  </div>`;
+
+  const routes = `<h2 class="sh">Popular routes this month <span class="lnk" onclick="go('reports')">See all</span></h2>
+  <div class="kp" style="scroll-snap-type:x mandatory">${[['Trivandrum',600,19],['Kollam',358,8],['Alapuzha',65,2]].map(r=>`<div class="kpi" style="width:168px;flex:0 0 168px;scroll-snap-align:start" onclick="go('reports')">
+    <div class="rt" style="justify-content:space-between;font-size:12.5px;font-weight:600">Ernakulam<span>${r[0]}</span></div>
+    <div class="rt" style="margin:9px 0"><i style="width:6px;height:6px;border-radius:50%;background:var(--cyan)"></i><s style="flex:1;height:1px;background:repeating-linear-gradient(90deg,var(--line) 0 4px,transparent 4px 8px)"></s><i style="width:4px;height:4px;border-radius:50%;background:var(--cyan)"></i></div>
+    <div class="row cap"><span>Avg freight<br><b class="mono" style="color:var(--text);font-size:13px">${f(r[1])}</b></span><span style="text-align:right">Waybills<br><b class="mono" style="color:var(--text);font-size:13px">${r[2]}</b></span></div>
+  </div>`).join('')}</div>`;
+
+  const recent = `<h2 class="sh">Recent shipments <span class="lnk" onclick="tb('ships')">View all</span></h2>
+  <div id="homeRecentList" style="border-top:1px solid var(--line);margin-bottom:12px">${renderHomeShipments()}</div>`;
+
+  const fab = `<div class="fab" onclick="newB()">+</div>`;
+
+  return [hdrHome, `<div class="scroll">${kpis}${trend}${searchBar}${routes}${recent}</div>${fab}`, 1];
+},
 
 ships:()=>{
-  const L=W.filter(w=>(fs=='all'||w.st==fs)&&(w.id+w.e+w.c).toLowerCase().includes(q.toLowerCase()));
-  return [hdr('Shipments','Today · 28 Sep 2026',{act:`<div class="ib c" onclick="newB()">+</div>`}),
-dateChips(['Today','Yesterday','This week','Custom'],dr,'setDr')+srch('Waybill or consignee…')+`<div class="rail">${['all','BOOKED','ON TRIP','DELIVERED'].map(x=>`<div class="chip ${x==fs?'status-on':''}" onclick="fs='${x}';draw()">${x=='all'?'All':x} · ${x=='all'?W.length:W.filter(w=>w.st==x).length}</div>`).join('')}</div>
-<div class="scroll" id="sc">${L.map(wcard).join('')||'<div class="empty"><h3>No waybills found</h3></div>'}</div>`,1]},
+  const dateFiltered = W.filter(w => {
+    if(dr==='Today') return !w.dt || w.dt.includes('28 Sep');
+    if(dr==='Yesterday') return w.dt && w.dt.includes('27 Sep');
+    if(dr==='This week') return true;
+    return true;
+  });
+  const L=dateFiltered.filter(w=>(fs=='all'||w.st==fs)&&(w.id+w.e+w.c+w.a+w.b).toLowerCase().includes(q.toLowerCase()));
+  const groups={};
+  L.forEach(w=>{
+    const dest=w.b||'Other';
+    if(!groups[dest]) groups[dest]=[];
+    groups[dest].push(w);
+  });
+  const destList=Object.keys(groups);
+
+  const headerBtns=`<div class="ib" onclick="shipDensity=(shipDensity==='compact'?'card':'compact');draw();" title="${shipDensity==='compact'?'Switch to Cards':'Switch to Compact'}">
+    ${shipDensity==='compact'
+      ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>`
+      : `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>`
+    }
+  </div>`;
+
+  const routeSummaryBar=`<div class="row cap" style="padding:0 16px 6px;margin-top:-2px">
+    <span><b>${L.length}</b> waybills in <b>${destList.length}</b> hubs</span>
+    <span class="lnk" onclick="toggleAllRoutes([${destList.map(d=>`'${d}'`).join(',')}])">
+      ${openRoutes.length===destList.length?'Collapse all':'Expand all'}
+    </span>
+  </div>`;
+
+  const content = destList.length ? destList.map(dest=>{
+    const items=groups[dest];
+    const totalAmt=items.reduce((s,w)=>s+w.amt,0);
+    const isOpen=openRoutes.includes(dest);
+    return `<div class="card" style="padding:10px 12px;margin:8px 0 6px;cursor:pointer;background:var(--p2);border-color:var(--line)" onclick="toggleRoute('${dest}')">
+      <div class="row">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="font-size:12px;color:var(--cyan);font-weight:700;display:inline-block;transition:transform .2s;transform:rotate(${isOpen?90:0}deg)">›</span>
+          <b style="font-size:13px">${dest} Hub</b>
+          <span class="badge b-BOOKED" style="font-size:8.5px">${items.length}</span>
+        </div>
+        <div style="text-align:right">
+          <span class="amt mono" style="font-size:13px">${f(totalAmt)}</span>
+        </div>
+      </div>
+    </div>
+    ${isOpen ? `<div style="padding-left:2px">${items.map(shipDensity==='compact'?wCompact:wcard).join('')}</div>` : ''}`;
+  }).join('') : '<div class="empty"><h3>No waybills found</h3><div class="sub">Try another date or filter</div></div>';
+
+  const dateSub = dr === 'Today' ? 'Today · 28 Sep 2026' :
+    dr === 'Yesterday' ? 'Yesterday · 27 Sep 2026' :
+    dr === 'This week' ? 'This week · 22–28 Sep 2026' :
+    `Custom · ${customFrom} to ${customTo}`;
+
+  return [hdr('Shipments',dateSub,{act:headerBtns}),
+dateChips(['Today','Yesterday','This week','Custom'],dr,'setDr')+srch('Waybill or consignee…')+`<div class="rail">${['all','BOOKED','ON TRIP','DELIVERED'].map(x=>`<div class="chip ${x==fs?'status-on':''}" onclick="fs='${x}';draw()">${x=='all'?'All':x} · ${x=='all'?dateFiltered.length:dateFiltered.filter(w=>w.st==x).length}</div>`).join('')}</div>`+routeSummaryBar+
+`<div class="scroll" id="sc">${content}</div><div class="fab" onclick="newB()">+</div>`,1]},
 
 detail:()=>{
   const w=W.find(x=>x.id==S.p.id),pm={PAID:'Collected at booking',CREDIT:'Billed to account · settled monthly','TO-PAY':'Consignee pays driver on delivery'}[w.m],
   sts=['BOOKED','LOADED','ON TRIP','ARRIVED','DELIVERED'],ci=Math.max(sts.indexOf(w.st),0);
-  return [`<div class="hd"><div class="top"><div class="ib" onclick="bk()">‹</div><span class="cap" style="flex:1">Back to Waybills</span><span class="lnk" style="margin-right:8px" onclick="editB('${w.id}')">✎ Edit</span><div class="ib" onclick="sheet('Waybill actions',['📄 Download PDF','🖨 Print','⧉ Duplicate','🔗 Public Tracking Link'].map(x=>'<div class=it onclick=sheetX();toast(this.textContent)>'+x+'</div>').join('')+'<div class=it style=color:var(--red) onclick=sheetX();toast(\\'Delete needs confirmation\\')>🗑 Delete Waybill</div>')">⋯</div></div><div class="row" style="margin-top:10px"><span class="wb mono" style="font-size:20px">${w.id}</span><span class="badge b-${cls(w.st)}">${w.st}</span></div></div>
-<div class="tabs">${['details','status','activity'].map(x=>`<div class="${dt==x?'on':''}" onclick="dt='${x}';draw()">${x[0].toUpperCase()+x.slice(1)}</div>`).join('')}</div>`,
-dt=='details'?`<div class="scroll">
-<div class="card"><h2 class="sh" style="margin-top:0">Payment Details</h2>${kvs([['Payment Mode',`<span class="badge b-${cls(w.m)}">${w.m}</span>`],['How it settles',pm],['Freight',f(w.amt)+'.00',1]])}<div class="tot"><span>Grand Total</span><span class="mono">${f(w.amt)}.00</span></div></div>
+  const topBar = `<div class="hd"><div class="top"><div class="ib" onclick="bk()">‹</div><span class="cap" style="flex:1">Back to Waybills</span><span class="lnk" style="margin-right:8px" onclick="editB('${w.id}')">✎ Edit</span><div class="ib" onclick="sheet('Waybill actions',['📄 Download PDF','🖨 Print','⧉ Duplicate','🔗 Public Tracking Link'].map(x=>'<div class=it onclick=sheetX();toast(this.textContent)>'+x+'</div>').join('')+'<div class=it style=color:var(--red) onclick=sheetX();toast(\\'Delete needs confirmation\\')>🗑 Delete Waybill</div>')">⋯</div></div><div class="row" style="margin-top:10px"><span class="wb mono" style="font-size:20px">${w.id}</span><span class="badge b-${cls(w.st)}">${w.st}</span></div></div>
+<div class="tabs">${['details','status','activity'].map(x=>`<div class="${dt==x?'on':''}" onclick="dt='${x}';draw()">${x[0].toUpperCase()+x.slice(1)}</div>`).join('')}</div>`;
+
+  const body = dt=='details'?`<div class="card"><h2 class="sh" style="margin-top:0">Booking & Payment</h2>${kvs([['Booking Date',w.dt||'28 Sep 2026',1],['Timestamp',w.t,1],['Payment Mode',`<span class="badge b-${cls(w.m)}">${w.m}</span>`],['How it settles',pm],['Freight',f(w.amt)+'.00',1]])}<div class="tot"><span>Grand Total</span><span class="mono">${f(w.amt)}.00</span></div></div>
 <div class="card"><h2 class="sh" style="margin-top:0">Route</h2>${kvs([['From',w.a],['To',w.b]])}</div>
 <div class="card"><h2 class="sh" style="margin-top:0">Consignor (Sender)</h2>${kvs([['Business',w.c]])}</div>
-<div class="card"><h2 class="sh" style="margin-top:0">Consignee</h2>${kvs([['Name',w.e]])}</div></div>`
-:dt=='status'?`<div class="scroll"><div class="card">${sts.map((s,i)=>`<div class="tl ${i<ci?'done':i==ci?'cur':''}"><div class="dot">${i<ci?'✓':''}</div><div><div class="v">${s}</div>${i<=ci?'<div class="sub">Location not specified · today</div>':''}</div></div>`).join('')}</div><button class="btn gr" onclick="updSt('${w.id}')">Update Status</button></div>`
-:`<div class="scroll"><div class="card">${['Updated status to '+w.st,'Updated waybill '+w.id+' details','Waybill created'].map(x=>`<div class="kv"><span>${x}<div class="sub">Admin User · today</div></span><span class="badge b-BOOKED">UPDATE</span></div>`).join('')}</div></div>`]},
+<div class="card"><h2 class="sh" style="margin-top:0">Consignee</h2>${kvs([['Name',w.e]])}</div>`
+  :dt=='status'?`<div class="card">${sts.map((s,i)=>`<div class="tl ${i<ci?'done':i==ci?'cur':''}"><div class="dot">${i<ci?'✓':''}</div><div><div class="v">${s}</div>${i<=ci?`<div class="sub">Location not specified · ${w.dt||'today'}</div>`:''}</div></div>`).join('')}</div><button class="btn gr" style="margin-top:4px" onclick="updSt('${w.id}')">Update Status</button>`
+  :`<div class="card">${['Updated status to '+w.st,'Updated waybill '+w.id+' details','Waybill created on '+(w.dt||'28 Sep 2026')].map(x=>`<div class="kv"><span>${x}<div class="sub">Admin User · ${w.dt||'today'}</div></span><span class="badge b-BOOKED">UPDATE</span></div>`).join('')}</div>`;
+
+  return [topBar, body];
+},
 
 book:()=>{
-  const s=S.p.s||0,st=['Route','Parties','Parcel','Review'];
-  const bd=[`${fld('From Location',B.a||'Ernakulam')}${fld('To Location',B.b||'Trivandrum')}${fld('Booking Date','2026-09-28','date')}<div class="k">Recent routes</div><div class="rail" style="padding:6px 0">${['Trivandrum','Kollam','Alapuzha'].map(x=>`<div class="chip" onclick="document.querySelectorAll('input')[1].value='${x}'">Ernakulam → ${x}</div>`).join('')}</div>`,
-`${fld('Consignor (business name)',B.c||'Speed A Way Pvt Ltd')}${fld('Consignee (business name)',B.e||'')}${fld('Consignee mobile',B.mo||'','tel')}`,
-`<div class="r2">${fld('Packages',B.pk||'1','number')}${fld('Type',B.ty||'Box','text')}</div>${fld('Freight (₹)',B.fr||'600','number')}${fld('Handling (₹)',B.hd||'0','number')}${fld('Tax %',B.tx||'0','number')}`,
-`<div class="card">${kvs([['Route',(B.a||'')+' → '+(B.b||'')],['Consignor',B.c||'—'],['Consignee',B.e||'—'],['Parcel',(B.pk||1)+' '+(B.ty||'Box')],['Grand Total',f(B.tot||0),1]])}</div><div class="k" style="margin-bottom:6px">Payment mode</div>${[['PAID','Paid','Collected from staff at booking'],['TO-PAY','To Pay','Consignee pays driver on delivery'],['CREDIT','Credit','Added to account · monthly billing']].map(m=>`<div class="it card" style="padding:11px;${B.m==m[0]?'border-color:var(--cyan)':''}" onclick="B.m='${m[0]}';draw()"><div class="m"><div class="t">${m[1]}</div><div class="s">${m[2]}</div></div>${B.m==m[0]?'✓':''}</div>`).join('')}`];
-  return [hdr('New Booking','Step '+(s+1)+' of 4 · '+st[s],{back:1}),`<div class="rail">${st.map((x,i)=>`<div class="chip ${i==s?'date-on':''}">${i+1} ${x}</div>`).join('')}</div><div class="scroll">${bd[s]}</div><div class="bar"><button class="btn g" onclick="bStep(${s},-1)">Back</button><button class="btn" onclick="bStep(${s},1)">${s==3?'Issue Waybill':'Continue'}</button></div>`,1]},
+  const s = B.s || 1;
+  const topAppbar = `
+  <div class="appbar">
+    <div class="appbar-top">
+      <div class="ib" onclick="bkPrev()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#c9d3e3" stroke-width="2.2"><path d="M15 6l-6 6 6 6"/></svg>
+      </div>
+      <h1 style="font-size:15.5px;font-weight:700;margin:0;flex:1">New Booking</h1>
+      <span class="step-count">Step ${s} of 4</span>
+    </div>
+    <div class="progress">
+      <div class="prog-seg" onclick="goToBookingStep(1)" title="Step 1: Route"><i style="width:${s>=1?'100%':'0%'}"></i></div>
+      <div class="prog-seg" onclick="goToBookingStep(2)" title="Step 2: Parties"><i style="width:${s>=2?'100%':'0%'}"></i></div>
+      <div class="prog-seg" onclick="goToBookingStep(3)" title="Step 3: Parcel"><i style="width:${s>=3?'100%':'0%'}"></i></div>
+      <div class="prog-seg" onclick="goToBookingStep(4)" title="Step 4: Review"><i style="width:${s>=4?'100%':'0%'}"></i></div>
+    </div>
+    <div class="steps-label">
+      <span class="${s>=1?'on':''}" onclick="goToBookingStep(1)" style="cursor:pointer">Route</span>
+      <span class="${s>=2?'on':''}" onclick="goToBookingStep(2)" style="cursor:pointer">Parties</span>
+      <span class="${s>=3?'on':''}" onclick="goToBookingStep(3)" style="cursor:pointer">Parcel</span>
+      <span class="${s>=4?'on':''}" onclick="goToBookingStep(4)" style="cursor:pointer">Review</span>
+    </div>
+  </div>`;
 
-trips:()=>[hdr('Trips','Multi-stop district runs',{act:`<div class="ib c" onclick="newT()">+</div>`}),dateChips(['Today','Yesterday','This week','Custom'],dr,'setDr')+`<div class="scroll">${T.map((t,i)=>`<div class="card tap" onclick="go('builder',{i:${i}})"><div class="row"><div><div class="wb">${t.d}</div><div class="sub">${t.dt}</div></div><span class="badge b-${cls(t.st)}">${t.st}</span></div><div class="two"><div><div class="k">Driver</div><div class="v">${t.dr}</div><div class="sub">Helper: ${t.h}</div></div><div><div class="k">Vehicle</div><div class="v mono">${t.v}</div><div class="sub">${t.vn}</div></div></div>${t.cap?`<div class="gauge"><i style="width:${t.cap}%;background:var(--cyan)"></i></div>`:''}<div class="bt"><span class="sub">${t.n}</span><div style="display:flex;gap:10px"><span class="lnk" onclick="event.stopPropagation();editT(${i})">✎ Edit</span><span class="lnk">Open →</span></div></div></div>`).join('')}</div>`,1],
+  let content = '';
+
+  if(s === 1){
+    content = `
+    <div class="card">
+      <div class="bk-card-h3">
+        <span class="ic"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#22D3EE" stroke-width="2.4"><path d="M12 21s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12Z"/><circle cx="12" cy="9" r="2.3"/></svg></span>
+        Route & Date
+      </div>
+      <div class="swap-row">
+        <div class="field"><label>From Location <b>*</b></label><input id="bk_from" value="${B.a||'Ernakulam'}"></div>
+        <div class="swap-btn" onclick="swapRoute()" title="Swap Route">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8A99B3" stroke-width="2"><path d="M7 7h13M17 3l3 4-3 4M17 17H4M7 21l-3-4 3-4"/></svg>
+        </div>
+        <div class="field"><label>To Location <b>*</b></label><input id="bk_to" value="${B.b||''}" placeholder="Destination"></div>
+      </div>
+      <div class="field" style="margin-top:11px">
+        <label>Booking Date <b>*</b></label>
+        <input id="bk_date" type="date" value="${B.dt_raw||'2026-09-28'}">
+      </div>
+    </div>
+
+    <div style="font-size:10px; color:var(--muted); font-weight:600; margin-bottom:6px; letter-spacing:.05em">RECENT ROUTES</div>
+    <div class="chip-rail">
+      <div class="route-chip" onclick="selectRoute('Ernakulam','Trivandrum')">Ernakulam → Trivandrum</div>
+      <div class="route-chip" onclick="selectRoute('Ernakulam','Kollam')">Ernakulam → Kollam</div>
+      <div class="route-chip" onclick="selectRoute('Ernakulam','Alapuzha')">Ernakulam → Alapuzha</div>
+      <div class="route-chip" onclick="selectRoute('Ernakulam','Pathanamthitta')">Ernakulam → Pathanamthitta</div>
+    </div>`;
+  } else if(s === 2){
+    const tab = B.partyTab || 'sender';
+    content = `
+    <div class="tabs2">
+      <div class="t ${tab==='sender'?'active':''}" onclick="syncBookingInputs();B.partyTab='sender';draw()">Consignor</div>
+      <div class="t ${tab==='receiver'?'active':''}" onclick="syncBookingInputs();B.partyTab='receiver';draw()">Consignee</div>
+    </div>
+
+    <div id="sender" style="display:${tab==='sender'?'block':'none'}">
+      <div class="card">
+        <div class="bk-card-h3">
+          <span class="ic"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#22D3EE" stroke-width="2.2"><path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6"/></svg></span>
+          Sender Company
+        </div>
+        <div class="field"><label>Business Name <b>*</b></label><input id="bk_c" value="${B.c||''}" placeholder="Search or type"></div>
+        <div class="row2">
+          <div class="field"><label>Contact Person</label><input id="bk_cp" value="${B.cp||''}" placeholder="Name / mobile"></div>
+          <div class="field"><label>GSTIN</label><input id="bk_gstin" value="${B.gstin||''}" placeholder="Optional"></div>
+        </div>
+        <div class="field"><label>Pickup Address <b>*</b></label><textarea id="bk_paddr" placeholder="Full pickup address">${B.paddr||''}</textarea></div>
+      </div>
+    </div>
+
+    <div id="receiver" style="display:${tab==='receiver'?'block':'none'}">
+      <div class="card">
+        <div class="bk-card-h3">
+          <span class="ic"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#22D3EE" stroke-width="2.2"><path d="M21 10l-9 6-9-6 9-6 9 6Z"/><path d="M3 10v6l9 6 9-6v-6"/></svg></span>
+          Receiver Company
+        </div>
+        <div class="field"><label>Business Name <b>*</b></label><input id="bk_e" value="${B.e||''}" placeholder="Search or type"></div>
+        <div class="row2">
+          <div class="field"><label>Mobile</label><input id="bk_mo" value="${B.mo||''}" placeholder="+91 98765 43210"></div>
+          <div class="field"><label>GSTIN</label><input id="bk_egstin" value="${B.egstin||''}" placeholder="Optional"></div>
+        </div>
+        <div class="field"><label>Delivery Address <b>*</b></label><textarea id="bk_daddr" placeholder="Full delivery address">${B.daddr||''}</textarea></div>
+      </div>
+    </div>`;
+  } else if(s === 3){
+    content = `
+    <div class="card">
+      <div class="bk-card-h3">
+        <span class="ic"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#22D3EE" stroke-width="2.2"><path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7z"/></svg></span>
+        Parcel Details
+      </div>
+      <div class="row3">
+        <div class="field"><label>Packages <b>*</b></label><input id="bk_pk" value="${B.pk||'1'}"></div>
+        <div class="field"><label>Type <b>*</b></label><input id="bk_ty" value="${B.ty||'Box'}" placeholder="Box / Bag"></div>
+        <div class="field"><label>Volume</label><input id="bk_vol" value="${B.vol||''}" placeholder="cm³"></div>
+      </div>
+      <div class="field"><label>Description</label><textarea id="bk_desc" placeholder="Contents, special instructions…">${B.desc||''}</textarea></div>
+    </div>
+
+    <div class="card">
+      <div class="bk-card-h3">
+        <span class="ic"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#22D3EE" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9 9.5c0-1.4 1.3-2.5 3-2.5s3 .9 3 2c0 3-6 1.5-6 4.5 0 1.1 1.3 2 3 2s3-1.1 3-2.5"/></svg></span>
+        Charges
+      </div>
+      <div class="row3">
+        <div class="field"><label>Freight <b>*</b></label><input id="bk_fr" type="number" value="${B.fr||'600'}" oninput="calcTotal()"></div>
+        <div class="field"><label>Handling</label><input id="bk_hd" type="number" value="${B.hd||'0'}" oninput="calcTotal()"></div>
+        <div class="field"><label>Tax %</label><input id="bk_tx" type="number" value="${B.tx||'0'}" oninput="calcTotal()"></div>
+      </div>
+      <div class="charge-total">
+        <div class="cap">Grand Total<div>Freight + Handling + Taxes</div></div>
+        <div class="val mono" id="bk_tot_display">₹${B.tot||600}</div>
+      </div>
+    </div>`;
+  } else if(s === 4){
+    content = `
+    <div class="card" id="invoiceCard">
+      <div class="invoice-head" onclick="B.invOpen=!B.invOpen;draw()">
+        <div class="bk-card-h3" style="margin:0">
+          <span class="ic"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#22D3EE" stroke-width="2.2"><path d="M7 3h8l3 3v15H7z"/><path d="M9 9h6M9 13h6M9 17h3"/></svg></span>
+          Invoice & E-Way Bill<span class="opt-tag">Optional</span>
+        </div>
+        <svg style="transform:rotate(${B.invOpen?180:0}deg);transition:transform .2s" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#8A99B3" stroke-width="2.2"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
+      <div id="invoiceBody" style="display:${B.invOpen?'block':'none'};margin-top:11px">
+        <div class="field"><label>Invoice Number</label><input id="bk_inv" value="${B.invNo||''}" placeholder="e.g. INV-2026-001"></div>
+        <div class="row2">
+          <div class="field"><label>E-Way Bill Number</label><input id="bk_eway" value="${B.ewayNo||''}" placeholder="Optional"></div>
+          <div class="field"><label>Valid Until</label><input id="bk_eway_exp" type="date" value="${B.ewayExp||''}"></div>
+        </div>
+        <div class="hint">You can add or edit these later if needed.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="bk-card-h3">
+        <span class="ic"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#22D3EE" stroke-width="2.2"><path d="M20 6L9 17l-5-5"/></svg></span>
+        Review
+      </div>
+      <div class="summary-line"><span class="k">Route</span><span class="v">${B.a||'Ernakulam'} → ${B.b||'Trivandrum'}</span></div>
+      <div class="summary-line"><span class="k">Date</span><span class="v mono">${B.dt||'28 Sep 2026'}</span></div>
+      <div class="summary-line"><span class="k">Consignor</span><span class="v">${B.c||'—'}</span></div>
+      <div class="summary-line"><span class="k">Consignee</span><span class="v">${B.e||'—'}</span></div>
+      <div class="summary-line"><span class="k">Parcel</span><span class="v">${B.pk||1} ${B.ty||'Box'}</span></div>
+      <div class="summary-line"><span class="k">Grand Total</span><span class="v mono" style="color:var(--cyan);font-size:14px">₹${B.tot||600}</span></div>
+    </div>
+
+    <div class="card">
+      <div class="bk-card-h3" style="margin-bottom:8px">Payment Mode</div>
+      <div class="pay-row">
+        <div class="pay-opt ${B.m==='PAID'?'active':''}" onclick="B.m='PAID';draw()">
+          <div class="t">Paid</div>
+          <div class="d">Collected from staff</div>
+        </div>
+        <div class="pay-opt ${B.m==='TO-PAY'?'active':''}" onclick="B.m='TO-PAY';draw()">
+          <div class="t">To Pay</div>
+          <div class="d">Collected on delivery</div>
+        </div>
+        <div class="pay-opt ${B.m==='CREDIT'?'active':''}" onclick="B.m='CREDIT';draw()">
+          <div class="t">Credit</div>
+          <div class="d">Monthly billing</div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  const bottomBar = `
+  <div class="bottom-bar">
+    <button class="btn ghost" onclick="bkPrev()" style="visibility:${s===1?'hidden':'visible'}">Back</button>
+    <button class="btn primary" onclick="bkNext()">${s===4?'Confirm Booking':'Continue'}</button>
+  </div>`;
+
+  return [topAppbar, `<div class="scroll" style="padding-bottom:18px">${content}</div>${bottomBar}`, 1];
+},
+
+trips:()=>{
+  const tripsDateSub = dr === 'Today' ? 'Today · 28 Sep' :
+    dr === 'Yesterday' ? 'Yesterday · 27 Sep' :
+    dr === 'This week' ? 'This week' :
+    `${customFrom} to ${customTo}`;
+  return [hdr('Trips','Multi-stop district runs · '+tripsDateSub),dateChips(['Today','Yesterday','This week','Custom'],dr,'setDr')+`<div class="scroll">${T.map((t,i)=>`<div class="card tap" onclick="go('builder',{i:${i}})"><div class="row"><div><div class="wb">${t.d}</div><div class="sub"><span class="mono" style="color:var(--cyan)">${t.dt}</span></div></div><span class="badge b-${cls(t.st)}">${t.st}</span></div><div class="two"><div><div class="k">Driver</div><div class="v">${t.dr}</div><div class="sub">Helper: ${t.h}</div></div><div><div class="k">Vehicle</div><div class="v mono">${t.v}</div><div class="sub">${t.vn}</div></div></div>${t.cap?`<div class="gauge"><i style="width:${t.cap}%;background:var(--cyan)"></i></div>`:''}<div class="bt"><span class="sub">${t.n}</span><div style="display:flex;gap:10px"><span class="lnk" onclick="event.stopPropagation();editT(${i})">✎ Edit</span><span class="lnk">Open →</span></div></div></div>`).join('')}</div><div class="fab" onclick="newT()">+</div>`,1];
+},
 
 builder:()=>{
   const t=T[S.p.i],un=W.filter(w=>w.st=='BOOKED');
@@ -307,15 +766,17 @@ more:()=>[hdr('More'),`<div class="scroll"><div class="card row" style="justify-
 
 reports:()=>{
   const tot=W.reduce((s,w)=>s+w.amt,0);
-  return [hdr('Reports & Audit','Key metrics and reconciliation',{back:1}),`<div class="scroll"><div class="kp">${kpi('Waybills','30','▲ 100%','up',"tb('ships')")}${kpi('Collected','₹14,270','▲ 100%','up')}${kpi('Spent','₹0','▲ 100%','up')}${kpi('Net Balance','₹14,270','▲ 100%','up')}${kpi('Pending',String(outstanding().length),'tap to view','dn',"tb('pay');pv='outflow';draw()")}</div>${trend}<h2 class="sh">Top routes this month</h2><div class="card">${[['Trivandrum',19],['Kollam',8],['Alapuzha',2],['Pathanamthitta',1]].map((r,i)=>`<div class="kv"><span>${i+1}. Ernakulam → ${r[0]}</span><b class="mono">${r[1]}</b></div>`).join('')}</div>
-<h2 class="sh">Waybills vs payments audit</h2>${CO.map(c=>`<div class="card"><div class="row"><b style="font-size:12.5px">${c[0]}</b><span class="badge b-${c[4]?'PENDING':'PAID'}">${c[4]?'VARIANCE':'CLEAN'}</span></div><div class="two" style="grid-template-columns:1fr 1fr 1fr"><div><div class="k">Billed</div><div class="v mono">${f(c[2]*620)}</div></div><div><div class="k">Received</div><div class="v mono">${f(c[2]*620-c[4])}</div></div><div><div class="k">Variance</div><div class="v mono ${c[4]?'dn':'up'}">${f(c[4])}</div></div></div></div>`).join('')}
-${['Export as Excel','Export as PDF','Print'].map(x=>`<div class="card tap row" onclick="toast('${x} started')"><b style="font-size:12.5px">${x}</b>›</div>`).join('')}</div>`,1]},
+  return [hdr('Reports & Audit','Key metrics and reconciliation',{
+    back:1,
+    act:`<div class="ib" onclick="downloadReportSheet()" title="Download & Export"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg></div>`
+  }),`<div class="scroll"><div class="kp">${kpi('Waybills','30','▲ 100%','up',"tb('ships')")}${kpi('Collected','₹14,270','▲ 100%','up')}${kpi('Spent','₹0','▲ 100%','up')}${kpi('Net Balance','₹14,270','▲ 100%','up')}${kpi('Pending',String(outstanding().length),'tap to view','dn',"tb('pay');pv='outflow';draw()")}</div>${trend}<h2 class="sh">Top routes this month</h2><div class="card">${[['Trivandrum',19],['Kollam',8],['Alapuzha',2],['Pathanamthitta',1]].map((r,i)=>`<div class="kv"><span>${i+1}. Ernakulam → ${r[0]}</span><b class="mono">${r[1]}</b></div>`).join('')}</div>
+<h2 class="sh">Waybills vs payments audit</h2>${CO.map(c=>`<div class="card"><div class="row"><b style="font-size:12.5px">${c[0]}</b><span class="badge b-${c[4]?'PENDING':'PAID'}">${c[4]?'VARIANCE':'CLEAN'}</span></div><div class="two" style="grid-template-columns:1fr 1fr 1fr"><div><div class="k">Billed</div><div class="v mono">${f(c[6]!==undefined?c[6]:c[2]*620)}</div></div><div><div class="k">Received</div><div class="v mono">${f((c[6]!==undefined?c[6]:c[2]*620)-c[4])}</div></div><div><div class="k">Variance</div><div class="v mono ${c[4]?'dn':'up'}">${f(c[4])}</div></div></div></div>`).join('')}</div>`,1]},
 
 companies:()=>[hdr('Companies','Clients & account ledgers',{back:1}),`<div class="scroll">${CO.map((c,i)=>`<div class="card tap row" onclick="go('stmt',{i:${i}})"><div class="av">${c[1]}</div><div style="flex:1"><div class="wb" style="font-size:13px">${c[0]}</div><div class="sub">${c[2]} shipments · ${c[3]}</div></div><div><div class="amt mono ${c[4]?'dn':''}">${f(c[4])}</div><div class="cap" style="text-align:right">Closing bal.</div></div></div>`).join('')}</div>`,1],
 
 stmt:()=>{
   const c=CO[S.p.i];
-  return [hdr('Company Statement','Passbook for '+c[0],{back:1}),`<div class="scroll"><div class="card"><div class="row"><b>SMART WAY LOGISTICS</b><span class="badge b-BOOKED">STATEMENT</span></div><div class="cap">31/08 – 29/09/2026 · GSTIN <span class="mono">${c[5]}</span> · Kerala (32)</div><div class="two" style="grid-template-columns:1fr 1fr 1fr"><div><div class="k">Shipments</div><div class="v mono">${c[2]}</div></div><div><div class="k">Billed</div><div class="v mono">${f(c[2]*620)}</div></div><div><div class="k">Closing</div><div class="v mono ${c[4]?'dn':'up'}">${f(c[4])}</div></div></div><div class="cap">Paid &amp; Credit waybills are billed to the account and settled monthly; To-Pay is collected by the driver and not billed here.</div></div><h2 class="sh">Transactions <span class="lnk" onclick="toast('Printing…')">Print</span></h2><div class="card">${ST.map(r=>`<div class="kv"><span style="flex:1;padding-right:8px"><span class="cap mono">${r[0]}</span><br>${r[1]}</span><span style="text-align:right"><b class="mono ${r[2]>0?'up':'dn'}">${r[2]===''?'—':(r[2]>0?'+':'−')+f(Math.abs(r[2]))}</b><br><span class="cap mono">Bal ${f(r[3])}</span></span></div>`).join('')}</div></div>`,1]},
+  return [hdr('Company Statement','Passbook for '+c[0],{back:1}),`<div class="scroll"><div class="card"><div class="row"><b>SMART WAY LOGISTICS</b><span class="badge b-BOOKED">STATEMENT</span></div><div class="cap">31/08 – 29/09/2026 · GSTIN <span class="mono">${c[5]}</span> · Kerala (32)</div><div class="two" style="grid-template-columns:1fr 1fr 1fr"><div><div class="k">Shipments</div><div class="v mono">${c[2]}</div></div><div><div class="k">Billed</div><div class="v mono">${f(c[6]!==undefined?c[6]:c[2]*620)}</div></div><div><div class="k">Closing</div><div class="v mono ${c[4]?'dn':'up'}">${f(c[4])}</div></div></div><div class="cap">Paid &amp; Credit waybills are billed to the account and settled monthly; To-Pay is collected by the driver and not billed here.</div></div><h2 class="sh">Transactions <span class="lnk" onclick="toast('Printing…')">Print</span></h2><div class="card">${ST.map(r=>`<div class="kv"><span style="flex:1;padding-right:8px"><span class="cap mono">${r[0]}</span><br><span style="font-size:12px;line-height:1.35;display:inline-block">${r[1]}</span>${r[4]?`<div style="margin-top:4px"><span style="display:inline-block;font-size:10px;color:var(--cyan);background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.25);padding:1px 6px;border-radius:4px;font-weight:600">${r[4]}</span></div>`:''}</span><span style="text-align:right;white-space:nowrap;padding-left:4px"><b class="mono ${r[2]>0?'up':r[2]<0?'dn':''}">${r[2]===''?'—':(r[2]>0?'+':'−')+f(Math.abs(r[2]))}</b><br><span class="cap mono">Bal ${f(r[3])}</span></span></div>`).join('')}</div></div>`,1]},
 
 track:()=>[hdr('Track Cargo','Public tracking portal',{back:1}),`<div class="scroll"><div class="search" style="margin:0 0 10px">🔍<input id="ti" value="SWL534" placeholder="Enter waybill no."></div><button class="btn" onclick="draw(1)">Track Cargo</button><div id="tr" style="margin-top:12px">${(w=>w?`<div class="card"><div class="row"><span class="wb mono">${w.id}</span><span class="badge b-${cls(w.st)}">${w.st}</span></div><div class="two"><div><div class="k">Origin</div><div class="v">${w.a} Hub</div></div><div><div class="k">Destination</div><div class="v">${w.b}</div></div></div><div class="cap">Last seen: NH-66 near Alappuzha · <span class="mono">62 km/h</span></div><div class="rt" style="margin-top:12px"><i></i><s></s>${w.a} → ${w.b}</div></div>`:'<div class="empty"><h3>Not found</h3>Check the waybill number.</div>')(W.find(x=>x.id==((document.getElementById('ti')||{}).value||'SWL534').toUpperCase()))}</div></div>`,1],
 
@@ -349,7 +810,27 @@ function draw(keep){
   if(c){const i=$('.search input');if(i){i.focus();i.setSelectionRange(pos,pos)}}
 }
 
-function setDr(x){dr=x;draw()}
+function setDr(x){
+  if(x === 'Custom'){
+    sheet('Select Date Range',
+      fld('From Date', customFrom, 'date') +
+      fld('To Date', customTo, 'date'),
+      'Apply Filter',
+      v => {
+        if(v[0] && v[1]){
+          customFrom = v[0];
+          customTo = v[1];
+          dr = 'Custom';
+          toast('Range: ' + v[0] + ' to ' + v[1]);
+          draw();
+        }
+      }
+    );
+    return;
+  }
+  dr = x;
+  draw();
+}
 function setFu(x){fu=x;draw()}
 function tg(id){sel=sel.includes(id)?sel.filter(x=>x!=id):[...sel,id];draw()}
 function pay1(ids){PD=PD.filter(x=>!ids.includes(x));sel=[];toast(ids.length+' marked as paid');draw()}
@@ -369,11 +850,28 @@ function updSt(id){
 
 function logC(){
   sheet('Log Collection',
-    fld('Vehicle','DL-01-AX-4321')+fld('Collections (₹)','','number')+fld('Expenses (₹)','','number'),
+    fld('Vehicle','DL-01-AX-4321','',['DL-01-AX-4321','KL-07-BZ-9012','KL-07-CX-5544'])+
+    fld('Date','2026-09-28','date')+
+    fld('Place / Destination','Kollam')+
+    fld('Distance (km)','118','number')+
+    fld('Collections (₹)','','number')+
+    fld('Expenses (₹)','','number'),
     'Save',
     v=>{
-      IN.unshift({d:'28 Sept 2026',v:v[0]+' · Today',r:'Ernakulam',c:+v[1]||0,x:+v[2]||0});
-      ps='history';
+      const dateFormatted = v[1] ? new Date(v[1]).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}) : '28 Sep 2026';
+      const driverMap = {'DL-01-AX-4321':'Dony Thomas','KL-07-BZ-9012':'Anoop Nair','KL-07-CX-5544':'Bibin Jose'};
+      const driver = driverMap[v[0]] || 'Driver';
+      const place = (v[2]||'Ernakulam').trim();
+      const km = v[3] ? `${v[3]} km` : '';
+      const routeStr = km ? `${place} · ${km}` : place;
+      IN.unshift({
+        d: dateFormatted,
+        v: `${v[0]} · ${driver}`,
+        r: routeStr,
+        c: +v[4] || 0,
+        x: +v[5] || 0
+      });
+      ps = 'history';
       toast('Collection logged');
       draw();
     }
@@ -384,32 +882,182 @@ function newT(){
   sheet('New Trip',
     fld('Vehicle','','',['KL-07-BZ-9012','KL-07-CX-5544','DL-01-AX-4321'])+
     fld('Driver','','',['Anoop Nair','Bibin Jose','Dony Thomas'])+
-    fld('District','Kollam'),
+    fld('Helper (Optional)','None','',['None','Rajesh Verma','Arun Kumar','Suresh Kumar'])+
+    fld('District','Kollam')+
+    fld('Trip Date','2026-09-28','date'),
     'Create Trip',
     v=>{
-      T.unshift({d:v[2],dt:'28 Sept · 0 stops',st:'SCHEDULED',dr:v[1],h:'—',v:v[0],vn:'Vehicle',cap:0,n:'0 stops · not started'});
+      const helper = (v[2]==='None'||!v[2]) ? '—' : v[2];
+      const tripDate = v[4] ? new Date(v[4]).toLocaleDateString('en-GB',{day:'numeric',month:'short'}) : '28 Sep';
+      const vnMap = {'KL-07-BZ-9012':'Tata Ace', 'KL-07-CX-5544':'Ashok Leyland Dost', 'DL-01-AX-4321':'Mahindra Bolero'};
+      T.unshift({
+        d: v[3] || 'Kollam',
+        dt: tripDate + ' · 0 stops',
+        rawDate: v[4] || '2026-09-28',
+        st: 'SCHEDULED',
+        dr: v[1] || 'Anoop Nair',
+        h: helper,
+        v: v[0] || 'KL-07-BZ-9012',
+        vn: vnMap[v[0]] || 'Truck',
+        cap: 0,
+        n: '0 stops · not started'
+      });
       toast('Trip created');
       draw();
     }
   );
 }
 
-function newB(){B={m:'CREDIT'};go('book',{s:0})}
+function newB(){
+  B = {
+    s: 1,
+    a: 'Ernakulam',
+    b: 'Trivandrum',
+    dt_raw: '2026-09-28',
+    dt: '28 Sep 2026',
+    c: 'Speed A Way Pvt Ltd',
+    cp: '',
+    gstin: '',
+    paddr: '',
+    e: 'Popular Autodealers',
+    mo: '',
+    egstin: '',
+    daddr: '',
+    partyTab: 'sender',
+    pk: 1,
+    ty: 'Box',
+    vol: '',
+    desc: '',
+    fr: 600,
+    hd: 0,
+    tx: 0,
+    tot: 600,
+    invOpen: false,
+    invNo: '',
+    ewayNo: '',
+    ewayExp: '',
+    m: 'CREDIT'
+  };
+  go('book', { s: 1 });
+}
 
-function bStep(s,d){
-  const i=[...document.querySelectorAll('.scroll input')].map(x=>x.value);
-  if(s==0){B.a=i[0];B.b=i[1]}
-  if(s==1){B.c=i[0];B.e=i[1];B.mo=i[2]}
-  if(s==2){B.pk=i[0];B.ty=i[1];B.fr=i[2];B.hd=i[3];B.tx=i[4];B.tot=Math.round((+i[2]+ +i[3])*(1+(+i[4]||0)/100))}
-  if(s+d<0)return bk();
-  if(s+d>3){
-    W.unshift({id:'SWL'+(539+W.length-5),t:'Booked · now',amt:B.tot||0,m:B.m,c:B.c,e:B.e||'—',a:B.a,b:B.b,st:'BOOKED'});
-    if(B.m!='PAID')PD.push(W[0].id);
-    H=[];S={v:'ships',p:{}};
-    toast('Waybill issued');
-    return draw();
+function swapRoute(){
+  syncBookingInputs();
+  const temp = B.a;
+  B.a = B.b || 'Destination';
+  B.b = temp;
+  draw();
+}
+
+function selectRoute(from, to){
+  syncBookingInputs();
+  B.a = from;
+  B.b = to;
+  draw();
+}
+
+function calcTotal(){
+  const fr = +($('#bk_fr') ? $('#bk_fr').value : B.fr) || 0;
+  const hd = +($('#bk_hd') ? $('#bk_hd').value : B.hd) || 0;
+  const tx = +($('#bk_tx') ? $('#bk_tx').value : B.tx) || 0;
+  B.fr = fr;
+  B.hd = hd;
+  B.tx = tx;
+  B.tot = Math.round((fr + hd) * (1 + tx / 100));
+  const totEl = $('#bk_tot_display');
+  if(totEl) totEl.textContent = '₹' + B.tot;
+}
+
+function syncBookingInputs(){
+  const s = B.s || 1;
+  if(s === 1){
+    const fa = $('#bk_from'), fb = $('#bk_to'), fd = $('#bk_date');
+    if(fa) B.a = fa.value;
+    if(fb) B.b = fb.value;
+    if(fd){
+      B.dt_raw = fd.value;
+      if(fd.value){
+        const d = new Date(fd.value);
+        B.dt = d.toLocaleDateString('en-GB', {day:'numeric', month:'short', year:'numeric'});
+      }
+    }
+  } else if(s === 2){
+    const sc = $('#bk_c'), scp = $('#bk_cp'), sg = $('#bk_gstin'), sp = $('#bk_paddr');
+    const re = $('#bk_e'), rm = $('#bk_mo'), rg = $('#bk_egstin'), rd = $('#bk_daddr');
+    if(sc) B.c = sc.value;
+    if(scp) B.cp = scp.value;
+    if(sg) B.gstin = sg.value;
+    if(sp) B.paddr = sp.value;
+    if(re) B.e = re.value;
+    if(rm) B.mo = rm.value;
+    if(rg) B.egstin = rg.value;
+    if(rd) B.daddr = rd.value;
+  } else if(s === 3){
+    const pk = $('#bk_pk'), ty = $('#bk_ty'), vol = $('#bk_vol'), desc = $('#bk_desc');
+    if(pk) B.pk = pk.value;
+    if(ty) B.ty = ty.value;
+    if(vol) B.vol = vol.value;
+    if(desc) B.desc = desc.value;
+    calcTotal();
+  } else if(s === 4){
+    const inv = $('#bk_inv'), ew = $('#bk_eway'), ewe = $('#bk_eway_exp');
+    if(inv) B.invNo = inv.value;
+    if(ew) B.ewayNo = ew.value;
+    if(ewe) B.ewayExp = ewe.value;
   }
-  S={v:'book',p:{s:s+d}};
+}
+
+function bkNext(){
+  syncBookingInputs();
+  if((B.s || 1) < 4){
+    B.s = (B.s || 1) + 1;
+    S.p.s = B.s;
+    draw();
+  } else {
+    const nextNum = 539 + (W.length - 19 >= 0 ? W.length - 19 : 0);
+    const newId = 'SWL' + nextNum;
+    const nowTime = new Date().toLocaleTimeString('en-US', {hour:'numeric', minute:'2-digit'});
+    const dest = (B.b || 'Trivandrum').trim();
+    const destCap = dest.charAt(0).toUpperCase() + dest.slice(1);
+    const origin = (B.a || 'Ernakulam').trim();
+    const originCap = origin.charAt(0).toUpperCase() + origin.slice(1);
+    const newWaybill = {
+      id: newId,
+      dt: B.dt || '28 Sep 2026',
+      t: 'Booked · ' + nowTime,
+      amt: B.tot || 600,
+      m: B.m || 'CREDIT',
+      c: B.c || 'Speed A Way Pvt Ltd',
+      e: B.e || 'Popular Autodealers',
+      a: originCap,
+      b: destCap,
+      st: 'BOOKED'
+    };
+    W.unshift(newWaybill);
+    if(destCap && !openRoutes.includes(destCap)) openRoutes.push(destCap);
+    if(B.m !== 'PAID') PD.push(newId);
+    H = [];
+    S = { v: 'detail', p: { id: newId } };
+    toast('✓ Waybill ' + newId + ' issued!');
+    draw();
+  }
+}
+
+function bkPrev(){
+  syncBookingInputs();
+  if((B.s || 1) > 1){
+    B.s = (B.s || 1) - 1;
+    S.p.s = B.s;
+    draw();
+  } else {
+    bk();
+  }
+}
+
+function goToBookingStep(step){
+  syncBookingInputs();
+  B.s = step;
+  S.p.s = step;
   draw();
 }
 

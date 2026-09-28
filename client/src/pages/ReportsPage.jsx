@@ -426,6 +426,14 @@ export default function ReportsPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
+                <input 
+                  type="text"
+                  placeholder="Search company..."
+                  value={searchTerm}
+                  onChange={e => setSearchTerm(e.target.value)}
+                  className="bg-black/50 border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder:text-white/30 outline-none focus:border-cyan-500 w-44"
+                />
+
                 <select
                   value={billingMonth}
                   onChange={(e) => setBillingMonth(parseInt(e.target.value))}
@@ -517,29 +525,31 @@ export default function ReportsPage() {
                         </td>
                       </tr>
                     ) : (
-                      billingData.rows.map((r) => (
-                        <tr key={r.company_id} className="hover:bg-white/5 transition-colors">
-                          <td className="px-4 py-3.5 font-bold text-white">{r.company_name}</td>
-                          <td className="px-4 py-3.5 text-slate-400">{r.month}</td>
-                          <td className="px-4 py-3.5 text-right text-slate-200">{INR(r.billed)}</td>
-                          <td className="px-4 py-3.5 text-right text-emerald-400 font-medium">{INR(r.received)}</td>
-                          <td className={`px-4 py-3.5 text-right font-bold ${r.outstanding > 0 ? 'text-amber-400' : 'text-slate-400'}`}>
-                            {INR(r.outstanding)}
-                          </td>
-                          <td className="px-4 py-3.5 text-right text-slate-300">{INR(r.current)}</td>
-                          <td className="px-4 py-3.5 text-right text-amber-300">{INR(r.days_0_30)}</td>
-                          <td className="px-4 py-3.5 text-right text-orange-400">{INR(r.days_31_60)}</td>
-                          <td className="px-4 py-3.5 text-right text-red-400 font-semibold">{INR(r.days_60_plus)}</td>
-                          <td className="px-4 py-3.5 text-center">
-                            <button
-                              onClick={() => navigate(`/reports/companies/${r.company_id}`)}
-                              className="text-[11px] bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
-                            >
-                              Statement
-                            </button>
-                          </td>
-                        </tr>
-                      ))
+                      billingData.rows
+                        .filter((r) => !searchTerm || r.company_name.toLowerCase().includes(searchTerm.toLowerCase()))
+                        .map((r) => (
+                          <tr key={r.company_id} className="hover:bg-white/5 transition-colors">
+                            <td className="px-4 py-3.5 font-bold text-white">{r.company_name}</td>
+                            <td className="px-4 py-3.5 text-slate-400">{r.month}</td>
+                            <td className="px-4 py-3.5 text-right text-slate-200">{INR(r.billed)}</td>
+                            <td className="px-4 py-3.5 text-right text-emerald-400 font-medium">{INR(r.received)}</td>
+                            <td className={`px-4 py-3.5 text-right font-bold ${r.outstanding > 0 ? 'text-amber-400' : 'text-slate-400'}`}>
+                              {INR(r.outstanding)}
+                            </td>
+                            <td className="px-4 py-3.5 text-right text-slate-300">{INR(r.current)}</td>
+                            <td className="px-4 py-3.5 text-right text-amber-300">{INR(r.days_0_30)}</td>
+                            <td className="px-4 py-3.5 text-right text-orange-400">{INR(r.days_31_60)}</td>
+                            <td className="px-4 py-3.5 text-right text-red-400 font-semibold">{INR(r.days_60_plus)}</td>
+                            <td className="px-4 py-3.5 text-center">
+                              <button
+                                onClick={() => navigate(`/reports/companies/${r.company_id}`)}
+                                className="text-[11px] bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                              >
+                                Statement
+                              </button>
+                            </td>
+                          </tr>
+                        ))
                     )}
                   </tbody>
                 </table>

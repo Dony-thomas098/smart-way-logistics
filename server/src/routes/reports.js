@@ -1244,7 +1244,7 @@ router.get('/income', async (req, res) => {
 
 // ─── 9. COMPANY MONTHLY BILLING REPORT ─────────────────────────────────────────
 router.get('/company-billing', async (req, res) => {
-  const { month } = req.query; // YYYY-MM
+  let { month, year } = req.query; // Supports month='YYYY-MM' or month=9&year=2026
   const now = new Date();
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -1252,10 +1252,13 @@ router.get('/company-billing', async (req, res) => {
   let targetYear = now.getFullYear();
   let targetMonth = now.getMonth();
 
-  if (month && /^\d{4}-\d{2}$/.test(month)) {
-    const [y, m] = month.split('-').map(Number);
+  if (month && typeof month === 'string' && /^\d{4}-\d{2}$/.test(month.trim())) {
+    const [y, m] = month.trim().split('-').map(Number);
     targetYear = y;
     targetMonth = m - 1;
+  } else {
+    if (year) targetYear = parseInt(year, 10);
+    if (month) targetMonth = parseInt(month, 10) - 1;
   }
 
   const startOfMonth = new Date(targetYear, targetMonth, 1);
@@ -1267,11 +1270,16 @@ router.get('/company-billing', async (req, res) => {
       where: {
         OR: [
           { is_account: true },
-          { billed_waybills: { some: {} } }
+          { billed_waybills: { some: {} } },
+          { sent_waybills: { some: {} } },
+          { received_waybills: { some: {} } }
         ]
       },
       include: {
         billed_waybills: {
+          include: { payment: true }
+        },
+        sent_waybills: {
           include: { payment: true }
         }
       },
@@ -1281,6 +1289,12 @@ router.get('/company-billing', async (req, res) => {
     const rows = [];
 
     for (const c of companies) {
+      // Deduplicate waybills for company (billed + sent)
+      const waybillsMap = new Map();
+      (c.billed_waybills || []).forEach(wb => waybillsMap.set(wb.id, wb));
+      (c.sent_waybills || []).forEach(wb => waybillsMap.set(wb.id, wb));
+      const companyWaybills = Array.from(waybillsMap.values());
+
       let billedThisMonth = 0;
       let receivedThisMonth = 0;
       let totalOutstanding = 0;
@@ -1289,7 +1303,7 @@ router.get('/company-billing', async (req, res) => {
       let bucket31_60 = 0;
       let bucket60_plus = 0;
 
-      for (const wb of c.billed_waybills) {
+      for (const wb of companyWaybills) {
         const amt = Number(wb.grand_total) || 0;
         const bDate = new Date(wb.booking_date);
 
