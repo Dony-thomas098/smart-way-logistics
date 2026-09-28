@@ -15,6 +15,72 @@ const formatDate = (dateStr) => {
   return `${day}/${month}/${year}`;
 };
 
+const renderFormattedAddress = (addressText, districtText, phoneText) => {
+  if (!addressText) {
+    return (
+      <div className="text-xs text-slate-400 print:text-slate-700 mt-1">
+        {districtText ? `${districtText} District` : ''}
+        {phoneText && <div>Phone: <span className="text-white print:text-black font-semibold">{phoneText}</span></div>}
+      </div>
+    );
+  }
+
+  let street = addressText;
+  let gstin = '';
+  let tin = '';
+  let state = '';
+  let code = '';
+
+  // Extract GSTIN / GSTIN/UIN / GST
+  const gstinMatch = street.match(/(?:GSTIN\/UIN|GSTIN|GST):\s*([A-Z0-9]+)/i);
+  if (gstinMatch) {
+    gstin = gstinMatch[1];
+    street = street.replace(/(?:GSTIN\/UIN|GSTIN|GST):\s*[A-Z0-9]+/i, '');
+  }
+
+  // Extract TIN
+  const tinMatch = street.match(/TIN:\s*([A-Z0-9]+)/i);
+  if (tinMatch) {
+    tin = tinMatch[1];
+    street = street.replace(/TIN:\s*[A-Z0-9]+/i, '');
+  }
+
+  // Extract State Name and State Code
+  const stateMatch = street.match(/State\s*Name:\s*([^,]+)(?:,\s*Code:\s*(\d+))?/i) || street.match(/State:\s*([^,]+)(?:,\s*Code:\s*(\d+))?/i);
+  if (stateMatch) {
+    state = stateMatch[1].trim();
+    code = stateMatch[2] ? stateMatch[2].trim() : '';
+    street = street.replace(/(?:State\s*Name|State):\s*[^,]+(?:,\s*Code:\s*\d+)?/i, '');
+  }
+
+  // Clean street string
+  street = street.replace(/\s+/g, ' ').replace(/^[\s,•-]+|[\s,•-]+$/g, '').trim();
+
+  return (
+    <div className="text-xs space-y-1 text-slate-300 print:text-slate-800 mt-1.5 leading-relaxed">
+      {street && (
+        <div className="text-slate-200 print:text-black font-medium">
+          {street}
+        </div>
+      )}
+      {(districtText || state) && (
+        <div className="text-slate-400 print:text-slate-600 font-medium">
+          {districtText ? `${districtText} District` : ''}
+          {districtText && state ? ' • ' : ''}
+          {state ? `${state}${code ? ` (State Code: ${code})` : ''}` : ''}
+        </div>
+      )}
+      {(gstin || tin || phoneText) && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-400 print:text-slate-700 pt-0.5 font-medium">
+          {gstin && <span>GSTIN/UIN: <strong className="text-white print:text-black font-semibold">{gstin}</strong></span>}
+          {tin && <span>TIN: <strong className="text-white print:text-black font-semibold">{tin}</strong></span>}
+          {phoneText && <span>Phone: <strong className="text-white print:text-black font-semibold">{phoneText}</strong></span>}
+        </div>
+      )}
+    </div>
+  );
+};
+
 export default function CompanyStatementPage() {
   const { companyId } = useParams();
   const navigate = useNavigate();
@@ -74,13 +140,19 @@ export default function CompanyStatementPage() {
         @media print {
           @page {
             size: A4 portrait;
-            margin: 10mm;
+            margin: 0 !important;
           }
-          html, body, #root {
+          html, body {
+            margin: 0 !important;
+            padding: 12mm 10mm !important;
             background: white !important;
             color: black !important;
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
+          }
+          html, body, #root {
+            background: white !important;
+            color: black !important;
             height: auto !important;
             min-height: auto !important;
             max-height: none !important;
@@ -104,7 +176,7 @@ export default function CompanyStatementPage() {
             break-inside: avoid !important;
           }
           thead {
-            display: table-header-group !important;
+            display: table-row-group !important;
           }
         }
       `}</style>
@@ -200,16 +272,7 @@ export default function CompanyStatementPage() {
             <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
               <div>
                 <h4 className="text-xl font-bold text-white print:text-black">{company.name}</h4>
-                <p className="text-xs text-slate-400 print:text-slate-700 mt-0.5">
-                  {company.district ? `${company.district} District` : ''}
-                  {company.district && company.address ? ' • ' : ''}
-                  {company.address || ''}
-                </p>
-                {company.phone && (
-                  <p className="text-xs text-slate-400 print:text-slate-800 font-medium mt-0.5">
-                    Phone: <span className="text-white print:text-black font-semibold">{company.phone}</span>
-                  </p>
-                )}
+                {renderFormattedAddress(company.address, company.district, company.phone)}
               </div>
 
               {/* Total Payable Due Highlight on Front Page */}
