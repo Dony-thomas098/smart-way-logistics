@@ -15,6 +15,12 @@ import {
   removeStop as localRemoveStop,
 } from '../utils/tripLogic';
 import { useAuth } from '../context/AuthContext';
+import { ArrowLeft, Plus, Trash2, ArrowUp, ArrowDown, MapPin, Truck, User, Calendar, CheckCircle2, AlertCircle, Search, Package } from 'lucide-react';
+import PageHeader from '../components/ui/PageHeader';
+import Card from '../components/ui/Card';
+import Badge from '../components/ui/Badge';
+import { Chip } from '../components/ui/Chip';
+import Field from '../components/ui/Field';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const pct = (load, cap) => cap > 0 ? Math.min(100, Math.round((load / cap) * 100)) : 0;
@@ -25,11 +31,6 @@ const formatDate = (d) => {
   } catch {
     return String(d);
   }
-};
-
-const ROLE_COLORS = {
-  pickup: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25',
-  drop:   'bg-amber-500/15  text-amber-400  border-amber-500/25',
 };
 
 export default function TripBuilderPage() {
@@ -51,6 +52,7 @@ export default function TripBuilderPage() {
   const [waybillPool, setWaybillPool] = useState([]);
   const [availableDistricts, setAvailableDistricts] = useState([]);
   const [isDistrictSuggestionsOpen, setIsDistrictSuggestionsOpen] = useState(false);
+  const [poolSearch, setPoolSearch] = useState('');
   const districtWrapperRef = useRef(null);
 
   // ── UI state ──────────────────────────────────────────────────────────────────
@@ -150,13 +152,13 @@ export default function TripBuilderPage() {
       if (isNew) {
         const created = await createTrip(header);
         setTrip(created);
-        setSuccess('Trip created.');
+        setSuccess('Trip created successfully.');
         navigate(`/trips/${created.id}`, { replace: true });
       } else {
         const updated = await updateTrip(id, header);
         setTrip(updated);
         setStops(updated.stops || []);
-        setSuccess('Trip updated.');
+        setSuccess('Trip updated successfully.');
       }
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to save trip.');
@@ -201,7 +203,7 @@ export default function TripBuilderPage() {
     // Refresh pool
     getUnassignedWaybillsByDistrict(header.district).then(setWaybillPool);
     setAdding(false);
-    setSuccess(`Added ${selectedWaybills.length} waybill(s).`);
+    setSuccess(`Added ${selectedWaybills.length} waybill(s) to route.`);
   }
 
   // ── Reorder ───────────────────────────────────────────────────────────────────
@@ -230,59 +232,116 @@ export default function TripBuilderPage() {
     }
   }
 
-  const toggleWaybill = useCallback((id) => {
+  const toggleWaybill = useCallback((wbId) => {
     setSelectedWaybills(prev =>
-      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+      prev.includes(wbId) ? prev.filter(x => x !== wbId) : [...prev, wbId]
     );
   }, []);
 
+  const toggleSelectAllPool = () => {
+    const filtered = filteredPool;
+    if (selectedWaybills.length === filtered.length && filtered.length > 0) {
+      setSelectedWaybills([]);
+    } else {
+      setSelectedWaybills(filtered.map(w => w.id));
+    }
+  };
+
   const orderedStops = [...stops].sort((a, b) => a.sequence - b.sequence);
 
-  if (loading) return (
-    <div className="flex items-center justify-center min-h-screen">
-      <div className="w-8 h-8 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin" />
-    </div>
-  );
+  const filteredPool = waybillPool.filter(wb => {
+    if (!poolSearch.trim()) return true;
+    const q = poolSearch.toLowerCase();
+    return (
+      wb.waybill_number?.toLowerCase().includes(q) ||
+      wb.consignor_name?.toLowerCase().includes(q) ||
+      wb.consignee_name?.toLowerCase().includes(q) ||
+      wb.from_location?.toLowerCase().includes(q) ||
+      wb.to_location?.toLowerCase().includes(q)
+    );
+  });
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <div className="w-8 h-8 border-2 border-[#22D3EE] border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-transparent pb-16">
-      <div className="fixed top-0 right-0 w-[600px] h-[400px] bg-cyan-500/5 rounded-full blur-3xl pointer-events-none" />
-
-      <div className="max-w-screen-xl mx-auto px-6 py-8 relative z-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
 
         {/* ── Page Header ──────────────────────────────────────────────────── */}
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="text-2xl font-bold text-white">
-              {isNew ? 'New Trip' : `Trip Builder${trip ? ` — ${trip.district}` : ''}`}
-            </h1>
-            <p className="text-slate-400 text-sm mt-0.5">Plan the route, assign waybills, monitor capacity</p>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => navigate('/trips')}
+              className="w-9 h-9 rounded-xl bg-[#141B2E] border border-[#1E2A42] flex items-center justify-center text-[#8A99B3] hover:text-[#EEF2F7] hover:border-[#22D3EE]/30 transition-colors"
+              title="Back to trips"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-bold text-[#EEF2F7]">
+                {isNew ? 'New Trip' : `Trip Builder — ${trip?.district || header.district || 'Route'}`}
+              </h1>
+              <p className="text-xs sm:text-sm text-[#8A99B3] mt-0.5">
+                Plan the multi-stop route, assign waybills, and monitor vehicle capacity
+              </p>
+            </div>
           </div>
-          <button
-            onClick={() => navigate('/trips')}
-            className="text-slate-400 hover:text-white text-sm flex items-center gap-1.5 transition-colors"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-            </svg>
-            All Trips
-          </button>
+
+          <div className="flex items-center gap-3">
+            {!isNew && (
+              <select
+                value={header.status}
+                onChange={e => setHeader(p => ({ ...p, status: e.target.value }))}
+                className="bg-[#0F1626] border border-[#1E2A42] rounded-xl px-3 py-2 text-xs font-semibold text-[#EEF2F7] focus:outline-none focus:border-[#22D3EE]"
+              >
+                <option value="draft">Draft</option>
+                <option value="in_progress">In Progress</option>
+                <option value="completed">Completed</option>
+              </select>
+            )}
+            <button
+              onClick={handleSaveHeader}
+              disabled={saving}
+              className="px-5 py-2 bg-gradient-to-r from-[#22D3EE] to-[#0891b2] hover:brightness-110 disabled:opacity-50 text-[#08131c] font-bold rounded-xl text-xs sm:text-sm transition-all shadow-md shadow-[#22D3EE]/20 active:scale-[0.98]"
+            >
+              {saving ? 'Saving…' : isNew ? 'Create Trip' : 'Save Trip'}
+            </button>
+          </div>
         </div>
 
         {/* ── Alerts ──────────────────────────────────────────────────────── */}
-        {error   && <div className="mb-4 px-4 py-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-sm">{error}</div>}
-        {success && <div className="mb-4 px-4 py-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl text-emerald-400 text-sm">{success}</div>}
+        {error && (
+          <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-2xl flex items-center gap-3 text-red-400 text-xs sm:text-sm">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+        {success && (
+          <div className="p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl flex items-center gap-3 text-emerald-400 text-xs sm:text-sm">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{success}</span>
+          </div>
+        )}
 
-        {/* ── Trip Header Form ─────────────────────────────────────────────── */}
-        <div className="bg-slate-900/60 border border-slate-700/50 rounded-2xl p-5 mb-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-4">
+        {/* ── Trip Header Card ─────────────────────────────────────────────── */}
+        <Card className="p-5 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            
             {/* Vehicle */}
             <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wider">Vehicle *</label>
+              <label className="block text-[10px] font-bold text-[#8A99B3] uppercase tracking-wider mb-1.5">
+                Vehicle *
+              </label>
               <select
                 value={header.vehicle_id}
                 onChange={e => setHeader(p => ({ ...p, vehicle_id: e.target.value }))}
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+                className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-3 py-2 text-[#EEF2F7] text-xs sm:text-sm focus:outline-none focus:border-[#22D3EE]"
               >
                 <option value="">Select vehicle…</option>
                 {vehicles.map(v => (
@@ -292,13 +351,16 @@ export default function TripBuilderPage() {
                 ))}
               </select>
             </div>
+
             {/* Driver */}
             <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wider">Driver *</label>
+              <label className="block text-[10px] font-bold text-[#8A99B3] uppercase tracking-wider mb-1.5">
+                Driver *
+              </label>
               <select
                 value={header.driver_id}
                 onChange={e => setHeader(p => ({ ...p, driver_id: e.target.value }))}
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+                className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-3 py-2 text-[#EEF2F7] text-xs sm:text-sm focus:outline-none focus:border-[#22D3EE]"
               >
                 <option value="">Select driver…</option>
                 {staff.map(s => (
@@ -306,39 +368,46 @@ export default function TripBuilderPage() {
                 ))}
               </select>
             </div>
+
             {/* Helper */}
             <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wider">Helper</label>
+              <label className="block text-[10px] font-bold text-[#8A99B3] uppercase tracking-wider mb-1.5">
+                Helper (Optional)
+              </label>
               <select
                 value={header.helper_id}
                 onChange={e => setHeader(p => ({ ...p, helper_id: e.target.value }))}
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+                className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-3 py-2 text-[#EEF2F7] text-xs sm:text-sm focus:outline-none focus:border-[#22D3EE]"
               >
-                <option value="">Select helper (optional)…</option>
+                <option value="">Select helper…</option>
                 {staff.map(s => (
                   <option key={s.id} value={s.id}>{s.name} ({s.role?.replace('_', ' ')})</option>
                 ))}
               </select>
             </div>
+
             {/* Date */}
             <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wider">Date *</label>
+              <label className="block text-[10px] font-bold text-[#8A99B3] uppercase tracking-wider mb-1.5">
+                Trip Date *
+              </label>
               <input
                 type="date"
                 value={header.trip_date}
                 onChange={e => setHeader(p => ({ ...p, trip_date: e.target.value }))}
-                className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50 [color-scheme:dark]"
+                className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-3 py-2 text-[#EEF2F7] text-xs sm:text-sm focus:outline-none focus:border-[#22D3EE] [color-scheme:dark]"
               />
             </div>
-            {/* District with Auto-select on pressing each letter */}
+
+            {/* District with Auto-select */}
             <div className="relative" ref={districtWrapperRef}>
               <div className="flex items-center justify-between mb-1.5">
-                <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider">
+                <label className="block text-[10px] font-bold text-[#8A99B3] uppercase tracking-wider">
                   District *
                 </label>
                 {header.district && (
-                  <span className="text-[10px] text-cyan-400 font-medium">
-                    {waybillPool.length} unassigned waybill{waybillPool.length === 1 ? '' : 's'}
+                  <span className="text-[10px] text-[#22D3EE] font-mono">
+                    {waybillPool.length} waiting
                   </span>
                 )}
               </div>
@@ -358,7 +427,7 @@ export default function TripBuilderPage() {
                     }
                   }}
                   autoComplete="off"
-                  className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 pr-8 text-white text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+                  className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-3 py-2 pr-8 text-[#EEF2F7] text-xs sm:text-sm focus:outline-none focus:border-[#22D3EE]"
                 />
                 {header.district && (
                   <button
@@ -367,7 +436,7 @@ export default function TripBuilderPage() {
                       setHeader(p => ({ ...p, district: '' }));
                       setIsDistrictSuggestionsOpen(false);
                     }}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-0.5 text-xs cursor-pointer"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8A99B3] hover:text-[#EEF2F7] p-0.5 text-xs"
                     title="Clear district"
                   >
                     ✕
@@ -375,7 +444,7 @@ export default function TripBuilderPage() {
                 )}
               </div>
 
-              {/* Suggestions Dropdown appears on typing each letter */}
+              {/* Suggestions Dropdown */}
               {isDistrictSuggestionsOpen && (
                 (() => {
                   const q = (header.district || '').trim().toLowerCase();
@@ -384,7 +453,7 @@ export default function TripBuilderPage() {
                     : [];
                   if (matches.length === 0) return null;
                   return (
-                    <div className="absolute top-full left-0 right-0 mt-1.5 bg-slate-900 border border-slate-700/90 rounded-xl shadow-2xl overflow-hidden z-50 max-h-56 overflow-y-auto backdrop-blur-xl">
+                    <div className="absolute top-full left-0 right-0 mt-1.5 bg-[#141B2E] border border-[#1E2A42] rounded-xl shadow-2xl overflow-hidden z-50 max-h-56 overflow-y-auto">
                       {matches.map((d) => (
                         <div
                           key={d.name}
@@ -393,15 +462,15 @@ export default function TripBuilderPage() {
                             setHeader(p => ({ ...p, district: d.name }));
                             setIsDistrictSuggestionsOpen(false);
                           }}
-                          className="px-4 py-2.5 hover:bg-cyan-500/15 active:bg-cyan-500/25 cursor-pointer text-sm flex items-center justify-between transition-colors border-b border-slate-800/60 last:border-b-0"
+                          className="px-4 py-2.5 hover:bg-[#22D3EE]/10 active:bg-[#22D3EE]/20 cursor-pointer text-xs sm:text-sm flex items-center justify-between transition-colors border-b border-[#1E2A42]/60 last:border-b-0"
                         >
-                          <span className="text-white font-medium">{d.name}</span>
+                          <span className="text-[#EEF2F7] font-medium">{d.name}</span>
                           {d.unassignedCount > 0 ? (
-                            <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-semibold">
+                            <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-semibold font-mono">
                               {d.unassignedCount} waiting
                             </span>
                           ) : (
-                            <span className="text-[10px] text-slate-500">
+                            <span className="text-[10px] text-[#5C6B87]">
                               {d.totalCount ? `${d.totalCount} total` : ''}
                             </span>
                           )}
@@ -413,114 +482,159 @@ export default function TripBuilderPage() {
               )}
             </div>
           </div>
-
-          <div className="flex items-center justify-between">
-            {!isNew && (
-              <select
-                value={header.status}
-                onChange={e => setHeader(p => ({ ...p, status: e.target.value }))}
-                className="bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
-              >
-                <option value="draft">Draft</option>
-                <option value="in_progress">In Progress</option>
-                <option value="completed">Completed</option>
-              </select>
-            )}
-            <button
-              onClick={handleSaveHeader}
-              disabled={saving}
-              className="ml-auto px-5 py-2 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 font-bold rounded-xl text-sm transition-all active:scale-[0.98]"
-            >
-              {saving ? 'Saving…' : isNew ? 'Create Trip' : 'Update Trip'}
-            </button>
-          </div>
-        </div>
+        </Card>
 
         {/* ── Two-column builder (only shown after trip is created) ────────── */}
         {!isNew && trip && (
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-            {/* ── LEFT: Waybill Pool ──────────────────────────────────────── */}
-            <div className="flex flex-col gap-4">
+            {/* ── LEFT: Waybill Pool (5 cols) ──────────────────────────────── */}
+            <div className="lg:col-span-5 flex flex-col gap-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-white uppercase tracking-widest">
-                  Waybill Pool
-                  {header.district && <span className="ml-2 text-cyan-400 normal-case font-normal">({header.district})</span>}
-                </h2>
+                <div>
+                  <h2 className="text-xs font-bold text-[#8A99B3] uppercase tracking-wider flex items-center gap-2">
+                    <span>Unassigned Pool</span>
+                    {header.district && <span className="text-[#22D3EE] font-mono">({header.district})</span>}
+                  </h2>
+                  <p className="text-[11px] text-[#5C6B87] mt-0.5">Select waybills to append to this route</p>
+                </div>
                 {selectedWaybills.length > 0 && (
                   <button
                     onClick={handleAddWaybills}
                     disabled={adding}
-                    className="px-4 py-1.5 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-slate-950 font-bold rounded-xl text-xs transition-all active:scale-[0.98]"
+                    className="px-3.5 py-1.5 bg-[#22D3EE] hover:bg-[#22D3EE]/90 disabled:opacity-50 text-[#08131c] font-bold rounded-xl text-xs transition-all shadow-sm active:scale-[0.98] flex items-center gap-1.5"
                   >
-                    {adding ? 'Adding…' : `Add ${selectedWaybills.length} to Trip`}
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{adding ? 'Adding…' : `Add (${selectedWaybills.length})`}</span>
                   </button>
                 )}
               </div>
 
-              <div className="bg-slate-900/60 border border-slate-700/50 rounded-2xl overflow-hidden">
+              {/* Pool Search & Select All */}
+              {waybillPool.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#8A99B3]" />
+                    <input
+                      type="text"
+                      placeholder="Search pool..."
+                      value={poolSearch}
+                      onChange={e => setPoolSearch(e.target.value)}
+                      className="w-full bg-[#141B2E] border border-[#1E2A42] rounded-xl pl-8 pr-3 py-1.5 text-xs text-[#EEF2F7] focus:outline-none focus:border-[#22D3EE]"
+                    />
+                  </div>
+                  <button
+                    onClick={toggleSelectAllPool}
+                    className="px-2.5 py-1.5 rounded-xl border border-[#1E2A42] text-[11px] font-semibold text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-white/5 transition-colors whitespace-nowrap"
+                  >
+                    {selectedWaybills.length === filteredPool.length && filteredPool.length > 0 ? 'Deselect All' : 'Select All'}
+                  </button>
+                </div>
+              )}
+
+              <Card className="overflow-hidden p-0 border-[#1E2A42]">
                 {waybillPool.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center py-12 text-center px-4">
-                    <p className="text-white text-sm font-medium mb-1">No unassigned waybills</p>
-                    <p className="text-slate-500 text-xs">
-                      {header.district ? `No waybills match district "${header.district}"` : 'Enter a district above to filter'}
+                  <div className="flex flex-col items-center justify-center py-14 text-center px-4">
+                    <Package className="w-8 h-8 text-[#5C6B87] mb-2 stroke-[1.5]" />
+                    <p className="text-[#EEF2F7] text-xs font-semibold mb-0.5">No unassigned waybills</p>
+                    <p className="text-[#8A99B3] text-[11px]">
+                      {header.district ? `No pending waybills found in "${header.district}"` : 'Select a district above to filter waybills'}
                     </p>
                   </div>
+                ) : filteredPool.length === 0 ? (
+                  <div className="py-10 text-center text-xs text-[#8A99B3]">
+                    No waybills matching search query.
+                  </div>
                 ) : (
-                  <div className="divide-y divide-slate-800/80 max-h-[600px] overflow-y-auto">
-                    {waybillPool.map(wb => {
+                  <div className="divide-y divide-[#1E2A42] max-h-[620px] overflow-y-auto">
+                    {filteredPool.map(wb => {
                       const checked = selectedWaybills.includes(wb.id);
                       return (
                         <div
                           key={wb.id}
                           onClick={() => toggleWaybill(wb.id)}
-                          className={`flex items-start gap-3 px-4 py-3 cursor-pointer select-none transition-colors ${
-                            checked ? 'bg-cyan-500/10' : 'hover:bg-slate-800/30'
+                          className={`flex items-start gap-3 p-3.5 cursor-pointer select-none transition-colors ${
+                            checked ? 'bg-[#22D3EE]/10' : 'hover:bg-white/[0.02]'
                           }`}
                         >
                           <input
                             type="checkbox"
                             checked={checked}
                             onChange={() => {}}
-                            className="mt-0.5 h-4 w-4 rounded border-slate-600 text-cyan-500 bg-slate-800 cursor-pointer shrink-0"
+                            className="mt-0.5 h-4 w-4 rounded border-[#1E2A42] text-[#22D3EE] bg-[#0F1626] cursor-pointer shrink-0 accent-[#22D3EE]"
                           />
-                          <div className="flex-1 min-w-0 text-xs">
+                          <div className="flex-1 min-w-0 space-y-1">
                             <div className="flex items-center justify-between gap-2">
-                              <span className="font-bold text-white font-mono">{wb.waybill_number}</span>
-                              <div className="flex items-center gap-2 shrink-0">
+                              <span className="font-bold text-[#EEF2F7] font-mono text-xs">{wb.waybill_number}</span>
+                              <div className="flex items-center gap-1.5 shrink-0">
                                 {wb.booking_date && (
-                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 border border-slate-700/60 font-sans flex items-center gap-1" title="Created date">
-                                    <svg className="w-2.5 h-2.5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                                    </svg>
+                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#0F1626] text-[#22D3EE] border border-[#1E2A42] font-mono">
                                     {formatDate(wb.booking_date)}
                                   </span>
                                 )}
-                                <span className="text-slate-400 font-semibold">{wb.weight}kg</span>
+                                <span className="text-xs font-bold text-[#EEF2F7] font-mono">{wb.weight} kg</span>
                               </div>
                             </div>
-                            <p className="text-slate-400 mt-0.5">{wb.consignor_name || wb.consignee_name}</p>
-                            <p className="text-cyan-400/70 mt-0.5 truncate">
-                              {wb.from_location} → {wb.to_location}
-                            </p>
+                            <div className="text-[11px] text-[#8A99B3] truncate">
+                              {wb.consignor_name || 'Sender'} &rarr; {wb.consignee_name || 'Receiver'}
+                            </div>
+                            <div className="text-[10.5px] text-[#22D3EE]/80 truncate font-mono">
+                              {wb.from_location} &rarr; {wb.to_location}
+                            </div>
                           </div>
                         </div>
                       );
                     })}
                   </div>
                 )}
-              </div>
+              </Card>
             </div>
 
-            {/* ── RIGHT: Route ────────────────────────────────────────────── */}
-            <div className="flex flex-col gap-4">
-              <h2 className="text-sm font-bold text-white uppercase tracking-widest">Route</h2>
+            {/* ── RIGHT: Route Stops & Capacity (7 cols) ───────────────────── */}
+            <div className="lg:col-span-7 flex flex-col gap-4">
+              
+              {/* Capacity Meter Banner */}
+              {capacityKg != null && (
+                <Card className={`p-4 ${overCapacity ? 'bg-red-500/10 border-red-500/30' : ''}`}>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[10px] font-bold text-[#8A99B3] uppercase tracking-wider">
+                      Vehicle Capacity Load
+                    </span>
+                    <span className={`text-xs font-bold font-mono ${overCapacity ? 'text-red-400' : 'text-[#EEF2F7]'}`}>
+                      {peak.toFixed(1)} / {capacityKg} kg ({pct(peak, capacityKg)}%)
+                      {overCapacity && <span className="ml-2 text-red-400 font-normal">⚠ OVERLOADED</span>}
+                    </span>
+                  </div>
+                  <div className="h-2.5 bg-[#0F1626] rounded-full overflow-hidden border border-[#1E2A42]">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ${
+                        overCapacity ? 'bg-red-500 shadow-[0_0_8px_rgba(248,113,113,0.5)]' : peak / capacityKg > 0.8 ? 'bg-amber-400' : 'bg-[#22D3EE]'
+                      }`}
+                      style={{ width: `${pct(peak, capacityKg)}%` }}
+                    />
+                  </div>
+                  {overCapacity && (
+                    <p className="mt-2 text-[11px] text-red-400/90">
+                      Warning: Peak load exceeds vehicle capacity. Reorder drops or remove waybills to balance.
+                    </p>
+                  )}
+                </Card>
+              )}
+
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-bold text-[#8A99B3] uppercase tracking-wider">
+                  Stop Sequence ({orderedStops.length} stops)
+                </h2>
+              </div>
 
               {orderedStops.length === 0 ? (
-                <div className="bg-slate-900/60 border border-slate-700/50 rounded-2xl flex flex-col items-center justify-center py-16 text-center px-4">
-                  <p className="text-white text-sm font-medium mb-1">No stops yet</p>
-                  <p className="text-slate-500 text-xs">Select waybills from the pool and click "Add to Trip"</p>
-                </div>
+                <Card className="flex flex-col items-center justify-center py-16 text-center px-4">
+                  <MapPin className="w-8 h-8 text-[#5C6B87] mb-2 stroke-[1.5]" />
+                  <p className="text-[#EEF2F7] text-xs font-semibold mb-0.5">No stops created yet</p>
+                  <p className="text-[#8A99B3] text-[11px]">
+                    Select waybills from the pool on the left and click "Add" to generate stops.
+                  </p>
+                </Card>
               ) : (
                 <div className="space-y-3">
                   {orderedStops.map((stop, idx) => {
@@ -529,77 +643,78 @@ export default function TripBuilderPage() {
                     const loadOver = capacityKg != null && loadAfter > capacityKg;
 
                     return (
-                      <div
+                      <Card
                         key={stop.id}
-                        className="bg-slate-900/60 border border-slate-700/50 rounded-2xl overflow-hidden"
+                        className="p-0 overflow-hidden border-[#1E2A42]"
                       >
                         {/* Stop Header */}
-                        <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-800/60">
-                          <span className="w-7 h-7 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-white text-xs font-bold shrink-0">
+                        <div className="flex items-center gap-3 px-4 py-3 bg-[#0F1626]/50 border-b border-[#1E2A42]">
+                          <span className="w-6 h-6 rounded-lg bg-[#141B2E] border border-[#1E2A42] flex items-center justify-center text-[#EEF2F7] text-xs font-bold font-mono shrink-0">
                             {stop.sequence}
                           </span>
-                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase border ${ROLE_COLORS[stop.role]}`}>
-                            {stop.role}
+                          
+                          <Badge variant={stop.role === 'pickup' ? 'emerald' : 'amber'}>
+                            {stop.role?.toUpperCase()}
+                          </Badge>
+
+                          <span className="text-[#EEF2F7] text-xs sm:text-sm font-semibold flex-1 truncate">
+                            {stop.location}
                           </span>
-                          <span className="text-white text-sm font-medium flex-1 truncate">{stop.location}</span>
+
                           {stop.items?.length > 1 && (
-                            <span className="px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-400 text-[10px] font-bold border border-cyan-500/20 shrink-0">
-                              {stop.items.length} items
+                            <span className="px-2 py-0.5 rounded-full bg-[#22D3EE]/15 text-[#22D3EE] text-[10px] font-bold border border-[#22D3EE]/20 shrink-0 font-mono">
+                              {stop.items.length} waybills
                             </span>
                           )}
-                          {/* Reorder & Remove */}
+
+                          {/* Reorder & Remove controls */}
                           <div className="flex items-center gap-1 shrink-0">
                             <button
                               onClick={() => handleReorder(stop.id, 'up')}
                               disabled={idx === 0}
-                              className="p-1.5 rounded-lg hover:bg-slate-700 text-slate-400 hover:text-white transition-colors disabled:opacity-30"
-                              title="Move up"
+                              className="p-1 rounded-lg hover:bg-white/5 text-[#8A99B3] hover:text-[#EEF2F7] transition-colors disabled:opacity-20"
+                              title="Move stop up"
                             >
-                              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
-                              </svg>
+                              <ArrowUp className="w-3.5 h-3.5" />
                             </button>
                             <button
                               onClick={() => handleReorder(stop.id, 'down')}
                               disabled={idx === orderedStops.length - 1}
-                              className="p-1.5 rounded-lg hover:bg-slate-700 text-slate-400 hover:text-white transition-colors disabled:opacity-30"
-                              title="Move down"
+                              className="p-1 rounded-lg hover:bg-white/5 text-[#8A99B3] hover:text-[#EEF2F7] transition-colors disabled:opacity-20"
+                              title="Move stop down"
                             >
-                              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                              </svg>
+                              <ArrowDown className="w-3.5 h-3.5" />
                             </button>
                             <button
                               onClick={() => handleRemoveStop(stop.id)}
-                              className="p-1.5 rounded-lg hover:bg-red-500/20 text-slate-500 hover:text-red-400 transition-colors"
+                              className="p-1 rounded-lg hover:bg-red-500/20 text-[#8A99B3] hover:text-red-400 transition-colors"
                               title="Remove stop"
                             >
-                              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                              </svg>
+                              <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         </div>
 
-                        {/* Stop Items */}
+                        {/* Stop Items list */}
                         {stop.items?.length > 0 && (
-                          <div className="px-4 py-2 space-y-1.5">
+                          <div className="px-4 py-2 space-y-1 bg-[#141B2E]">
                             {stop.items.map(item => {
                               const itemDate = item.waybill?.booking_date || item.booking_date;
                               return (
-                                <div key={item.id} className="flex items-center justify-between text-xs text-slate-400 py-1 border-b border-slate-800/40 last:border-b-0">
+                                <div key={item.id} className="flex items-center justify-between text-xs text-[#8A99B3] py-1 border-b border-[#1E2A42]/40 last:border-b-0">
                                   <div className="flex items-center gap-2 flex-wrap min-w-0">
-                                    <span className="font-mono text-slate-200 font-semibold">{item.waybill?.waybill_number || item.waybillNumber}</span>
+                                    <span className="font-mono text-[#EEF2F7] font-semibold text-[11px]">
+                                      {item.waybill?.waybill_number || item.waybillNumber}
+                                    </span>
                                     {itemDate && (
-                                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800/90 text-cyan-300 border border-slate-700/60 flex items-center gap-1 font-sans">
-                                        <svg className="w-2.5 h-2.5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                                        </svg>
-                                        Created: {formatDate(itemDate)}
+                                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-[#0F1626] text-[#22D3EE] border border-[#1E2A42] font-mono">
+                                        {formatDate(itemDate)}
                                       </span>
                                     )}
                                   </div>
-                                  <span className="font-semibold text-slate-300 shrink-0 ml-2">{parseFloat(item.weight || item.waybill?.weight || 0)}kg</span>
+                                  <span className="font-mono font-semibold text-[#EEF2F7] shrink-0 text-xs">
+                                    {parseFloat(item.weight || item.waybill?.weight || 0)} kg
+                                  </span>
                                 </div>
                               );
                             })}
@@ -607,50 +722,17 @@ export default function TripBuilderPage() {
                         )}
 
                         {/* Running load after this stop */}
-                        <div className={`px-4 py-2 text-xs flex items-center justify-between border-t border-slate-800/60 ${
-                          loadOver ? 'text-red-400' : 'text-slate-500'
+                        <div className={`px-4 py-2 text-[11px] flex items-center justify-between border-t border-[#1E2A42] bg-[#0F1626]/30 ${
+                          loadOver ? 'text-red-400' : 'text-[#8A99B3]'
                         }`}>
-                          <span>Load after this stop</span>
-                          <span className={`font-bold ${loadOver ? 'text-red-400' : 'text-slate-300'}`}>
-                            {loadAfter.toFixed(1)} kg
-                            {loadOver && ' ⚠ OVER'}
+                          <span>Running load after stop</span>
+                          <span className={`font-mono font-bold ${loadOver ? 'text-red-400' : 'text-[#EEF2F7]'}`}>
+                            {loadAfter.toFixed(1)} kg {loadOver && '⚠ OVERLOAD'}
                           </span>
                         </div>
-                      </div>
+                      </Card>
                     );
                   })}
-                </div>
-              )}
-
-              {/* ── Capacity Meter ───────────────────────────────────────── */}
-              {capacityKg != null && orderedStops.length > 0 && (
-                <div className={`rounded-2xl border p-4 ${
-                  overCapacity
-                    ? 'bg-red-500/10 border-red-500/20'
-                    : 'bg-slate-900/60 border-slate-700/50'
-                }`}>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Peak Load</span>
-                    <span className={`text-sm font-bold ${overCapacity ? 'text-red-400' : 'text-white'}`}>
-                      {peak.toFixed(1)} / {capacityKg} kg
-                      {overCapacity && (
-                        <span className="ml-2 text-xs text-red-400 font-normal">⚠ Over capacity</span>
-                      )}
-                    </span>
-                  </div>
-                  <div className="h-3 bg-slate-800 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        overCapacity ? 'bg-red-500' : peak / capacityKg > 0.8 ? 'bg-amber-400' : 'bg-cyan-500'
-                      }`}
-                      style={{ width: `${pct(peak, capacityKg)}%` }}
-                    />
-                  </div>
-                  {overCapacity && (
-                    <p className="mt-2 text-xs text-red-400/80">
-                      Reorder stops — move a drop earlier in the route to reduce peak load.
-                    </p>
-                  )}
                 </div>
               )}
             </div>
@@ -658,9 +740,9 @@ export default function TripBuilderPage() {
         )}
 
         {isNew && (
-          <div className="text-center py-12 text-slate-500 text-sm">
-            Fill in the trip details above and click <strong className="text-white">Create Trip</strong> to start building the route.
-          </div>
+          <Card className="text-center py-12 text-[#8A99B3] text-xs sm:text-sm">
+            Configure vehicle, driver, date, and district above, then click <strong className="text-[#EEF2F7]">Create Trip</strong> to start building your route stops.
+          </Card>
         )}
       </div>
     </div>

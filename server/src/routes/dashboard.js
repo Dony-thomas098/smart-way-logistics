@@ -30,6 +30,7 @@ router.get('/summary', async (req, res) => {
       Promise.all(monthRanges.map(r => getCollectionsMetrics({
         startDate: r.start,
         endDate: r.end,
+        historicalOnly: true,
         prismaClient: prisma,
       }))),
       prisma.waybill.groupBy({

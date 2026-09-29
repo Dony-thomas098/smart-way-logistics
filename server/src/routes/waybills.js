@@ -108,10 +108,6 @@ router.post('/', requireRole('admin', 'staff'), [
     return res.status(400).json({ error: 'Payment method is required for paid waybills' });
   }
 
-  if (payment_mode === 'topay' && (!consignee_mobile || !consignee_mobile.trim())) {
-    return res.status(400).json({ error: 'Consignee mobile is required for TOPAY waybills' });
-  }
-
   const grand_total = calcTotal(freight, handling_charges, sgst, cgst, igst);
 
   try {
@@ -276,6 +272,8 @@ router.get('/', async (req, res) => {
       { waybill_number: { contains: search, mode: 'insensitive' } },
       { consignee_name: { contains: search, mode: 'insensitive' } },
       { consignor_name: { contains: search, mode: 'insensitive' } },
+      { invoice_number: { contains: search, mode: 'insensitive' } },
+      { eway_bill_number: { contains: search, mode: 'insensitive' } },
     ];
     if (status === 'in_transit') {
       where.status = { in: ['loaded', 'in_transit', 'arrived', 'out_for_delivery'] };

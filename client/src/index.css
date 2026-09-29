@@ -1,42 +1,28 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
 @import "tailwindcss";
 
-/* ── Custom Theme Tokens ─────────────────────────────────────────────────── */
+/* ── Design System Tokens ─────────────────────────────────────────────────── */
 @theme {
-  --color-brand-50:  #fff7ed;
-  --color-brand-100: #ffedd5;
-  --color-brand-200: #fed7aa;
-  --color-brand-300: #fdba74;
-  --color-brand-400: #fb923c;
-  --color-brand-500: #f97316;
-  --color-brand-600: #ea580c;
-  --color-brand-700: #c2410c;
-  --color-brand-800: #9a3412;
-  --color-brand-900: #7c2d12;
-  --color-brand-950: #431407;
+  --color-bg: #0B1220;
+  --color-panel: #141B2E;
+  --color-panel-2: #0F1626;
+  --color-sidebar: #09101b;
+  --color-line: #1E2A42;
+  --color-text-main: #EEF2F7;
+  --color-muted-main: #8A99B3;
+  --color-faint-main: #5C6B87;
 
-  /* Charcoal overrides for slate */
-  --color-slate-950: #121212;
-  --color-slate-900: #1a1a1a;
-  --color-slate-800: #2a2a2a;
-  --color-slate-700: #333333;
-  --color-slate-600: #444444;
-  --color-slate-500: #666666;
-  --color-slate-400: #8a8a8a;
-  --color-slate-300: #a3a3a3;
+  --color-cyan-glow: #22D3EE;
+  --color-emerald-glow: #34D399;
+  --color-amber-glow: #FBBF24;
+  --color-red-glow: #F87171;
+  --color-violet-glow: #A78BFA;
 
-  /* Vibrant Cyan overrides (replacing orange) */
-  --color-orange-300: #67e8f9;
-  --color-orange-400: #22d3ee;
-  --color-orange-500: #06b6d4;
-  --color-orange-600: #0891b2;
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
 
-  /* Border radius overrides */
-  --radius-xl: 16px;
-  --radius-2xl: 20px;
-  --radius-3xl: 24px;
-
-  --font-sans: 'Inter', system-ui, sans-serif;
+  --radius-card: 16px;
+  --radius-input: 12px;
+  --radius-pill: 9999px;
 }
 
 /* ── Base Styles ─────────────────────────────────────────────────────────── */
@@ -44,42 +30,112 @@
   box-sizing: border-box;
 }
 
+:root {
+  --bg: #0B1220;
+  --panel: #141B2E;
+  --p2: #0F1626;
+  --sidebar: #09101b;
+  --line: #1E2A42;
+  --text: #EEF2F7;
+  --muted: #8A99B3;
+  --faint: #5C6B87;
+  --cyan: #22D3EE;
+  --em: #34D399;
+  --am: #FBBF24;
+  --red: #F87171;
+  --vio: #A78BFA;
+}
+
 html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  background-color: #080d18;
+  color: #EEF2F7;
+  font-family: var(--font-sans);
 }
 
 body {
   margin: 0;
-  font-family: var(--font-sans);
-  background-color: #0f172a;
-  background-image: 
-    linear-gradient(to bottom right, rgba(15, 23, 42, 0.8), rgba(15, 23, 42, 0.95)),
-    url('https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?q=80&w=2070&auto=format&fit=crop');
-  background-size: cover;
-  background-position: center;
+  min-height: 100vh;
+  background: radial-gradient(circle at 20% 0, #16213a, #080d18 65%);
   background-attachment: fixed;
-  color: #f1f5f9;
+  color: #EEF2F7;
+  font-family: var(--font-sans);
+  overflow-x: hidden;
 }
 
-/* ── Scrollbar ───────────────────────────────────────────────────────────── */
+.mono {
+  font-family: 'IBM Plex Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Scrollbars ──────────────────────────────────────────────────────────── */
 ::-webkit-scrollbar {
   width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #1e293b;
+  background: #0B1220;
 }
 ::-webkit-scrollbar-thumb {
-  background: #475569;
+  background: #1E2A42;
   border-radius: 3px;
 }
+::-webkit-scrollbar-thumb:hover {
+  background: #2a3b5c;
+}
 
-/* ── Utility: Hide scrollbar but allow scroll ─────────────────────────────── */
 .hide-scrollbar {
-  scrollbar-width: none;      /* Firefox */
-  -ms-overflow-style: none;   /* IE/Edge */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 .hide-scrollbar::-webkit-scrollbar {
-  display: none;              /* Chrome/Safari/Opera */
+  display: none;
 }
 
+/* ── iOS Safe Area ───────────────────────────────────────────────────────── */
+.safe-pb {
+  padding-bottom: env(safe-area-inset-bottom, 16px);
+}
+
+/* ── Global Print Styles ─────────────────────────────────────────────────── */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm 10mm 10mm 10mm !important;
+  }
+
+  html, body, #root, main, #main-content, div[class*="min-h-screen"], div[class*="bg-[#0B1220]"] {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    background-image: none !important;
+    color: #000000 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    position: static !important;
+    padding: 0 !important;
+    padding-bottom: 0 !important;
+    margin: 0 !important;
+    margin-bottom: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  *, *::before, *::after {
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .print\:hidden,
+  [class*="print:hidden"],
+  aside,
+  nav,
+  header.print\:hidden {
+    display: none !important;
+  }
+}

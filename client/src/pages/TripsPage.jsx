@@ -1,48 +1,64 @@
-import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { getTrips, deleteTrip } from '../api/tripsApi';
 import { useAuth } from '../context/AuthContext';
-import { isAdmin } from '../utils/rbac';
+import { hasRole } from '../utils/rbac';
+import { Plus, Search, MapPin, Truck, User, ArrowRight, Edit, Trash2, AlertCircle, X, CheckCircle2 } from 'lucide-react';
+import PageHeader from '../components/ui/PageHeader';
+import Card from '../components/ui/Card';
+import Badge from '../components/ui/Badge';
+import { Chip, ChipRail } from '../components/ui/Chip';
+import ViewToggle from '../components/ui/ViewToggle';
+import EmptyState from '../components/ui/EmptyState';
+import { Skeleton } from '../components/ui/Skeleton';
 import ConfirmModal from '../components/common/ConfirmModal';
+import { formatDate } from '../utils/formatters';
 
-const STATUS_STYLES = {
-  draft:       'bg-slate-800 text-slate-300 border-slate-700',
-  in_progress: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',
-  completed:   'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-};
-
-const STATUS_LABELS = {
-  draft:       'Draft',
-  in_progress: 'In Progress',
-  completed:   'Completed',
-};
-
-const formatDate = (d) => {
-  if (!d) return '—';
-  return new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-};
+const STATUS_CHIPS = [
+  { id: '', label: 'All' },
+  { id: 'draft', label: 'Draft' },
+  { id: 'in_progress', label: 'In Progress' },
+  { id: 'completed', label: 'Completed' },
+];
 
 export default function TripsPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+
+  const viewKey = `swl_view_trips_${user?.id || 'default'}`;
+  const [view, setView] = useState(() => localStorage.getItem(viewKey) || 'cards');
+
+  const handleViewChange = (nextView) => {
+    setView(nextView);
+    try {
+      localStorage.setItem(viewKey, nextView);
+    } catch {
+      // ignore
+    }
+  };
+
   const [trips, setTrips] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [filterStatus, setFilterStatus] = useState('');
-  const [filterDistrict, setFilterDistrict] = useState('');
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const [datePreset, setDatePreset] = useState('all'); // 'today' | 'yesterday' | 'week' | 'all'
   const [deletingId, setDeletingId] = useState(null);
   const [confirmDeleteTripId, setConfirmDeleteTripId] = useState(null);
+
+  const canCreate = hasRole(user, 'admin', 'staff');
+  const canDelete = hasRole(user, 'admin');
 
   async function loadTrips() {
     setLoading(true);
     setError('');
     try {
       const data = await getTrips({
-        ...(filterStatus   ? { status: filterStatus } : {}),
-        ...(filterDistrict ? { district: filterDistrict } : {}),
+        ...(status ? { status } : {}),
       });
       setTrips(data || []);
     } catch (err) {
+      console.error(err);
       setError('Failed to load trips.');
     } finally {
       setLoading(false);
@@ -50,13 +66,8 @@ export default function TripsPage() {
   }
 
   useEffect(() => {
-    const t = setTimeout(loadTrips, 300);
-    return () => clearTimeout(t);
-  }, [filterStatus, filterDistrict]);
-
-  function handleDelete(id) {
-    setConfirmDeleteTripId(id);
-  }
+    loadTrips();
+  }, [status]);
 
   async function executeDeleteTrip() {
     if (!confirmDeleteTripId) return;
@@ -65,155 +76,343 @@ export default function TripsPage() {
     setDeletingId(id);
     try {
       await deleteTrip(id);
-      setTrips(prev => prev.filter(t => t.id !== id));
-    } catch {
+      setTrips((prev) => prev.filter((t) => t.id !== id));
+    } catch (err) {
       setError('Failed to delete trip.');
     } finally {
       setDeletingId(null);
     }
   }
 
+  // Filter trips based on search and date preset
+  const filteredTrips = useMemo(() => {
+    let list = trips;
+
+    // Search query filter
+    if (search.trim()) {
+      const q = search.toLowerCase().trim();
+      list = list.filter(
+        (t) =>
+          (t.district || '').toLowerCase().includes(q) ||
+          (t.driver?.name || '').toLowerCase().includes(q) ||
+          (t.helper?.name || '').toLowerCase().includes(q) ||
+          (t.vehicle?.vehicle_number || '').toLowerCase().includes(q) ||
+          (t.vehicle?.vehicle_name || '').toLowerCase().includes(q)
+      );
+    }
+
+    // Date preset filter
+    if (datePreset !== 'all') {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const yesterday = new Date();
+      yesterday.setDate(yesterday.getDate() - 1);
+      const yesterdayStr = yesterday.toISOString().slice(0, 10);
+
+      const weekAgo = new Date();
+      weekAgo.setDate(weekAgo.getDate() - 7);
+
+      list = list.filter((t) => {
+        if (!t.trip_date) return true;
+        const tripDateStr = new Date(t.trip_date).toISOString().slice(0, 10);
+        if (datePreset === 'today') return tripDateStr === todayStr;
+        if (datePreset === 'yesterday') return tripDateStr === yesterdayStr;
+        if (datePreset === 'week') return new Date(t.trip_date) >= weekAgo;
+        return true;
+      });
+    }
+
+    return list;
+  }, [trips, search, datePreset]);
+
   return (
-    <div className="min-h-screen bg-transparent pb-12">
-      <div className="fixed top-0 right-0 w-[500px] h-[400px] bg-cyan-500/5 rounded-full blur-3xl pointer-events-none" />
-
-      <div className="max-w-7xl mx-auto px-6 py-8 relative z-10">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-          <div>
-            <h1 className="text-2xl font-bold text-white">Trips</h1>
-            <p className="text-slate-400 text-sm mt-0.5">Plan and manage multi-stop district runs</p>
+    <div className="p-4 md:p-6 space-y-6 max-w-7xl mx-auto w-full">
+      {/* Header */}
+      <PageHeader
+        title="Trips"
+        subtitle="Multi-stop district runs and route dispatch"
+        rightAction={
+          <div className="flex items-center gap-3">
+            <ViewToggle view={view} onChange={handleViewChange} />
+            {canCreate && (
+              <button
+                type="button"
+                onClick={() => navigate('/trips/builder')}
+                className="flex items-center gap-2 px-4 py-2 bg-gradient-to-br from-[#22D3EE] to-[#0891b2] text-[#062028] font-bold text-xs rounded-xl shadow-[0_0_12px_rgba(34,211,238,0.25)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
+              >
+                <Plus className="w-4 h-4 stroke-[2.5]" />
+                <span>New Trip</span>
+              </button>
+            )}
           </div>
+        }
+      />
+
+      {/* Date Presets Rail */}
+      <ChipRail>
+        <Chip active={datePreset === 'all'} variant="date" onClick={() => setDatePreset('all')}>
+          All Time
+        </Chip>
+        <Chip active={datePreset === 'today'} variant="date" onClick={() => setDatePreset('today')}>
+          Today
+        </Chip>
+        <Chip active={datePreset === 'yesterday'} variant="date" onClick={() => setDatePreset('yesterday')}>
+          Yesterday
+        </Chip>
+        <Chip active={datePreset === 'week'} variant="date" onClick={() => setDatePreset('week')}>
+          This Week
+        </Chip>
+      </ChipRail>
+
+      {/* Search Input Bar */}
+      <div className="relative w-full">
+        <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#5C6B87]" />
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search by district, driver, vehicle plate..."
+          className="w-full bg-[#141B2E] border border-[#1E2A42] rounded-2xl pl-10 pr-10 py-3 text-xs md:text-sm text-[#EEF2F7] placeholder-[#5C6B87] focus:outline-none focus:border-[#22D3EE]/50 transition-all shadow-inner"
+        />
+        {search && (
           <button
-            onClick={() => navigate('/trips/new')}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-xl text-sm transition-all shadow-lg shadow-cyan-500/20 active:scale-[0.98]"
+            type="button"
+            onClick={() => setSearch('')}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8A99B3] hover:text-[#EEF2F7] p-1"
           >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-            </svg>
-            New Trip
+            <X className="w-4 h-4" />
           </button>
-        </div>
-
-        {error && (
-          <div className="mb-6 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-sm">{error}</div>
         )}
-
-        {/* Filters */}
-        <div className="flex flex-col sm:flex-row gap-3 mb-6">
-          <div className="flex-1 relative">
-            <input
-              type="text"
-              placeholder="Search or filter by district..."
-              value={filterDistrict}
-              onChange={e => setFilterDistrict(e.target.value)}
-              className="w-full bg-slate-900/60 border border-slate-700/50 rounded-xl px-4 py-2 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-cyan-500/50"
-            />
-          </div>
-          <select
-            value={filterStatus}
-            onChange={e => setFilterStatus(e.target.value)}
-            className="bg-slate-900/60 border border-slate-700/50 rounded-xl px-4 py-2 text-white text-sm focus:outline-none focus:border-cyan-500/50"
-          >
-            <option value="">All Statuses</option>
-            <option value="draft">Draft</option>
-            <option value="in_progress">In Progress</option>
-            <option value="completed">Completed</option>
-          </select>
-        </div>
-
-        {/* Table */}
-        <div className="bg-slate-900/60 border border-slate-700/50 rounded-2xl overflow-hidden">
-          {loading ? (
-            <div className="flex justify-center py-20">
-              <div className="w-8 h-8 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin" />
-            </div>
-          ) : trips.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 text-center px-6">
-              <div className="w-14 h-14 bg-slate-800 border border-slate-700 rounded-2xl flex items-center justify-center mb-4">
-                <svg className="w-7 h-7 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
-                    d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                </svg>
-              </div>
-              <p className="text-white font-medium mb-1">No trips found</p>
-              <p className="text-slate-400 text-sm">Create a new trip to start planning routes.</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-slate-800 text-slate-400 text-xs font-medium uppercase tracking-wider">
-                    <th className="px-6 py-4 text-left">Date</th>
-                    <th className="px-6 py-4 text-left">District</th>
-                    <th className="px-6 py-4 text-left">Driver / Helper</th>
-                    <th className="px-6 py-4 text-left">Vehicle</th>
-                    <th className="px-6 py-4 text-center">Stops</th>
-                    <th className="px-6 py-4 text-center">Status</th>
-                    <th className="px-6 py-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/80">
-                  {trips.map(trip => (
-                    <tr key={trip.id} className="hover:bg-slate-800/30 transition-colors">
-                      <td className="px-6 py-4 text-slate-300">{formatDate(trip.trip_date)}</td>
-                      <td className="px-6 py-4 text-white font-medium">{trip.district}</td>
-                      <td className="px-6 py-4 text-slate-300">
-                        <div className="font-medium text-white">{trip.driver?.name || '—'}</div>
-                        {trip.helper?.name && (
-                          <div className="text-[11px] text-cyan-400/90 font-sans mt-0.5">
-                            Helper: {trip.helper.name}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="text-white text-xs font-mono">{trip.vehicle?.vehicle_number}</div>
-                        {trip.vehicle?.vehicle_name && (
-                          <div className="text-slate-500 text-xs">{trip.vehicle.vehicle_name}</div>
-                        )}
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-bold">
-                          {trip._count?.stops ?? 0}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border ${STATUS_STYLES[trip.status]}`}>
-                          {STATUS_LABELS[trip.status] || trip.status}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <Link
-                            to={`/trips/${trip.id}`}
-                            className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-400 hover:text-cyan-300 text-xs font-medium transition-colors border border-slate-700/50"
-                          >
-                            Open
-                          </Link>
-                          {isAdmin(user) && (
-                            <button
-                              onClick={() => handleDelete(trip.id)}
-                              disabled={deletingId === trip.id}
-                              className="px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 text-xs font-medium transition-colors border border-red-500/20 disabled:opacity-50"
-                            >
-                              {deletingId === trip.id ? '…' : 'Delete'}
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
       </div>
 
+      {/* Status Chips Rail */}
+      <ChipRail>
+        {STATUS_CHIPS.map((chip) => (
+          <Chip
+            key={chip.id}
+            active={status === chip.id}
+            onClick={() => setStatus(chip.id)}
+          >
+            {chip.label}
+          </Chip>
+        ))}
+      </ChipRail>
+
+      {/* Error state */}
+      {error && (
+        <EmptyState
+          icon={AlertCircle}
+          title="Error Loading Trips"
+          message={error}
+          actionLabel="Try Again"
+          onAction={loadTrips}
+        />
+      )}
+
+      {/* Content */}
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="h-48 bg-[#141B2E] border border-[#1E2A42] rounded-2xl animate-pulse" />
+          ))}
+        </div>
+      ) : filteredTrips.length === 0 ? (
+        <EmptyState
+          icon={MapPin}
+          title="No trips found"
+          message="No active or scheduled district runs found for the selected filters."
+          actionLabel={canCreate ? "+ Create New Trip" : undefined}
+          onAction={canCreate ? () => navigate('/trips/builder') : undefined}
+        />
+      ) : view === 'cards' ? (
+        /* Cards View Matching Prototype */
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filteredTrips.map((trip) => {
+            const totalStops = trip._count?.stops ?? (trip.stops?.length || 0);
+            const capKg = trip.vehicle?.capacity_kg ? parseFloat(trip.vehicle.capacity_kg) : 0;
+            const currentLoad = (trip.stops || []).reduce(
+              (sum, s) => sum + (s.waybill_stops || []).reduce((wsSum, ws) => wsSum + (parseFloat(ws.waybill?.weight) || 0), 0),
+              0
+            );
+            const loadPercent = capKg > 0 ? Math.min(100, Math.round((currentLoad / capKg) * 100)) : 0;
+
+            let gaugeColor = 'bg-[#22D3EE]';
+            if (loadPercent >= 90 && loadPercent <= 100) gaugeColor = 'bg-[#FBBF24]';
+            if (loadPercent > 100) gaugeColor = 'bg-[#F87171]';
+
+            return (
+              <Card
+                key={trip.id}
+                onClick={() => navigate(`/trips/${trip.id}`)}
+                className="p-4 flex flex-col justify-between hover:border-[#22D3EE]/40 transition-all cursor-pointer group"
+              >
+                <div>
+                  {/* Top Destination & Date Row */}
+                  <div className="flex items-start justify-between gap-2 mb-3">
+                    <div>
+                      <h3 className="font-bold text-sm text-[#EEF2F7] group-hover:text-[#22D3EE] transition-colors">
+                        Ernakulam → {trip.district}
+                      </h3>
+                      <p className="text-xs text-[#8A99B3] mt-0.5 font-mono">
+                        <span className="text-[#22D3EE]">{formatDate(trip.trip_date)}</span> · {totalStops} {totalStops === 1 ? 'stop' : 'stops'}
+                      </p>
+                    </div>
+                    <Badge status={trip.status} />
+                  </div>
+
+                  {/* Driver & Vehicle Two-Column Info */}
+                  <div className="grid grid-cols-2 gap-3 py-3 border-y border-[#1E2A42]/60 text-xs">
+                    <div>
+                      <span className="text-[10px] text-[#5C6B87] uppercase font-bold tracking-wider block">
+                        Driver
+                      </span>
+                      <p className="font-semibold text-[#EEF2F7] mt-0.5 truncate">
+                        {trip.driver?.name || 'Unassigned'}
+                      </p>
+                      {trip.helper?.name && (
+                        <p className="text-[11px] text-[#8A99B3] truncate">
+                          Helper: {trip.helper.name}
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-[#5C6B87] uppercase font-bold tracking-wider block">
+                        Vehicle
+                      </span>
+                      <p className="font-mono font-semibold text-[#EEF2F7] mt-0.5 truncate">
+                        {trip.vehicle?.vehicle_number || 'Unassigned'}
+                      </p>
+                      {trip.vehicle?.vehicle_name && (
+                        <p className="text-[11px] text-[#8A99B3] truncate">
+                          {trip.vehicle.vehicle_name}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Vehicle Capacity Gauge */}
+                  {capKg > 0 && (
+                    <div className="mt-3">
+                      <div className="flex justify-between text-[11px] font-semibold mb-1">
+                        <span className="text-[#8A99B3]">Capacity Load</span>
+                        <span className="font-mono text-[#EEF2F7]">{loadPercent}% ({currentLoad}/{capKg} kg)</span>
+                      </div>
+                      <div className="w-full h-1.5 bg-[#0F1626] rounded-full overflow-hidden border border-[#1E2A42]">
+                        <div
+                          className={`h-full rounded-full transition-all duration-500 ${gaugeColor}`}
+                          style={{ width: `${Math.min(loadPercent, 100)}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Bottom Card Actions */}
+                <div className="flex items-center justify-between pt-3 mt-3 border-t border-[#1E2A42]/60 text-xs">
+                  <span className="text-[11px] text-[#5C6B87]">
+                    {totalStops} {totalStops === 1 ? 'stop' : 'stops'} configured
+                  </span>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        navigate(`/trips/builder?id=${trip.id}`);
+                      }}
+                      className="text-xs font-bold text-[#8A99B3] hover:text-[#22D3EE] transition-colors"
+                    >
+                      ✎ Edit
+                    </button>
+                    <span className="text-xs font-bold text-[#22D3EE] group-hover:translate-x-0.5 transition-transform">
+                      Open →
+                    </span>
+                  </div>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      ) : (
+        /* List / Table View */
+        <div className="bg-[#141B2E] border border-[#1E2A42] rounded-2xl overflow-x-auto">
+          <table className="w-full text-left text-xs border-separate border-spacing-0">
+            <thead className="bg-[#0F1626] text-[10px] uppercase font-bold text-[#8A99B3] tracking-wider">
+              <tr>
+                <th className="sticky left-0 z-20 bg-[#0F1626] px-4 py-3 border-b border-r border-[#1E2A42] shadow-[3px_0_6px_rgba(0,0,0,0.35)] whitespace-nowrap">
+                  District
+                </th>
+                <th className="px-4 py-3 border-b border-[#1E2A42] whitespace-nowrap">Date</th>
+                <th className="px-4 py-3 border-b border-[#1E2A42] whitespace-nowrap">Driver / Helper</th>
+                <th className="px-4 py-3 border-b border-[#1E2A42] whitespace-nowrap">Vehicle</th>
+                <th className="px-4 py-3 border-b border-[#1E2A42] text-center whitespace-nowrap">Stops</th>
+                <th className="px-4 py-3 border-b border-[#1E2A42] text-center whitespace-nowrap">Status</th>
+                <th className="px-4 py-3 border-b border-[#1E2A42] text-right whitespace-nowrap">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#1E2A42]/60">
+              {filteredTrips.map((trip) => (
+                <tr
+                  key={trip.id}
+                  className="group hover:bg-[#1E2A42]/30 transition-colors text-xs"
+                >
+                  <td className="sticky left-0 z-10 bg-[#141B2E] group-hover:bg-[#182138] px-4 py-3 font-bold text-[#EEF2F7] border-r border-b border-[#1E2A42]/60 shadow-[3px_0_6px_rgba(0,0,0,0.35)] whitespace-nowrap">
+                    Ernakulam → {trip.district}
+                  </td>
+                  <td className="px-4 py-3 text-[#8A99B3] font-mono whitespace-nowrap border-b border-[#1E2A42]/60">
+                    {formatDate(trip.trip_date)}
+                  </td>
+                  <td className="px-4 py-3 border-b border-[#1E2A42]/60 whitespace-nowrap">
+                    <div className="font-semibold text-[#EEF2F7]">{trip.driver?.name || '—'}</div>
+                    {trip.helper?.name && (
+                      <div className="text-[10px] text-[#22D3EE]">Helper: {trip.helper.name}</div>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 border-b border-[#1E2A42]/60 whitespace-nowrap">
+                    <div className="font-mono text-[#EEF2F7]">{trip.vehicle?.vehicle_number || '—'}</div>
+                    {trip.vehicle?.vehicle_name && (
+                      <div className="text-[10px] text-[#5C6B87]">{trip.vehicle.vehicle_name}</div>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-center border-b border-[#1E2A42]/60 whitespace-nowrap">
+                    <span className="inline-block px-2 py-0.5 rounded-md bg-[#0F1626] border border-[#1E2A42] font-mono font-bold text-xs text-[#EEF2F7]">
+                      {trip._count?.stops ?? (trip.stops?.length || 0)}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-center border-b border-[#1E2A42]/60 whitespace-nowrap">
+                    <Badge status={trip.status} />
+                  </td>
+                  <td className="px-4 py-3 text-right border-b border-[#1E2A42]/60 whitespace-nowrap">
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/trips/${trip.id}`)}
+                        className="text-xs font-bold text-[#22D3EE] hover:underline"
+                      >
+                        Open
+                      </button>
+                      {canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteTripId(trip.id)}
+                          disabled={deletingId === trip.id}
+                          className="text-xs font-bold text-[#F87171] hover:underline ml-2"
+                        >
+                          {deletingId === trip.id ? '…' : 'Delete'}
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
       <ConfirmModal
         isOpen={!!confirmDeleteTripId}
         title="Delete Trip"
-        message="Are you sure you want to delete this trip and all its associated stops?"
+        message="Are you sure you want to delete this trip and remove all associated stop assignments?"
         confirmText="Delete Trip"
         cancelText="Cancel"
         type="danger"

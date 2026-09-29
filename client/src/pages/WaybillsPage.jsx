@@ -1,277 +1,357 @@
-import { useState, useEffect } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useState, useEffect, useMemo } from 'react';
+import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { getWaybills } from '../api/waybillsApi';
-
 import { useAuth } from '../context/AuthContext';
+import { hasRole } from '../utils/rbac';
+import { Search, Plus, Filter, AlertCircle, Calendar, X } from 'lucide-react';
+import PageHeader from '../components/ui/PageHeader';
+import { Chip, ChipRail } from '../components/ui/Chip';
+import ViewToggle from '../components/ui/ViewToggle';
+import EmptyState from '../components/ui/EmptyState';
+import { Skeleton, TableRowSkeleton } from '../components/ui/Skeleton';
+import ShipmentCard from '../components/shipments/ShipmentCard';
+import ShipmentRow from '../components/shipments/ShipmentRow';
 
-function INR(amount) {
-  return Number(amount || 0).toLocaleString('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 });
-}
-
-const formatDate = (dateStr) => {
-  if (!dateStr) return '';
-  const d = new Date(dateStr);
-  const day = String(d.getDate()).padStart(2, '0');
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const year = d.getFullYear();
-  return `${day}/${month}/${year}`;
-};
+const STATUS_CHIPS = [
+  { id: '', label: 'All' },
+  { id: 'booked', label: 'Booked' },
+  { id: 'in_transit', label: 'In Transit' },
+  { id: 'delivered', label: 'Delivered' },
+  { id: 'returned', label: 'Returned' },
+];
 
 export default function WaybillsPage({ embedded = false }) {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+
   const initialStatus = searchParams.get('status') || '';
   const initialEwayMissing = searchParams.get('eway_missing') === 'true';
+
+  const viewKey = `swl_view_shipments_${user?.id || 'default'}`;
+  const [view, setView] = useState(() => localStorage.getItem(viewKey) || 'cards');
+
+  const handleViewChange = (nextView) => {
+    setView(nextView);
+    try {
+      localStorage.setItem(viewKey, nextView);
+    } catch {
+      // ignore
+    }
+  };
 
   const [waybills, setWaybills] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState(initialStatus);
+  const [dateRangePreset, setDateRangePreset] = useState('all'); // 'today' | 'yesterday' | 'week' | 'custom' | 'all'
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [ewayMissing, setEwayMissing] = useState(initialEwayMissing);
+  const [showCustomDate, setShowCustomDate] = useState(false);
+
+  // Quick Date Preset helper
+  const handleDatePreset = (preset) => {
+    setDateRangePreset(preset);
+    const now = new Date();
+    const todayStr = now.toISOString().slice(0, 10);
+
+    if (preset === 'today') {
+      setStartDate(todayStr);
+      setEndDate(todayStr);
+      setShowCustomDate(false);
+    } else if (preset === 'yesterday') {
+      const y = new Date();
+      y.setDate(y.getDate() - 1);
+      const yStr = y.toISOString().slice(0, 10);
+      setStartDate(yStr);
+      setEndDate(yStr);
+      setShowCustomDate(false);
+    } else if (preset === 'week') {
+      const w = new Date();
+      w.setDate(w.getDate() - 7);
+      setStartDate(w.toISOString().slice(0, 10));
+      setEndDate(todayStr);
+      setShowCustomDate(false);
+    } else if (preset === 'custom') {
+      setShowCustomDate(true);
+    } else {
+      setStartDate('');
+      setEndDate('');
+      setShowCustomDate(false);
+    }
+  };
 
   async function loadData() {
     setLoading(true);
     try {
-      const data = await getWaybills({ search, status, startDate, endDate, eway_missing: ewayMissing });
-      setWaybills(data);
+      const data = await getWaybills({
+        search,
+        status,
+        startDate,
+        endDate,
+        eway_missing: ewayMissing,
+      });
+      setWaybills(Array.isArray(data) ? data : []);
     } catch (err) {
-      console.error(err);
+      console.error('Failed to load shipments:', err);
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
-    const delayDebounceFn = setTimeout(() => {
+    const delayDebounce = setTimeout(() => {
       loadData();
-    }, 400);
-    return () => clearTimeout(delayDebounceFn);
+    }, 300);
+    return () => clearTimeout(delayDebounce);
   }, [search, status, startDate, endDate, ewayMissing]);
 
+  // Scroll Restoration when returning from a Waybill Details page
+  useEffect(() => {
+    if (!loading && waybills.length > 0) {
+      const savedPos = sessionStorage.getItem('waybills_scroll_pos');
+      const lastId = sessionStorage.getItem('last_viewed_waybill');
+
+      if (lastId || savedPos) {
+        const timer = setTimeout(() => {
+          if (lastId) {
+            const el = document.getElementById(`waybill-item-${lastId}`);
+            if (el) {
+              el.scrollIntoView({ block: 'center', behavior: 'instant' });
+              sessionStorage.removeItem('last_viewed_waybill');
+              sessionStorage.removeItem('waybills_scroll_pos');
+              return;
+            }
+          }
+          if (savedPos) {
+            window.scrollTo({ top: Number(savedPos), behavior: 'instant' });
+            sessionStorage.removeItem('waybills_scroll_pos');
+            sessionStorage.removeItem('last_viewed_waybill');
+          }
+        }, 50);
+
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [loading, waybills]);
+
+  const canBook = hasRole(user, 'admin', 'staff');
+
   return (
-    <div className={embedded ? 'pb-12' : 'min-h-screen bg-transparent pb-12'}>
-      {!embedded && <div className="fixed top-0 right-0 w-[500px] h-[400px] bg-cyan-500/5 rounded-full blur-3xl pointer-events-none" />}
-
-      <div className={embedded ? 'relative z-10' : 'max-w-7xl mx-auto px-6 py-8 relative z-10'}>
-        
-        {/* Header — hidden when embedded (ShipmentsPage provides its own heading) */}
-        {!embedded && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-            <div>
-              <h1 className="text-2xl font-bold text-white">Waybills</h1>
-              <p className="text-slate-400 text-sm mt-0.5">Manage and track all booked parcels</p>
+    <div className="w-full max-w-7xl mx-auto p-4 md:p-6 space-y-4">
+      {/* Header */}
+      {!embedded && (
+        <PageHeader
+          title="Shipments"
+          subtitle="Manage, track, and monitor all booked waybills"
+          rightAction={
+            <div className="flex items-center gap-3">
+              <ViewToggle view={view} onChange={handleViewChange} />
+              {canBook && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/shipments?tab=create')}
+                  className="flex items-center gap-2 px-4 py-2 bg-gradient-to-br from-[#22D3EE] to-[#0891b2] text-[#062028] font-bold text-xs rounded-xl shadow-[0_0_12px_rgba(34,211,238,0.25)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
+                >
+                  <Plus className="w-4 h-4 stroke-[2.5]" />
+                  <span className="hidden sm:inline">New Booking</span>
+                </button>
+              )}
             </div>
-            {user?.role !== 'viewer' && (
-              <div className="flex items-center gap-3">
-                <Link to="/shipments?tab=create" className="px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-white rounded-xl text-sm font-semibold transition-colors shadow-lg shadow-cyan-500/20 flex items-center gap-2">
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                  </svg>
-                  New Booking
-                </Link>
-              </div>
-            )}
-          </div>
-        )}
+          }
+        />
+      )}
 
-        {/* Filters */}
-        <div className="bg-slate-900/60 border border-slate-700/50 rounded-2xl p-4 mb-6 flex flex-col md:flex-row gap-4 items-end">
-          <div className="flex-1 relative w-full">
-            <label className="block text-[10px] font-semibold text-slate-400 mb-1 uppercase tracking-wider">Search</label>
-            <svg className="w-4 h-4 absolute left-3 top-8 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            <input 
-              type="text" 
-              placeholder="Search by Waybill Number or Consignee..." 
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              className="w-full bg-slate-800/60 border border-slate-700 rounded-xl pl-9 pr-4 py-2 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-cyan-500/50"
+      {/* Date Filter Chips Rail */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <ChipRail>
+          <Chip
+            variant="date"
+            active={dateRangePreset === 'all'}
+            onClick={() => handleDatePreset('all')}
+          >
+            All Time
+          </Chip>
+          <Chip
+            variant="date"
+            active={dateRangePreset === 'today'}
+            onClick={() => handleDatePreset('today')}
+          >
+            Today
+          </Chip>
+          <Chip
+            variant="date"
+            active={dateRangePreset === 'yesterday'}
+            onClick={() => handleDatePreset('yesterday')}
+          >
+            Yesterday
+          </Chip>
+          <Chip
+            variant="date"
+            active={dateRangePreset === 'week'}
+            onClick={() => handleDatePreset('week')}
+          >
+            This Week
+          </Chip>
+          <Chip
+            variant="date"
+            active={dateRangePreset === 'custom'}
+            onClick={() => handleDatePreset('custom')}
+          >
+            Custom
+          </Chip>
+        </ChipRail>
+
+        {embedded && <ViewToggle view={view} onChange={handleViewChange} />}
+      </div>
+
+      {/* Custom Date Range Picker Accordion */}
+      {showCustomDate && (
+        <div className="bg-[#141B2E] border border-[#1E2A42] rounded-2xl p-4 flex items-center gap-3 flex-wrap animate-in fade-in duration-150">
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-[#8A99B3]">From:</span>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="bg-[#0F1626] border border-[#1E2A42] rounded-xl px-3 py-1.5 text-xs text-[#EEF2F7] focus:outline-none focus:border-[#22D3EE]/50 [color-scheme:dark]"
             />
           </div>
-          
-          <div className="w-full md:w-44">
-            <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Status</label>
-            <select 
-              value={status} 
-              onChange={e => {
-                setStatus(e.target.value);
-                setSearchParams(prev => {
-                  if (e.target.value) prev.set('status', e.target.value);
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-[#8A99B3]">To:</span>
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="bg-[#0F1626] border border-[#1E2A42] rounded-xl px-3 py-1.5 text-xs text-[#EEF2F7] focus:outline-none focus:border-[#22D3EE]/50 [color-scheme:dark]"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Search Input Bar */}
+      <div className="relative w-full">
+        <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#5C6B87]" />
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search by waybill #, invoice #, consignee, or consignor..."
+          className="w-full bg-[#141B2E] border border-[#1E2A42] rounded-2xl pl-10 pr-10 py-3 text-xs md:text-sm text-[#EEF2F7] placeholder-[#5C6B87] focus:outline-none focus:border-[#22D3EE]/50 transition-all shadow-inner"
+        />
+        {search && (
+          <button
+            type="button"
+            onClick={() => setSearch('')}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8A99B3] hover:text-[#EEF2F7] p-1"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      {/* Status Chips Rail */}
+      <ChipRail>
+        {STATUS_CHIPS.map((chip) => {
+          const isActive = status === chip.id;
+          return (
+            <Chip
+              key={chip.id}
+              active={isActive}
+              onClick={() => {
+                setStatus(chip.id);
+                setSearchParams((prev) => {
+                  if (chip.id) prev.set('status', chip.id);
                   else prev.delete('status');
                   return prev;
                 });
               }}
-              className="w-full bg-slate-800/60 border border-slate-700 rounded-xl px-4 py-2 text-white text-sm focus:outline-none focus:border-cyan-500/50"
             >
-              <option value="">All Statuses</option>
-              <option value="in_transit">In Transit (Active)</option>
-              <option value="booked">Booked</option>
-              <option value="loaded">Loaded</option>
-              <option value="in_transit">In Transit</option>
-              <option value="arrived">Arrived</option>
-              <option value="out_for_delivery">Out for Delivery</option>
-              <option value="delivered">Delivered</option>
-              <option value="returned">Returned</option>
-            </select>
-          </div>
+              {chip.label}
+            </Chip>
+          );
+        })}
+      </ChipRail>
 
-          <div className="w-full md:w-44">
-            <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">From Date</label>
-            <input
-              type="date"
-              value={startDate}
-              onChange={e => setStartDate(e.target.value)}
-              className="w-full bg-slate-800/60 border border-slate-700 rounded-xl px-4 py-2 text-white text-sm focus:outline-none focus:border-cyan-500/50 [color-scheme:dark]"
-            />
-          </div>
-
-          <div className="w-full md:w-44">
-            <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">To Date</label>
-            <input
-              type="date"
-              value={endDate}
-              onChange={e => setEndDate(e.target.value)}
-              className="w-full bg-slate-800/60 border border-slate-700 rounded-xl px-4 py-2 text-white text-sm focus:outline-none focus:border-cyan-500/50 [color-scheme:dark]"
-            />
-          </div>
-
-          {(startDate || endDate || search || status || ewayMissing) && (
-            <button
-              onClick={() => {
-                setStartDate('');
-                setEndDate('');
-                setSearch('');
-                setStatus('');
-                setEwayMissing(false);
-                setSearchParams({});
-              }}
-              className="text-xs text-cyan-400 hover:text-cyan-300 transition-colors h-10 px-2 flex items-center shrink-0"
-            >
-              Clear Filters
-            </button>
-          )}
+      {/* Missing E-Way Bill Notice Filter */}
+      {ewayMissing && (
+        <div className="bg-[#22D3EE]/10 border border-[#22D3EE]/30 text-[#22D3EE] text-xs px-4 py-2.5 rounded-2xl flex justify-between items-center">
+          <span>Filtering by <strong>Missing E-Way Bills (Transit compliance risk)</strong></span>
+          <button
+            type="button"
+            onClick={() => {
+              setEwayMissing(false);
+              setSearchParams((prev) => {
+                prev.delete('eway_missing');
+                return prev;
+              });
+            }}
+            className="font-bold underline hover:text-cyan-300 cursor-pointer"
+          >
+            Show All
+          </button>
         </div>
+      )}
 
-        {ewayMissing && (
-          <div className="bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-xs px-4 py-2.5 rounded-xl mb-6 flex justify-between items-center">
-            <span>Currently filtering by <strong>Missing E-Way Bills (In-Transit compliance risks only)</strong>.</span>
-            <button 
-              onClick={() => {
-                setEwayMissing(false);
-                setSearchParams(prev => {
-                  prev.delete('eway_missing');
-                  return prev;
-                });
-              }}
-              className="font-bold underline hover:text-cyan-300"
-            >
-              Show All
-            </button>
+      {/* Content Rendering: Loading / Empty / Cards / List */}
+      {loading ? (
+        view === 'cards' ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="h-40 bg-[#141B2E] border border-[#1E2A42] rounded-2xl animate-pulse" />
+            ))}
           </div>
-        )}
-
-        {/* Table */}
-        <div className="bg-slate-900/60 border border-slate-700/50 rounded-2xl overflow-hidden">
-          {loading ? (
-             <div className="flex items-center justify-center py-20">
-               <div className="w-8 h-8 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin" />
-             </div>
-          ) : waybills.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 text-center px-6">
-              <p className="text-white font-medium mb-1">No waybills found</p>
-              <p className="text-slate-400 text-sm">Try adjusting your search filters.</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-slate-800 text-slate-400 text-xs font-medium uppercase tracking-wider">
-                    <th className="px-6 py-4 text-left">Waybill</th>
-                    <th className="px-6 py-4 text-left">Date</th>
-                    <th className="px-6 py-4 text-left">Consignor</th>
-                    <th className="px-6 py-4 text-left">Consignee</th>
-                    <th className="px-6 py-4 text-left">Route</th>
-                    <th className="px-6 py-4 text-right">Amount</th>
-                    <th className="px-6 py-4 text-center">Status</th>
-                    <th className="px-6 py-4 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/80">
-                  {waybills.map(wb => (
-                    <tr key={wb.id} className="hover:bg-slate-800/30 transition-colors">
-                      <td className="px-6 py-4">
-                        <Link to={`/waybills/${wb.id}`} className="text-white font-bold hover:text-cyan-400 transition-colors">
-                          {wb.waybill_number}
-                        </Link>
-                        {wb.eway_bill_required && !wb.eway_bill_number && (
-                          <div className="mt-1">
-                            <span className="inline-block px-1.5 py-0.5 bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 text-[10px] font-bold uppercase rounded">
-                              E-Way Bill Required
-                            </span>
-                          </div>
-                        )}
-                        {wb.stop_item?.stop && (() => {
-                          const s = wb.stop_item.stop;
-                          return (
-                            <div className="mt-1">
-                              <Link
-                                to={`/trips/${s.trip?.id}`}
-                                className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px] font-bold rounded hover:bg-emerald-500/20 transition-colors"
-                              >
-                                On trip · stop {s.sequence}
-                              </Link>
-                            </div>
-                          );
-                        })()}
-                      </td>
-                      <td className="px-6 py-4 text-slate-300">
-                        {formatDate(wb.booking_date)}
-                      </td>
-                      <td className="px-6 py-4">
-                        <p className="text-white font-medium">{wb.consignor_name || '—'}</p>
-                        <p className="text-slate-500 text-xs">{wb.consignor_contact || '—'}</p>
-                      </td>
-                      <td className="px-6 py-4">
-                        <p className="text-white font-medium">{wb.consignee_name}</p>
-                        <p className="text-slate-500 text-xs">{wb.no_of_packages} {wb.package_type}</p>
-                      </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-2 text-slate-300 text-xs">
-                          <span>{wb.from_location}</span>
-                          <svg className="w-3 h-3 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                          </svg>
-                          <span>{wb.to_location}</span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <p className="text-white font-semibold">{INR(wb.grand_total)}</p>
-                        <p className={`text-[10px] font-medium uppercase mt-0.5 ${wb.payment?.status === 'paid' ? 'text-emerald-400' : wb.payment?.status === 'credit' ? 'text-blue-400' : 'text-cyan-400'}`}>
-                          {wb.payment?.status}
-                        </p>
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        <span className="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 capitalize">
-                          {wb.status.replace(/_/g, ' ')}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <Link to={`/waybills/${wb.id}`} className="text-sm text-cyan-400 hover:text-cyan-300 font-medium">
-                          View
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+        ) : (
+          <div className="bg-[#141B2E] border border-[#1E2A42] rounded-2xl overflow-hidden">
+            <table className="w-full text-xs">
+              <tbody>
+                <TableRowSkeleton cols={8} />
+                <TableRowSkeleton cols={8} />
+                <TableRowSkeleton cols={8} />
+                <TableRowSkeleton cols={8} />
+              </tbody>
+            </table>
+          </div>
+        )
+      ) : waybills.length === 0 ? (
+        <EmptyState
+          title="No shipments found"
+          message="Try adjusting your search query, status filters, or date range."
+          actionLabel={canBook ? "+ Create New Booking" : undefined}
+          onAction={canBook ? () => navigate('/shipments?tab=create') : undefined}
+        />
+      ) : view === 'cards' ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          {waybills.map((wb) => (
+            <ShipmentCard key={wb.id} waybill={wb} />
+          ))}
         </div>
-
-      </div>
+      ) : (
+        <div className="bg-[#141B2E] border border-[#1E2A42] rounded-2xl overflow-x-auto">
+          <table className="w-full text-left text-xs border-separate border-spacing-0">
+            <thead className="bg-[#0F1626] text-[10px] uppercase font-bold text-[#8A99B3] tracking-wider">
+              <tr>
+                <th className="sticky left-0 z-20 bg-[#0F1626] px-4 py-3 border-b border-r border-[#1E2A42] shadow-[3px_0_6px_rgba(0,0,0,0.35)] whitespace-nowrap">
+                  Waybill #
+                </th>
+                <th className="px-4 py-3 border-b border-[#1E2A42] whitespace-nowrap">Date</th>
+                <th className="px-4 py-3 border-b border-[#1E2A42] whitespace-nowrap">Consignor</th>
+                <th className="px-4 py-3 border-b border-[#1E2A42] whitespace-nowrap">Consignee</th>
+                <th className="px-4 py-3 border-b border-[#1E2A42] whitespace-nowrap">Route</th>
+                <th className="px-4 py-3 border-b border-[#1E2A42] text-right whitespace-nowrap">Amount</th>
+                <th className="px-4 py-3 border-b border-[#1E2A42] text-center whitespace-nowrap">Status</th>
+                <th className="px-4 py-3 border-b border-[#1E2A42] text-right whitespace-nowrap">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {waybills.map((wb) => (
+                <ShipmentRow key={wb.id} waybill={wb} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

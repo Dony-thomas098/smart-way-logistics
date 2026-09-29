@@ -1,8 +1,9 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import AppShell from './components/AppShell';
+import { NAV_ITEMS } from './config/navConfig';
 
 // Helper for lazy loading pages with automatic retry on build updates/chunk fetch failures
 function safeLazy(importFn) {
@@ -30,7 +31,7 @@ function safeLazy(importFn) {
   });
 }
 
-// Lazy-loaded Pages for lightweight bundle size & fast route transitions
+// Lazy-loaded Pages
 const LoginPage            = safeLazy(() => import('./pages/LoginPage'));
 const PublicTrackingPage   = safeLazy(() => import('./pages/PublicTrackingPage'));
 const DashboardPage        = safeLazy(() => import('./pages/DashboardPage'));
@@ -42,34 +43,54 @@ const FleetStaffPage       = safeLazy(() => import('./pages/FleetStaffPage'));
 const PaymentsLedgerPage   = safeLazy(() => import('./pages/PaymentsLedgerPage'));
 const SalariesPage         = safeLazy(() => import('./pages/SalariesPage'));
 const UserManagementPage   = safeLazy(() => import('./pages/UserManagementPage'));
+const MoreMenuPage         = safeLazy(() => import('./pages/MoreMenuPage'));
 
-// Sub-pages still accessible via internal navigation / deep-links
+// Background preload primary tabs on idle so switching tabs has zero network lag
+if (typeof window !== 'undefined') {
+  const preloadTabs = () => {
+    import('./pages/DashboardPage');
+    import('./pages/ShipmentsPage');
+    import('./pages/TripsPage');
+    import('./pages/PaymentsLedgerPage');
+    import('./pages/MoreMenuPage');
+  };
+  if ('requestIdleCallback' in window) {
+    window.requestIdleCallback(preloadTabs, { timeout: 2000 });
+  } else {
+    setTimeout(preloadTabs, 1000);
+  }
+}
+
+// Sub-pages & Deep-links
 const StaffDetailsPage     = safeLazy(() => import('./pages/StaffDetailsPage'));
 const WaybillDetailsPage   = safeLazy(() => import('./pages/WaybillDetailsPage'));
 const EditBookingPage      = safeLazy(() => import('./pages/EditBookingPage'));
 const CompaniesPage        = safeLazy(() => import('./pages/CompaniesPage'));
 const CompanyStatementPage = safeLazy(() => import('./pages/CompanyStatementPage'));
-
-// Legacy routes kept alive
 const DailyLogsPage        = safeLazy(() => import('./pages/DailyLogsPage'));
-const DailyCollectionsPage = safeLazy(() => import('./pages/DailyCollectionsPage'));
-const PendingPaymentsPage  = safeLazy(() => import('./pages/PendingPaymentsPage'));
-const AssignTripsPage      = safeLazy(() => import('./pages/AssignTripsPage'));
 
 const PageLoader = () => (
   <div className="flex justify-center items-center min-h-[60vh]">
-    <div className="w-10 h-10 rounded-full border-2 border-cyan-500/20 border-t-cyan-400 animate-spin"></div>
+    <div className="w-8 h-8 rounded-full border-2 border-[#22D3EE]/20 border-t-[#22D3EE] animate-spin" />
   </div>
 );
 
-// Shorthand for guarded route with AppShell
-function Shell({ children, roles, redirectTo }) {
-  return (
-    <ProtectedRoute roles={roles} redirectTo={redirectTo}>
-      <AppShell>{children}</AppShell>
-    </ProtectedRoute>
-  );
+// Hybrid Tracking Route: includes AppShell (navbars/sidebar) for authenticated users, standalone for guests
+function TrackingRoute() {
+  const { isAuthenticated, loading } = useAuth();
+  if (loading) return <PageLoader />;
+  if (isAuthenticated) {
+    return (
+      <AppShell>
+        <PublicTrackingPage />
+      </AppShell>
+    );
+  }
+  return <PublicTrackingPage />;
 }
+
+// Single source of truth for role arrays based on navConfig
+const getNavRoles = (id) => NAV_ITEMS.find(item => item.id === id)?.roles || undefined;
 
 export default function App() {
   return (
@@ -77,53 +98,139 @@ export default function App() {
       <AuthProvider>
         <Suspense fallback={<PageLoader />}>
           <Routes>
-            {/* ── Public ──────────────────────────────────────────────────── */}
+            {/* ── Public & Hybrid Routes ──────────────────────────────────── */}
             <Route path="/login"                element={<LoginPage />} />
-            <Route path="/track/:waybill_number" element={<PublicTrackingPage />} />
+            <Route path="/track"                element={<TrackingRoute />} />
+            <Route path="/track/:waybill_number" element={<TrackingRoute />} />
 
-            {/* ── Overview ────────────────────────────────────────────────── */}
-            <Route path="/dashboard" element={<Shell><DashboardPage /></Shell>} />
-            <Route path="/reports"   element={<Shell roles={['admin','accountant','viewer']}><ReportsPage /></Shell>} />
-            <Route path="/reports/companies/:companyId" element={<Shell roles={['admin','accountant','viewer']}><CompanyStatementPage /></Shell>} />
+            {/* ── Protected Persistent Layout Route ──────────────────────── */}
+            <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
+              {/* Overview */}
+              <Route path="/dashboard" element={<DashboardPage />} />
+              <Route
+                path="/reports"
+                element={
+                  <ProtectedRoute roles={getNavRoles('reports')}>
+                    <ReportsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/reports/companies/:companyId"
+                element={
+                  <ProtectedRoute roles={getNavRoles('reports')}>
+                    <CompanyStatementPage />
+                  </ProtectedRoute>
+                }
+              />
 
-            {/* ── Operations ──────────────────────────────────────────────── */}
-            <Route path="/shipments" element={<Shell roles={['admin','staff']}><ShipmentsPage /></Shell>} />
+              {/* Operations */}
+              <Route
+                path="/shipments"
+                element={
+                  <ProtectedRoute roles={getNavRoles('shipments')}>
+                    <ShipmentsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/bookings/edit/:id"
+                element={
+                  <ProtectedRoute roles={getNavRoles('shipments')}>
+                    <EditBookingPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/trips"
+                element={
+                  <ProtectedRoute roles={getNavRoles('trips')}>
+                    <TripsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/trips/new"
+                element={
+                  <ProtectedRoute roles={getNavRoles('trips')}>
+                    <TripBuilderPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/trips/:id"
+                element={
+                  <ProtectedRoute roles={getNavRoles('trips')}>
+                    <TripBuilderPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/trips/builder/:id"
+                element={
+                  <ProtectedRoute roles={getNavRoles('trips')}>
+                    <TripBuilderPage />
+                  </ProtectedRoute>
+                }
+              />
 
-            {/* Trips list + builder */}
-            <Route path="/trips"              element={<Shell roles={['admin','staff']}><TripsPage /></Shell>} />
-            <Route path="/trips/new"          element={<Shell roles={['admin','staff']}><TripBuilderPage /></Shell>} />
-            <Route path="/trips/:id"          element={<Shell roles={['admin','staff']}><TripBuilderPage /></Shell>} />
-            <Route path="/trips/builder"      element={<Navigate to="/trips/new" replace />} />
-            <Route path="/trips/builder/:id"  element={<Shell roles={['admin','staff']}><TripBuilderPage /></Shell>} />
+              {/* Fleet & Staff */}
+              <Route path="/fleet-staff" element={<FleetStaffPage />} />
+              <Route path="/staff/:id"   element={<StaffDetailsPage />} />
 
-            {/* Fleet & Staff */}
-            <Route path="/fleet-staff" element={<Shell><FleetStaffPage /></Shell>} />
-            <Route path="/staff/:id"   element={<Shell><StaffDetailsPage /></Shell>} />
+              {/* Daily Logs */}
+              <Route path="/daily-logs" element={<DailyLogsPage />} />
 
-            {/* ── Finance ─────────────────────────────────────────────────── */}
-            <Route path="/payments" element={<Shell><PaymentsLedgerPage /></Shell>} />
-            <Route path="/payroll"  element={<Shell roles={['admin','accountant','viewer']}><SalariesPage /></Shell>} />
-            <Route path="/salaries" element={<Navigate to="/payroll" replace />} />
+              {/* Finance */}
+              <Route path="/payments" element={<PaymentsLedgerPage />} />
+              <Route
+                path="/payroll"
+                element={
+                  <ProtectedRoute roles={getNavRoles('payroll')}>
+                    <SalariesPage />
+                  </ProtectedRoute>
+                }
+              />
 
-            {/* ── Admin ───────────────────────────────────────────────────── */}
-            <Route path="/users" element={<Shell roles={['admin']}><UserManagementPage /></Shell>} />
+              {/* Clients */}
+              <Route
+                path="/companies"
+                element={
+                  <ProtectedRoute roles={getNavRoles('companies')}>
+                    <CompaniesPage />
+                  </ProtectedRoute>
+                }
+              />
 
-            {/* ── Internal / deep-link pages ──────────────────────────────── */}
-            <Route path="/waybills/:id"        element={<Shell><WaybillDetailsPage /></Shell>} />
-            <Route path="/bookings/edit/:id"   element={<Shell roles={['admin','staff']}><EditBookingPage /></Shell>} />
-            <Route path="/companies"           element={<Shell roles={['admin','staff']}><CompaniesPage /></Shell>} />
+              {/* Admin */}
+              <Route
+                path="/users"
+                element={
+                  <ProtectedRoute roles={getNavRoles('users')}>
+                    <UserManagementPage />
+                  </ProtectedRoute>
+                }
+              />
 
-            {/* ── Legacy routes ────────────────────────────────────────────── */}
-            <Route path="/staff"             element={<Navigate to="/fleet-staff?tab=staff" replace />} />
-            <Route path="/vehicles"          element={<Navigate to="/fleet-staff?tab=vehicles" replace />} />
-            <Route path="/bookings/new"      element={<Navigate to="/shipments?tab=create" replace />} />
-            <Route path="/waybills"          element={<Navigate to="/shipments" replace />} />
-            <Route path="/daily-collections" element={<Shell><DailyCollectionsPage /></Shell>} />
-            <Route path="/pending-payments"  element={<Shell><PendingPaymentsPage /></Shell>} />
-            <Route path="/daily-logs"        element={<Shell><DailyLogsPage /></Shell>} />
-            <Route path="/assign-trips"      element={<Shell roles={['admin','staff']}><AssignTripsPage /></Shell>} />
+              {/* Waybills / Shipments Detail */}
+              <Route path="/waybills/:id" element={<WaybillDetailsPage />} />
 
-            {/* ── Fallbacks ───────────────────────────────────────────────── */}
+              {/* Mobile More Menu */}
+              <Route path="/more" element={<MoreMenuPage />} />
+
+              {/* Legacy Route Redirects */}
+              <Route path="/staff"             element={<Navigate to="/fleet-staff?tab=staff" replace />} />
+              <Route path="/vehicles"          element={<Navigate to="/fleet-staff?tab=vehicles" replace />} />
+              <Route path="/bookings/new"      element={<Navigate to="/shipments?tab=create" replace />} />
+              <Route path="/waybills"          element={<Navigate to="/shipments" replace />} />
+              <Route path="/trips/builder"      element={<Navigate to="/trips/new" replace />} />
+              <Route path="/salaries"          element={<Navigate to="/payroll" replace />} />
+              <Route path="/daily-collections" element={<Navigate to="/payments?tab=inflow" replace />} />
+              <Route path="/pending-payments"  element={<Navigate to="/payments?tab=outflow" replace />} />
+              <Route path="/assign-trips"      element={<Navigate to="/trips" replace />} />
+            </Route>
+
+            {/* ── Fallbacks ──────────────────────────────────────────────── */}
             <Route path="/"  element={<Navigate to="/dashboard" replace />} />
             <Route path="*"  element={<Navigate to="/dashboard" replace />} />
           </Routes>

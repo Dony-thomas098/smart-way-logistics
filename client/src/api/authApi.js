@@ -8,7 +8,7 @@ const api = axios.create({
 
 // Light in-memory response cache for GET requests
 const getCache = new Map();
-const CACHE_TTL_MS = 15000; // 15 seconds TTL for instant module switching
+const CACHE_TTL_MS = 60000; // 60 seconds TTL for instant module and tab switching
 
 export function clearApiCache() {
   getCache.clear();

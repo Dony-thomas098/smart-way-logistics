@@ -193,6 +193,43 @@ router.put('/:id', authenticateToken, requireRole('admin', 'staff'), async (req,
   }
 });
 
+// ─── DELETE /api/companies/:id ────────────────────────────────────────────────
+router.delete('/:id', authenticateToken, requireRole('admin', 'staff'), async (req, res) => {
+  try {
+    const companyId = req.params.id;
+    const company = await prisma.company.findUnique({
+      where: { id: companyId },
+    });
+    if (!company) {
+      return res.status(404).json({ error: 'Company not found' });
+    }
+
+    // Safely unbind foreign key references on waybills before deleting company
+    await prisma.$transaction([
+      prisma.waybill.updateMany({
+        where: { sender_company_id: companyId },
+        data: { sender_company_id: null },
+      }),
+      prisma.waybill.updateMany({
+        where: { receiver_company_id: companyId },
+        data: { receiver_company_id: null },
+      }),
+      prisma.waybill.updateMany({
+        where: { billed_company_id: companyId },
+        data: { billed_company_id: null },
+      }),
+      prisma.company.delete({
+        where: { id: companyId },
+      }),
+    ]);
+
+    return res.json({ success: true, message: 'Company deleted successfully' });
+  } catch (error) {
+    console.error('[companies:delete]', error);
+    return res.status(500).json({ error: 'Failed to delete company' });
+  }
+});
+
 // ─── GET /api/companies/:id/statement ─────────────────────────────────────────
 // Complete historical running ledger and aging breakdown for account companies
 router.get('/:id/statement', authenticateToken, requireRole('admin', 'accountant', 'viewer'), async (req, res) => {
@@ -224,7 +261,11 @@ router.get('/:id/statement', authenticateToken, requireRole('admin', 'accountant
     // Fetch all waybills billed to this company prior to toDateEnd (or whose payment arrived before toDateEnd)
     const waybills = await prisma.waybill.findMany({
       where: {
-        billed_company_id: companyId,
+        OR: [
+          { billed_company_id: companyId },
+          { sender_company_id: companyId },
+          { consignor_name: { equals: company.name, mode: 'insensitive' } },
+        ],
         payment_mode: { in: ['credit', 'paid'] },
       },
       include: {
@@ -237,7 +278,11 @@ router.get('/:id/statement', authenticateToken, requireRole('admin', 'accountant
 
     // Helper: Build ledger events for a waybill
     function ledgerEntries(wb) {
-      if (wb.payment_mode === 'topay' || wb.billed_company_id !== companyId) {
+      const isLinked = wb.billed_company_id === companyId ||
+        wb.sender_company_id === companyId ||
+        (wb.consignor_name && wb.consignor_name.trim().toLowerCase() === company.name.trim().toLowerCase());
+
+      if (wb.payment_mode === 'topay' || !isLinked) {
         return [];
       }
 

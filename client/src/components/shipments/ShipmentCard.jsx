@@ -1,0 +1,90 @@
+import { Link } from 'react-router-dom';
+import Badge from '../ui/Badge';
+import { formatINR, formatDate } from '../../utils/formatters';
+
+export default function ShipmentCard({ waybill }) {
+  const paymentTag = (waybill.payment_mode || 'paid').toUpperCase();
+  let tagColor = 'text-[#34D399]';
+  if (paymentTag === 'TOPAY') tagColor = 'text-[#F87171]';
+  if (paymentTag === 'CREDIT') tagColor = 'text-[#22D3EE]';
+
+  const stopInfo = waybill.stop_item?.stop;
+
+  const handleClick = () => {
+    try {
+      sessionStorage.setItem('waybills_scroll_pos', String(window.scrollY));
+      sessionStorage.setItem('last_viewed_waybill', String(waybill.id));
+    } catch {
+      // ignore
+    }
+  };
+
+  return (
+    <Link
+      to={`/waybills/${waybill.id}`}
+      id={`waybill-item-${waybill.id}`}
+      onClick={handleClick}
+      className="bg-[#141B2E] border border-[#1E2A42] rounded-2xl p-4 flex flex-col justify-between hover:border-[#22D3EE]/40 active:bg-[#141B2E]/80 transition-all select-none block"
+    >
+      {/* Top Line: Waybill Number + Booking Date & Amount + Payment Tag */}
+      <div className="flex items-start justify-between gap-3 mb-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="font-mono font-bold text-sm text-[#EEF2F7] tracking-tight hover:text-[#22D3EE] transition-colors">
+              {waybill.waybill_number}
+            </span>
+            <span className="text-[10px] text-[#5C6B87] font-mono">
+              {formatDate(waybill.booking_date)}
+            </span>
+          </div>
+          <div className="text-xs text-[#8A99B3] mt-0.5 font-medium truncate">
+            {waybill.consignor_name || 'Consignor'} → <span className="text-[#EEF2F7]">{waybill.consignee_name}</span>
+          </div>
+        </div>
+
+        <div className="text-right shrink-0">
+          <div className="font-mono font-bold text-sm text-[#EEF2F7]">
+            {formatINR(waybill.grand_total, true)}
+          </div>
+          <div className={`text-[9px] font-bold tracking-wider uppercase mt-0.5 ${tagColor}`}>
+            {paymentTag}
+          </div>
+        </div>
+      </div>
+
+      {/* Dotted Route Connector */}
+      <div className="flex items-center justify-between gap-2 py-2 border-t border-b border-[#1E2A42]/60 my-1 text-xs">
+        <span className="font-semibold text-[#EEF2F7] truncate">{waybill.from_location}</span>
+        <div className="flex-1 flex items-center justify-center gap-1 px-2">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#22D3EE]" />
+          <span className="flex-1 h-px border-t border-dashed border-[#1E2A42]" />
+          <span className="w-1.5 h-1.5 rounded-full bg-[#22D3EE]" />
+        </div>
+        <span className="font-semibold text-[#EEF2F7] truncate">{waybill.to_location}</span>
+      </div>
+
+      {/* Bottom Row: Packages, Trip/EWay tags & Status Badge */}
+      <div className="flex items-center justify-between gap-2 mt-2 pt-1 text-xs">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className="text-[10px] text-[#8A99B3]">
+            {waybill.no_of_packages} {waybill.package_type || 'Pkgs'}
+          </span>
+
+          {waybill.eway_bill_required && !waybill.eway_bill_number && (
+            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-[#F87171]/15 text-[#F87171] border border-[#F87171]/30">
+              No E-Way
+            </span>
+          )}
+
+          {stopInfo && (
+            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-[#34D399]/15 text-[#34D399] border border-[#34D399]/30">
+              Stop {stopInfo.sequence}
+            </span>
+          )}
+        </div>
+
+        <Badge status={waybill.status} />
+      </div>
+    </Link>
+  );
+}

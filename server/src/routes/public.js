@@ -8,14 +8,38 @@ const router = express.Router();
 
 router.get('/track/:waybill_number', async (req, res) => {
   try {
-    const waybill = await prisma.waybill.findUnique({
-      where: { waybill_number: req.params.waybill_number },
+    const rawInput = (req.params.waybill_number || '').trim();
+    if (!rawInput) return res.status(400).json({ error: 'Waybill number is required' });
+
+    const cleanInput = rawInput.replace(/\s+/g, '');
+    const variants = [rawInput, cleanInput, cleanInput.toUpperCase(), cleanInput.toLowerCase()];
+    
+    // If only numbers e.g. "534"
+    if (/^\d+$/.test(cleanInput)) {
+      variants.push(`SWL${cleanInput}`, `SWL-${cleanInput}`, `SWL ${cleanInput}`);
+    } else if (cleanInput.toUpperCase().startsWith('SWL')) {
+      const numPart = cleanInput.replace(/^SWL-?/i, '');
+      if (numPart) {
+        variants.push(numPart, `SWL${numPart}`, `SWL-${numPart}`);
+      }
+    }
+
+    const uniqueVariants = [...new Set(variants.filter(Boolean))];
+
+    const waybill = await prisma.waybill.findFirst({
+      where: {
+        OR: [
+          ...uniqueVariants.map(v => ({ waybill_number: { equals: v, mode: 'insensitive' } })),
+          { waybill_number: { contains: cleanInput, mode: 'insensitive' } },
+        ]
+      },
       select: {
         id: true,
         waybill_number: true,
         booking_date: true,
         from_location: true,
         to_location: true,
+        consignor_name: true,
         consignee_name: true,
         consignee_mobile: true,
         status: true,

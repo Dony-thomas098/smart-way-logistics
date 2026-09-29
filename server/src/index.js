@@ -95,11 +95,14 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Internal server error' });
 });
 
+const { syncCompaniesFromWaybills } = require('./lib/syncCompanies');
+
 // ─── Start ────────────────────────────────────────────────────────────────────
 if (require.main === module) {
   app.listen(PORT, () => {
     console.log(`🚀 Smart Way Logistics API running on http://localhost:${PORT}`);
     console.log(`   Health: http://localhost:${PORT}/health`);
+    syncCompaniesFromWaybills().catch(err => console.warn('[startup:syncCompanies]', err.message));
   });
 }
 

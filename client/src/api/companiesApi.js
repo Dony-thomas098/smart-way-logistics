@@ -20,6 +20,11 @@ export async function updateCompany(id, companyData) {
   return data;
 }
 
+export async function deleteCompany(id) {
+  const { data } = await api.delete(`/companies/${id}`);
+  return data;
+}
+
 export async function getCompanyStatement(id, params) {
   const { data } = await api.get(`/companies/${id}/statement`, { params });
   if (data) {

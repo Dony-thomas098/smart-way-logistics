@@ -16,7 +16,7 @@ const defaultPrisma = require('./prisma');
  * @param {Date} options.endDate - End of the range (inclusive)
  * @param {Object} [options.prismaClient] - Optional prisma transaction or client
  */
-async function getCollectionsMetrics({ startDate, endDate, prismaClient = defaultPrisma }) {
+async function getCollectionsMetrics({ startDate, endDate, historicalOnly = false, prismaClient = defaultPrisma }) {
   const prisma = prismaClient;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -43,44 +43,87 @@ async function getCollectionsMetrics({ startDate, endDate, prismaClient = defaul
 
   // 2. Direct / Settlement Payments where money arrived in the date range
   // EXCLUDES topay waybills that are already linked to a daily collection register
-  const directPayments = await prisma.payment.findMany({
-    where: {
-      status: 'paid',
-      paid_date: {
-        gte: startDate,
-        lte: endDate,
-      },
-      NOT: {
-        waybill: {
-          payment_mode: 'topay',
-          daily_collection_id: { not: null },
-        },
-      },
-    },
-    select: {
-      amount: true,
-      paid_date: true,
-      payment_method: true,
-      waybill_id: true,
-      waybill: {
-        select: {
-          id: true,
-          waybill_number: true,
-          consignor_name: true,
-          consignee_name: true,
-          payment_mode: true,
-          from_location: true,
-          to_location: true,
-          status: true,
-        },
-      },
-    },
-  });
+  let directSettledTotal = 0;
+  let directPayments = [];
 
-  const directSettledTotal = directPayments.reduce((acc, p) => acc + Number(p.amount || 0), 0);
+  if (historicalOnly) {
+    const directAgg = await prisma.payment.aggregate({
+      where: {
+        status: 'paid',
+        paid_date: {
+          gte: startDate,
+          lte: endDate,
+        },
+        NOT: {
+          waybill: {
+            payment_mode: 'topay',
+            daily_collection_id: { not: null },
+          },
+        },
+      },
+      _sum: {
+        amount: true,
+      },
+    });
+    directSettledTotal = Number(directAgg._sum.amount || 0);
+  } else {
+    directPayments = await prisma.payment.findMany({
+      where: {
+        status: 'paid',
+        paid_date: {
+          gte: startDate,
+          lte: endDate,
+        },
+        NOT: {
+          waybill: {
+            payment_mode: 'topay',
+            daily_collection_id: { not: null },
+          },
+        },
+      },
+      select: {
+        amount: true,
+        paid_date: true,
+        payment_method: true,
+        waybill_id: true,
+        waybill: {
+          select: {
+            id: true,
+            waybill_number: true,
+            consignor_name: true,
+            consignee_name: true,
+            payment_mode: true,
+            from_location: true,
+            to_location: true,
+            status: true,
+          },
+        },
+      },
+    });
+    directSettledTotal = directPayments.reduce((acc, p) => acc + Number(p.amount || 0), 0);
+  }
 
   // Total Realized Money Collected
   const moneyCollected = Number((registerCollected + directSettledTotal).toFixed(2));
+
+  if (historicalOnly) {
+    return {
+      moneyCollected,
+      registerCash,
+      registerUpi,
+      registerCollected,
+      registerSpent,
+      directSettledTotal,
+      directPayments: [],
+      topayPendingCount: 0,
+      topayPendingTotal: 0,
+      creditOutstandingCount: 0,
+      creditOutstandingTotal: 0,
+      creditOverdueCount: 0,
+      creditOverdueTotal: 0,
+      paymentMix: { paid: moneyCollected, credit: 0, topay: 0, total: moneyCollected },
+    };
+  }
 
   // 3. To-Pay Pending (Money not yet collected by driver / not settled)
   const topayPendingWaybills = await prisma.waybill.findMany({

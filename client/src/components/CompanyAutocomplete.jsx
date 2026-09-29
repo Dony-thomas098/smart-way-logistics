@@ -18,24 +18,41 @@ export default function CompanyAutocomplete({
   const [justSelected, setJustSelected] = useState(false);
   const wrapperRef = useRef(null);
   const inputRef = useRef(null);
+  const debounceRef = useRef(null);
 
   // Sync internal search term when external value changes
   useEffect(() => {
     setSearchTerm(value || '');
   }, [value]);
 
-  // Close dropdown on click outside
+  // Cleanup pending debounce timer on unmount
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+      }
+    };
+  }, []);
+
+  // Close dropdown on click outside or Escape key
   useEffect(() => {
     function handleClickOutside(event) {
       if (wrapperRef.current && !wrapperRef.current.contains(event.target)) {
         setIsOpen(false);
       }
     }
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        setIsOpen(false);
+      }
+    }
     document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('touchstart', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('touchstart', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
     };
   }, []);
 
@@ -56,32 +73,16 @@ export default function CompanyAutocomplete({
       }
     } catch (err) {
       console.error('Failed to fetch businesses:', err);
+      setFilteredResults([]);
     } finally {
       setLoading(false);
     }
   };
 
-  // Trigger search on typing with debounce
-  useEffect(() => {
-    const trimmed = searchTerm.trim();
-    if (!trimmed) {
-      setFilteredResults([]);
-      setIsOpen(false);
-      return;
-    }
-
-    const timer = setTimeout(() => {
-      fetchCompanies(trimmed);
-      setIsOpen(true);
-    }, 200);
-
-    return () => clearTimeout(timer);
-  }, [searchTerm]);
-
   const handleFocus = () => {
-    if (searchTerm.trim().length > 0) {
+    // Only open if there is search term and not just selected
+    if (searchTerm.trim().length > 0 && !justSelected && filteredResults.length > 0) {
       setIsOpen(true);
-      fetchCompanies(searchTerm);
     }
   };
 
@@ -89,20 +90,35 @@ export default function CompanyAutocomplete({
     const val = e.target.value;
     setSearchTerm(val);
     setJustSelected(false);
-    if (val.trim().length > 0) {
-      setIsOpen(true);
-    } else {
-      setIsOpen(false);
-      setFilteredResults([]);
-    }
+    
     onChange({ target: { name: name || e.target.name, value: val } });
     if (onSelectCompany) {
       onSelectCompany(null);
     }
+
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+    }
+
+    const trimmed = val.trim();
+    if (trimmed.length > 0) {
+      debounceRef.current = setTimeout(() => {
+        fetchCompanies(trimmed);
+        setIsOpen(true);
+      }, 200);
+    } else {
+      setFilteredResults([]);
+      setIsOpen(false);
+    }
   };
 
   const handleSelect = (company) => {
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+    }
+    
     setSearchTerm(company.name);
+    setFilteredResults([]);
     setIsOpen(false);
     setJustSelected(true);
     setTimeout(() => setJustSelected(false), 2000);
@@ -111,6 +127,19 @@ export default function CompanyAutocomplete({
     if (onSelectCompany) {
       onSelectCompany(company);
     }
+  };
+
+  const handleClear = () => {
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+    }
+    setSearchTerm('');
+    setIsOpen(false);
+    setFilteredResults([]);
+    setJustSelected(false);
+    onChange({ target: { name: name || 'business_name', value: '' } });
+    if (onSelectCompany) onSelectCompany(null);
+    inputRef.current?.focus();
   };
 
   return (
@@ -164,14 +193,7 @@ export default function CompanyAutocomplete({
           {searchTerm && !loading && !justSelected && (
             <button
               type="button"
-              onClick={() => {
-                setSearchTerm('');
-                setIsOpen(false);
-                setFilteredResults([]);
-                onChange({ target: { name: name || 'business_name', value: '' } });
-                if (onSelectCompany) onSelectCompany(null);
-                inputRef.current?.focus();
-              }}
+              onClick={handleClear}
               className="text-slate-400 hover:text-white p-1 rounded-md transition-colors"
               title="Clear"
             >
@@ -188,7 +210,7 @@ export default function CompanyAutocomplete({
       </div>
 
       {/* Dropdown Menu - only active when typing/searching */}
-      {isOpen && searchTerm.trim().length > 0 && (
+      {isOpen && searchTerm.trim().length > 0 && !justSelected && (
         <div className="absolute top-full left-0 right-0 mt-1.5 bg-slate-900 border border-slate-700/80 rounded-xl shadow-2xl overflow-hidden z-[100] max-h-60 flex flex-col backdrop-blur-xl animate-in fade-in slide-in-from-top-1 duration-150">
           <div className="overflow-y-auto divide-y divide-slate-800/70">
             {filteredResults.length > 0 ? (

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { 
   getDailyCollections, 
   createDailyCollection, 
@@ -10,11 +10,20 @@ import StaffSelect from '../components/staff/StaffSelect';
 import VehicleSelect from '../components/vehicles/VehicleSelect';
 import { getWaybills } from '../api/waybillApi';
 import { useAuth } from '../context/AuthContext';
+import { hasRole } from '../utils/rbac';
 import ActivityHistory from '../components/common/ActivityHistory';
 import ConfirmModal from '../components/common/ConfirmModal';
+import { Plus, Search, Calendar, Truck, User, ArrowRight, Edit, Trash2, Eye, Printer, AlertCircle, CheckCircle2, DollarSign, Wallet } from 'lucide-react';
+import PageHeader from '../components/ui/PageHeader';
+import Card from '../components/ui/Card';
+import Badge from '../components/ui/Badge';
+import { Chip } from '../components/ui/Chip';
+import ViewToggle from '../components/ui/ViewToggle';
+import EmptyState from '../components/ui/EmptyState';
+import { Skeleton } from '../components/ui/Skeleton';
+import { formatINR, formatDate } from '../utils/formatters';
 
 const today = () => new Date().toISOString().slice(0, 10);
-const INR = (n) => Number(n || 0).toLocaleString('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2 });
 
 const INITIAL_FORM = {
   date: today(),
@@ -40,6 +49,18 @@ export default function DailyCollectionsPage({ embedded = false }) {
   const [activeTab, setActiveTab] = useState('list');
   const [collections, setCollections] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  const viewKey = `swl_view_daily_col_${user?.id || 'default'}`;
+  const [view, setView] = useState(() => localStorage.getItem(viewKey) || 'cards');
+
+  const handleViewChange = (nextView) => {
+    setView(nextView);
+    try {
+      localStorage.setItem(viewKey, nextView);
+    } catch {
+      // ignore
+    }
+  };
   
   // Modal / Confirm / Alert state
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
@@ -49,10 +70,44 @@ export default function DailyCollectionsPage({ embedded = false }) {
   };
   
   // Filters
+  const [datePreset, setDatePreset] = useState('all');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [filterVehicle, setFilterVehicle] = useState(null);
   const [vehiclesList, setVehiclesList] = useState([]);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const DATE_PRESETS = [
+    { id: 'all', label: 'All Dates' },
+    { id: 'today', label: 'Today' },
+    { id: 'yesterday', label: 'Yesterday' },
+    { id: 'week', label: 'This Week' },
+    { id: 'custom', label: 'Custom' },
+  ];
+
+  const handleDatePreset = (preset) => {
+    setDatePreset(preset);
+    const now = new Date();
+    if (preset === 'today') {
+      const d = now.toISOString().slice(0, 10);
+      setStartDate(d);
+      setEndDate(d);
+    } else if (preset === 'yesterday') {
+      const y = new Date(now);
+      y.setDate(y.getDate() - 1);
+      const d = y.toISOString().slice(0, 10);
+      setStartDate(d);
+      setEndDate(d);
+    } else if (preset === 'week') {
+      const w = new Date(now);
+      w.setDate(w.getDate() - 7);
+      setStartDate(w.toISOString().slice(0, 10));
+      setEndDate(now.toISOString().slice(0, 10));
+    } else if (preset === 'all') {
+      setStartDate('');
+      setEndDate('');
+    }
+  };
 
   // Modal / Form state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -69,6 +124,9 @@ export default function DailyCollectionsPage({ embedded = false }) {
   const [selectedWaybillIds, setSelectedWaybillIds] = useState([]);
   const [loadingWaybills, setLoadingWaybills] = useState(false);
   const [waybillFetchDate, setWaybillFetchDate] = useState('');
+
+  const canEdit = hasRole(user, 'admin', 'staff', 'accountant');
+  const canDelete = hasRole(user, 'admin');
 
   // Load active collections
   const loadCollections = async () => {
@@ -112,7 +170,7 @@ export default function DailyCollectionsPage({ embedded = false }) {
     }
   }, [form.date]);
 
-  // Fetch waybills for the selected date to allow linking (strictly on selected filter date)
+  // Fetch waybills for the selected date to allow linking
   useEffect(() => {
     async function fetchWaybills() {
       if (!waybillFetchDate) return;
@@ -129,7 +187,14 @@ export default function DailyCollectionsPage({ embedded = false }) {
     fetchWaybills();
   }, [waybillFetchDate]);
 
-  // Live calculations
+  // Totals calculations
+  const totalCollectionsSum = collections.reduce((s, c) => s + parseFloat(c.total_collection || 0), 0);
+  const totalExpensesSum = collections.reduce((s, c) => s + parseFloat(c.total_expense || 0), 0);
+  const totalBalanceSum = collections.reduce((s, c) => s + parseFloat(c.balance || 0), 0);
+  const totalCashSum = collections.reduce((s, c) => s + parseFloat(c.cash_collection || 0), 0);
+  const totalUpiSum = collections.reduce((s, c) => s + parseFloat(c.upi_collection || 0), 0);
+
+  // Live modal form calculations
   const startKm = parseInt(form.start_km || 0);
   const endKm = parseInt(form.end_km || 0);
   const totalKm = Math.max(0, endKm - startKm);
@@ -195,14 +260,13 @@ export default function DailyCollectionsPage({ embedded = false }) {
     let nextIds = [];
     const isAdding = !selectedWaybillIds.includes(waybillId);
     if (!isAdding) {
-      nextIds = []; // Clear selection if clicking the already selected one
+      nextIds = [];
     } else {
-      nextIds = [waybillId]; // Enforce single selection
+      nextIds = [waybillId];
     }
     setSelectedWaybillIds(nextIds);
     syncCollectionsFromWaybills(nextIds, dayWaybills);
 
-    // Auto-fill route and staff details from the selected waybill
     if (isAdding) {
       const wb = dayWaybills.find(w => w.id === waybillId);
       if (wb) {
@@ -329,736 +393,962 @@ export default function DailyCollectionsPage({ embedded = false }) {
   };
 
   const clearFilters = () => {
+    setDatePreset('all');
     setStartDate('');
     setEndDate('');
     setFilterVehicle(null);
+    setSearchQuery('');
   };
 
+  const filteredCollections = useMemo(() => {
+    if (!searchQuery.trim()) return collections;
+    const q = searchQuery.toLowerCase();
+    return collections.filter(c => {
+      const driver = c.staff?.name?.toLowerCase() || '';
+      const vehicle = c.vehicle?.vehicle_number?.toLowerCase() || '';
+      const route = c.route?.toLowerCase() || '';
+      const waybills = (c.waybills || []).map(w => w.waybill_number?.toLowerCase() || '').join(' ');
+      return driver.includes(q) || vehicle.includes(q) || route.includes(q) || waybills.includes(q);
+    });
+  }, [collections, searchQuery]);
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 relative">
-      <div className="print:hidden">
-      {/* Background glow */}
-      {!embedded && <div className="fixed top-0 left-0 w-[500px] h-[400px] bg-orange-500/5 rounded-full blur-3xl pointer-events-none" />}
-
-      {!embedded && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-          <div>
-            <h1 className="text-2xl font-bold text-white">Daily Collection Register</h1>
-            <p className="text-sm text-slate-400 mt-1">Record and review trip-level collections, expenses, and vehicle logs</p>
-          </div>
-          {user?.role !== 'viewer' && (
-            <button 
-              onClick={openCreateModal}
-            className="bg-orange-500 hover:bg-orange-400 text-white rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors flex items-center gap-2 shadow-lg shadow-orange-500/20"
-          >
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-            </svg>
-            Record Collection Sheet
-          </button>
-          )}
-        </div>
-      )}
-
-      <div className="flex gap-4 border-b border-slate-800 mb-6">
-        <button
-          onClick={() => setActiveTab('list')}
-          className={`pb-3 px-1 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
-            activeTab === 'list' ? 'border-orange-500 text-orange-400' : 'border-transparent text-slate-400 hover:text-slate-300'
-          }`}
-        >
-          Collection Sheets
-        </button>
-        <button
-          onClick={() => setActiveTab('history')}
-          className={`pb-3 px-1 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
-            activeTab === 'history' ? 'border-orange-500 text-orange-400' : 'border-transparent text-slate-400 hover:text-slate-300'
-          }`}
-        >
-          Entry History
-        </button>
-      </div>
-
-      {activeTab === 'list' ? (
-        <>
-          {/* Filters */}
-          <div className="bg-slate-900/60 border border-slate-700/50 rounded-2xl p-4 mb-6 backdrop-blur-sm">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Start Date</label>
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="w-full bg-slate-800/60 border border-slate-600/50 rounded-xl px-4 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/50 [color-scheme:dark]"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">End Date</label>
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="w-full bg-slate-800/60 border border-slate-600/50 rounded-xl px-4 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/50 [color-scheme:dark]"
-            />
-          </div>
-          <div className="sm:col-span-2 lg:col-span-1">
-            <label className="block text-xs font-medium text-slate-400 mb-1.5 uppercase tracking-wider">Filter by Vehicle</label>
-            <select
-              value={filterVehicle?.id || ''}
-              onChange={(e) => {
-                const selected = vehiclesList.find(v => v.id === e.target.value);
-                setFilterVehicle(selected || null);
-              }}
-              className="w-full bg-slate-800/60 border border-slate-600/50 rounded-xl px-4 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/50"
-            >
-              <option value="">All Vehicles</option>
-              {vehiclesList.map((v) => (
-                <option key={v.id} value={v.id}>{v.vehicle_number} ({v.vehicle_name})</option>
-              ))}
-            </select>
-          </div>
-          <div className="flex items-end">
-            {(startDate || endDate || filterVehicle) && (
-              <button 
-                onClick={clearFilters}
-                className="text-xs text-orange-400 hover:text-orange-300 transition-colors h-10 flex items-center"
+    <div className="space-y-6">
+      <div className="print:hidden space-y-6">
+        
+        {/* Header (when not embedded) */}
+        {!embedded && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h1 className="text-xl sm:text-2xl font-bold text-[#EEF2F7]">Daily Collections</h1>
+              <p className="text-xs sm:text-sm text-[#8A99B3] mt-0.5">
+                Record and reconcile trip-level collections, fuel expenses, and driver settlements
+              </p>
+            </div>
+            {canEdit && (
+              <button
+                onClick={openCreateModal}
+                className="bg-gradient-to-r from-[#22D3EE] to-[#0891b2] hover:brightness-110 text-[#08131c] rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition-all flex items-center gap-2 shadow-md shadow-[#22D3EE]/20 active:scale-[0.98] self-start sm:self-auto"
               >
-                Clear Filters
+                <Plus className="w-4 h-4" />
+                <span>Log Collection</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Sub-Tabs: Collection Sheets vs Entry History */}
+        <div className="flex items-center justify-between border-b border-[#1E2A42] pb-2">
+          <div className="flex gap-4">
+            <button
+              type="button"
+              onClick={() => setActiveTab('list')}
+              className={`pb-2 px-2 text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap border-b-2 active:scale-95 ${
+                activeTab === 'list'
+                  ? 'border-[#22D3EE] text-[#22D3EE]'
+                  : 'border-transparent text-[#8A99B3] hover:text-[#EEF2F7]'
+              }`}
+            >
+              Collection Sheets ({collections.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('history')}
+              className={`pb-2 px-2 text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap border-b-2 active:scale-95 ${
+                activeTab === 'history'
+                  ? 'border-[#22D3EE] text-[#22D3EE]'
+                  : 'border-transparent text-[#8A99B3] hover:text-[#EEF2F7]'
+              }`}
+            >
+              Entry History
+            </button>
+          </div>
+
+          <div className={`flex items-center gap-2 ${activeTab === 'list' ? 'flex' : 'hidden'}`}>
+            <ViewToggle view={view} onChange={handleViewChange} />
+            {canEdit && embedded && (
+              <button
+                type="button"
+                onClick={openCreateModal}
+                className="bg-[#22D3EE] hover:bg-[#22D3EE]/90 text-[#08131c] rounded-xl px-3 py-1.5 text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm active:scale-95 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Log Collection</span>
               </button>
             )}
           </div>
         </div>
-      </div>
 
-      {/* Sheet List Table */}
-      <div className="bg-slate-900/60 border border-slate-700/50 rounded-2xl overflow-hidden backdrop-blur-sm shadow-xl">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-slate-800/80 border-b border-slate-700/50 text-xs uppercase tracking-wider text-slate-400">
-                <th className="px-6 py-4 font-medium">Date</th>
-                <th className="px-6 py-4 font-medium">Vehicle & Staff</th>
-                <th className="px-6 py-4 font-medium">Route / KM</th>
-                <th className="px-6 py-4 font-medium text-right">Collections</th>
-                <th className="px-6 py-4 font-medium text-right">Expenses</th>
-                <th className="px-6 py-4 font-medium text-right">Balance</th>
-                <th className="px-6 py-4 font-medium text-center">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-700/50">
-              {loading ? (
-                <tr>
-                  <td colSpan="7" className="px-6 py-12 text-center text-slate-500">
-                    <div className="flex flex-col items-center justify-center gap-2">
-                      <div className="w-6 h-6 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" />
-                      Loading collection sheets...
-                    </div>
-                  </td>
-                </tr>
-              ) : collections.length === 0 ? (
-                <tr>
-                  <td colSpan="7" className="px-6 py-12 text-center text-slate-500">
-                    No collection sheets found.
-                  </td>
-                </tr>
-              ) : (
-                collections.map((c) => (
-                  <tr key={c.id} className="hover:bg-slate-800/40 transition-colors group">
-                    <td className="px-6 py-4 text-sm text-slate-300 font-medium">
-                      {new Date(c.date).toLocaleDateString('en-IN')}
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="text-sm font-semibold text-white">{c.vehicle?.vehicle_number}</div>
-                      <div className="text-xs text-slate-400">{c.staff?.name}</div>
-                      {c.waybills && c.waybills.length > 0 && (
-                        <div className="flex flex-wrap gap-1 mt-1.5">
-                          {c.waybills.map(wb => (
-                            <span key={wb.id} className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-mono border border-slate-700 text-slate-300">
-                              {wb.waybill_number}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="text-sm text-white">{c.route}</div>
-                      <div className="text-xs text-slate-400">{c.total_km} KM ({c.start_km} &rarr; {c.end_km})</div>
-                    </td>
-                    <td className="px-6 py-4 text-sm text-right">
-                      <div className="font-semibold text-emerald-400">{INR(c.total_collection)}</div>
-                      <div className="text-[10px] text-slate-500">Cash: {INR(c.cash_collection)} | UPI: {INR(c.upi_collection)}</div>
-                    </td>
-                    <td className="px-6 py-4 text-sm text-right text-red-400 font-semibold">
-                      {INR(c.total_expense)}
-                    </td>
-                    <td className="px-6 py-4 text-sm text-right">
-                      <span className={`font-bold px-2 py-1 rounded text-xs border ${
-                        parseFloat(c.balance) >= 0 
-                          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' 
-                          : 'bg-red-500/10 text-red-400 border-red-500/20'
-                      }`}>
-                        {INR(c.balance)}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 text-center">
-                      <div className="flex items-center justify-center gap-3">
-                        <button 
-                          onClick={() => setViewingCollection(c)}
-                          className="text-slate-400 hover:text-white transition-colors"
-                          title="View Details"
-                        >
-                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                          </svg>
-                        </button>
-                        {user?.role !== 'viewer' && (
-                          <>
-                            <button 
-                              onClick={() => openEditModal(c)}
-                              className="text-slate-400 hover:text-white transition-colors"
-                              title="Edit"
-                            >
-                              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                              </svg>
-                            </button>
-                            <button 
-                              onClick={() => handleDelete(c.id)}
-                              className="text-slate-400 hover:text-red-400 transition-colors"
-                              title="Delete"
-                            >
-                              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                              </svg>
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+        {/* ── Collection Sheets Panel ── */}
+        <div className={activeTab === 'list' ? 'space-y-6' : 'hidden'}>
+          {/* KPI Cards Rail (Horizontal scroll on mobile, 4-col grid on desktop) */}
+          <div className="flex md:grid md:grid-cols-4 gap-3 overflow-x-auto md:overflow-visible pb-2 md:pb-0 scrollbar-none snap-x">
+            
+            {/* Total Collections */}
+            <Card className="min-w-[190px] md:min-w-0 p-4 shrink-0 snap-start">
+              <div className="flex items-center justify-between text-[#8A99B3] text-xs font-semibold uppercase tracking-wider mb-2">
+                <span>Collections</span>
+                <DollarSign className="w-4 h-4 text-[#34D399]" />
+              </div>
+              <div className="text-xl sm:text-2xl font-bold font-mono text-[#34D399]">
+                {formatINR(totalCollectionsSum)}
+              </div>
+              <div className="text-[11px] text-[#8A99B3] mt-1 font-mono">
+                Cash: {formatINR(totalCashSum)} · UPI: {formatINR(totalUpiSum)}
+              </div>
+            </Card>
+
+            {/* Total Expenses */}
+            <Card className="min-w-[190px] md:min-w-0 p-4 shrink-0 snap-start">
+              <div className="flex items-center justify-between text-[#8A99B3] text-xs font-semibold uppercase tracking-wider mb-2">
+                <span>Expenses</span>
+                <Wallet className="w-4 h-4 text-red-400" />
+              </div>
+              <div className="text-xl sm:text-2xl font-bold font-mono text-red-400">
+                {formatINR(totalExpensesSum)}
+              </div>
+              <div className="text-[11px] text-[#8A99B3] mt-1">
+                Fuel, wages & daily rent
+              </div>
+            </Card>
+
+            {/* Net Balance */}
+            <Card className="min-w-[190px] md:min-w-0 p-4 shrink-0 snap-start">
+              <div className="flex items-center justify-between text-[#8A99B3] text-xs font-semibold uppercase tracking-wider mb-2">
+                <span>Net Balance</span>
+                <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold ${
+                  totalBalanceSum >= 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'
+                }`}>
+                  {totalBalanceSum >= 0 ? 'SURPLUS' : 'DEFICIT'}
+                </span>
+              </div>
+              <div className={`text-xl sm:text-2xl font-bold font-mono ${
+                totalBalanceSum >= 0 ? 'text-[#34D399]' : 'text-red-400'
+              }`}>
+                {formatINR(totalBalanceSum)}
+              </div>
+              <div className="text-[11px] text-[#8A99B3] mt-1">
+                Cash fund in hand
+              </div>
+            </Card>
+
+            {/* Trip Count */}
+            <Card className="min-w-[190px] md:min-w-0 p-4 shrink-0 snap-start">
+              <div className="flex items-center justify-between text-[#8A99B3] text-xs font-semibold uppercase tracking-wider mb-2">
+                <span>Total Sheets</span>
+                <Truck className="w-4 h-4 text-[#22D3EE]" />
+              </div>
+              <div className="text-xl sm:text-2xl font-bold font-mono text-[#EEF2F7]">
+                {collections.length}
+              </div>
+              <div className="text-[11px] text-[#8A99B3] mt-1">
+                Recorded collection logs
+              </div>
+            </Card>
           </div>
-        </div>
-        </>
-      ) : (
-        <div className="bg-slate-900/60 backdrop-blur-sm border border-slate-700/50 rounded-2xl p-6">
-          <h3 className="text-orange-400 text-sm font-semibold mb-4 uppercase tracking-wider">Collections Entry History</h3>
-          <ActivityHistory module="daily_collection" />
-        </div>
-      )}
 
-      {/* Record/Edit Collection Sheet Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center p-4 bg-black/70 backdrop-blur-sm overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-700/80 rounded-2xl w-full max-w-4xl shadow-2xl my-8">
-            <div className="px-6 py-4 border-b border-slate-800 bg-slate-950 flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-white">
-                {editingId ? 'Edit Daily Collection Sheet' : 'New Daily Collection Sheet'}
-              </h3>
-              <button 
-                onClick={() => setIsModalOpen(false)} 
-                className="text-slate-400 hover:text-white"
-              >
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
+          {/* Compact Search & Filter Controls */}
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+              {/* Search Bar (6 cols on sm) */}
+              <div className="sm:col-span-6 relative">
+                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#8A99B3]" />
+                <input
+                  type="text"
+                  placeholder="Search driver, route, vehicle, waybill..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full bg-[#141B2E] border border-[#1E2A42] rounded-xl pl-8 pr-8 py-2 text-xs text-[#EEF2F7] focus:outline-none focus:border-[#22D3EE]"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8A99B3] hover:text-[#EEF2F7] text-xs p-0.5 cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+
+              {/* Direct Date Picker (3 cols on sm) */}
+              <div className="sm:col-span-3 relative">
+                <input
+                  type="date"
+                  value={startDate && startDate === endDate ? startDate : startDate || ''}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setStartDate(val);
+                    setEndDate(val);
+                    setDatePreset(val ? 'custom' : 'all');
+                  }}
+                  className="w-full bg-[#141B2E] border border-[#1E2A42] rounded-xl px-3 py-2 text-[#EEF2F7] text-xs focus:outline-none focus:border-[#22D3EE] [color-scheme:dark] cursor-pointer"
+                  title="Filter by specific date"
+                />
+              </div>
+
+              {/* Vehicle Dropdown (3 cols on sm) */}
+              <div className="sm:col-span-3">
+                <select
+                  value={filterVehicle?.id || ''}
+                  onChange={(e) => {
+                    const selected = vehiclesList.find(v => v.id === e.target.value);
+                    setFilterVehicle(selected || null);
+                  }}
+                  className="w-full bg-[#141B2E] border border-[#1E2A42] rounded-xl px-3 py-2 text-[#EEF2F7] text-xs focus:outline-none focus:border-[#22D3EE] cursor-pointer"
+                >
+                  <option value="">All Vehicles</option>
+                  {vehiclesList.map((v) => (
+                    <option key={v.id} value={v.id}>{v.vehicle_number}</option>
+                  ))}
+                </select>
+              </div>
             </div>
 
-            <form onSubmit={handleSubmit} className="p-6 space-y-6">
-              {/* Row 1: Trip Meta */}
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wider">Date *</label>
-                  <input
-                    type="date"
-                    name="date"
-                    value={form.date}
-                    onChange={handleInputChange}
-                    className={`w-full bg-slate-800 border ${errors.date ? 'border-red-500/50' : 'border-slate-700'} rounded-xl px-4 py-2 text-white text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/50 [color-scheme:dark]`}
-                  />
-                  {errors.date && <p className="text-red-400 text-xs mt-1">{errors.date}</p>}
-                </div>
-                <div className="md:col-span-1">
-                  <label className="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wider">Staff *</label>
-                  <StaffSelect
-                    selectedstaff={selectedStaff}
-                    onSelect={(s) => {
-                      setSelectedStaff(s);
-                      setForm(prev => ({ ...prev, staff_id: s?.id || '' }));
-                      if (errors.staff_id) setErrors(p => ({ ...p, staff_id: '' }));
-                    }}
-                    onClear={() => {
-                      setSelectedStaff(null);
-                      setForm(prev => ({ ...prev, staff_id: '' }));
-                    }}
-                  />
-                  {errors.staff_id && <p className="text-red-400 text-xs mt-1">{errors.staff_id}</p>}
-                </div>
-                <div className="md:col-span-1">
-                  <label className="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wider">Vehicle *</label>
-                  <VehicleSelect
-                    selectedVehicle={selectedVehicle}
-                    onSelect={(v) => {
-                      setSelectedVehicle(v);
-                      setForm(prev => ({ ...prev, vehicle_id: v?.id || '' }));
-                      if (errors.vehicle_id) setErrors(p => ({ ...p, vehicle_id: '' }));
-                    }}
-                    onClear={() => {
-                      setSelectedVehicle(null);
-                      setForm(prev => ({ ...prev, vehicle_id: '' }));
-                    }}
-                  />
-                  {errors.vehicle_id && <p className="text-red-400 text-xs mt-1">{errors.vehicle_id}</p>}
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wider">Route *</label>
-                  <input
-                    type="text"
-                    name="route"
-                    value={form.route}
-                    onChange={handleInputChange}
-                    placeholder="e.g. Mumbai to Delhi"
-                    className={`w-full bg-slate-800 border ${errors.route ? 'border-red-500/50' : 'border-slate-700'} rounded-xl px-4 py-2.5 text-white text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/50`}
-                  />
-                  {errors.route && <p className="text-red-400 text-xs mt-1">{errors.route}</p>}
-                </div>
-              </div>
+            {/* Date Preset Chips Rail */}
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1">
+              {DATE_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => handleDatePreset(p.id)}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                    datePreset === p.id
+                      ? 'bg-[#22D3EE] text-[#08131c] shadow-sm font-bold'
+                      : 'bg-[#141B2E] border border-[#1E2A42] text-[#8A99B3] hover:text-[#EEF2F7]'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+              {(startDate || endDate || filterVehicle || searchQuery) && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="px-2 py-1 text-[11px] text-[#22D3EE] hover:underline font-semibold cursor-pointer whitespace-nowrap ml-1"
+                >
+                  Reset Filters
+                </button>
+              )}
+            </div>
 
-              {/* Row 2: KM tracking */}
-              <div className="bg-slate-950/40 border border-slate-800 rounded-2xl p-4">
-                <h4 className="text-xs font-semibold text-orange-400 uppercase tracking-widest mb-3">Vehicle Mileage (KM)</h4>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wider">Start KM *</label>
-                    <input
-                      type="number"
-                      name="start_km"
-                      value={form.start_km}
-                      onChange={handleInputChange}
-                      className={`w-full bg-slate-800 border ${errors.start_km ? 'border-red-500/50' : 'border-slate-700'} rounded-xl px-4 py-2.5 text-white text-sm text-right focus:outline-none focus:ring-2 focus:ring-orange-500/50`}
-                    />
-                    {errors.start_km && <p className="text-red-400 text-xs mt-1">{errors.start_km}</p>}
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-400 mb-1.5 uppercase tracking-wider">End KM *</label>
-                    <input
-                      type="number"
-                      name="end_km"
-                      value={form.end_km}
-                      onChange={handleInputChange}
-                      className={`w-full bg-slate-800 border ${errors.end_km ? 'border-red-500/50' : 'border-slate-700'} rounded-xl px-4 py-2.5 text-white text-sm text-right focus:outline-none focus:ring-2 focus:ring-orange-500/50`}
-                    />
-                    {errors.end_km && <p className="text-red-400 text-xs mt-1">{errors.end_km}</p>}
-                  </div>
-                  <div className="bg-slate-900 border border-slate-800 rounded-xl px-4 py-3 flex flex-col justify-center">
-                    <span className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold">Total KM Driven</span>
-                    <span className="text-white text-lg font-bold mt-0.5">{totalKm} KM</span>
-                  </div>
-                </div>
+            {/* Range Picker (only when 'custom' is active and range differs) */}
+            {datePreset === 'custom' && (
+              <div className="flex items-center gap-2 p-2.5 bg-[#0F1626] border border-[#1E2A42] rounded-xl animate-in fade-in duration-150">
+                <span className="text-[10px] text-[#8A99B3] uppercase font-bold whitespace-nowrap">From</span>
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="bg-[#141B2E] border border-[#1E2A42] rounded-lg px-2.5 py-1 text-xs text-[#EEF2F7] focus:outline-none focus:border-[#22D3EE] [color-scheme:dark]"
+                />
+                <span className="text-[10px] text-[#8A99B3] uppercase font-bold whitespace-nowrap">To</span>
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="bg-[#141B2E] border border-[#1E2A42] rounded-lg px-2.5 py-1 text-xs text-[#EEF2F7] focus:outline-none focus:border-[#22D3EE] [color-scheme:dark]"
+                />
               </div>
+            )}
+          </div>
 
-              {/* Waybills checklist */}
-              <div className="bg-slate-950/40 border border-slate-800 rounded-2xl p-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 border-b border-slate-800 pb-3">
-                  <h4 className="text-xs font-semibold text-orange-400 uppercase tracking-widest flex items-center gap-2">
-                    <span>Assigned Waybills</span>
-                    {loadingWaybills && <span className="text-xs font-normal text-slate-500 lowercase">loading...</span>}
-                  </h4>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] text-slate-450 uppercase font-semibold">Filter Date:</span>
-                    <input
-                      type="date"
-                      value={waybillFetchDate}
-                      onChange={(e) => setWaybillFetchDate(e.target.value)}
-                      className="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1 text-white text-xs focus:outline-none focus:ring-1 focus:ring-orange-500/50 [color-scheme:dark]"
-                    />
-                  </div>
-                </div>
-                {dayWaybills.length === 0 ? (
-                  <p className="text-slate-500 text-xs py-3 text-center">No waybills found on {waybillFetchDate ? new Date(waybillFetchDate).toLocaleDateString('en-IN') : 'selected date'}.</p>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 max-h-48 overflow-y-auto pr-2">
-                    {dayWaybills.map((wb) => {
-                      const isChecked = selectedWaybillIds.includes(wb.id);
-                      return (
-                        <label 
-                          key={wb.id} 
-                          className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
-                            isChecked 
-                              ? 'bg-orange-500/10 border-orange-500/30' 
-                              : 'bg-slate-800/40 border-slate-700/40 hover:border-slate-600'
-                          }`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange={() => handleWaybillToggle(wb.id)}
-                            className="mt-0.5 accent-orange-500 rounded"
-                          />
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-white font-mono">{wb.waybill_number}</p>
-                            <p className="text-[11px] text-slate-400 truncate">{wb.from_location} &rarr; {wb.to_location}</p>
-                            <p className="text-[10px] text-slate-500 font-medium">
-                              ₹{Number(wb.grand_total).toFixed(2)} ({wb.payment_mode})
-                            </p>
+          {/* List / Cards Content */}
+          {loading ? (
+            <div className="space-y-3">
+              {[...Array(3)].map((_, i) => (
+                <Skeleton key={i} className="h-28 w-full rounded-2xl" />
+              ))}
+            </div>
+          ) : filteredCollections.length === 0 ? (
+            <EmptyState
+              title="No Collection Sheets Found"
+              description={searchQuery ? "No sheets match your search query." : "Log a driver's daily collection sheet to balance trip revenues and fuel expenses."}
+              actionLabel={canEdit && !searchQuery ? "Log Collection Sheet" : undefined}
+              onAction={canEdit && !searchQuery ? openCreateModal : undefined}
+            />
+          ) : view === 'cards' ? (
+            /* Cards View */
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {filteredCollections.map((c) => {
+                const isPositive = parseFloat(c.balance || 0) >= 0;
+                return (
+                  <Card
+                    key={c.id}
+                    className="p-4 hover:border-[#22D3EE]/40 transition-all flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2 mb-2">
+                        <div>
+                          <span className="font-bold text-sm text-[#EEF2F7]">
+                            {formatDate(c.date)}
+                          </span>
+                          <div className="text-xs font-semibold text-[#22D3EE] font-mono mt-0.5">
+                            {c.vehicle?.vehicle_number}
                           </div>
-                        </label>
+                        </div>
+                        <Badge variant={isPositive ? 'emerald' : 'red'}>
+                          {formatINR(c.balance)}
+                        </Badge>
+                      </div>
+
+                      <div className="text-xs text-[#8A99B3] space-y-1 mb-3">
+                        <div className="truncate">
+                          <span className="text-[#5C6B87]">Driver:</span> {c.staff?.name || '—'}
+                        </div>
+                        <div className="truncate">
+                          <span className="text-[#5C6B87]">Route:</span> {c.route || '—'} ({c.total_km} KM)
+                        </div>
+                        {c.waybills && c.waybills.length > 0 && (
+                          <div className="flex flex-wrap gap-1 pt-1">
+                            {c.waybills.map(wb => (
+                              <span key={wb.id} className="px-1.5 py-0.5 rounded bg-[#0F1626] text-[10px] font-mono border border-[#1E2A42] text-[#EEF2F7]">
+                                {wb.waybill_number}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 3-Column Stats Grid */}
+                      <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-[#0F1626] border border-[#1E2A42] mb-3 text-center">
+                        <div>
+                          <span className="block text-[9px] uppercase tracking-wider text-[#8A99B3] font-bold">Collected</span>
+                          <span className="text-xs font-bold font-mono text-[#34D399] mt-0.5 block">{formatINR(c.total_collection)}</span>
+                        </div>
+                        <div>
+                          <span className="block text-[9px] uppercase tracking-wider text-[#8A99B3] font-bold">Expenses</span>
+                          <span className="text-xs font-bold font-mono text-red-400 mt-0.5 block">{formatINR(c.total_expense)}</span>
+                        </div>
+                        <div>
+                          <span className="block text-[9px] uppercase tracking-wider text-[#8A99B3] font-bold">Balance</span>
+                          <span className={`text-xs font-bold font-mono mt-0.5 block ${isPositive ? 'text-[#34D399]' : 'text-red-400'}`}>
+                            {formatINR(c.balance)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-[#1E2A42] flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={() => setViewingCollection(c)}
+                        className="text-xs font-semibold text-[#8A99B3] hover:text-[#EEF2F7] transition-colors flex items-center gap-1 cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" /> View Details
+                      </button>
+
+                      {canEdit && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(c)}
+                            className="p-1 rounded-lg hover:bg-white/5 text-[#8A99B3] hover:text-[#EEF2F7] transition-colors cursor-pointer"
+                            title="Edit Sheet"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                          </button>
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(c.id)}
+                              className="p-1 rounded-lg hover:bg-red-500/20 text-[#8A99B3] hover:text-red-400 transition-colors cursor-pointer"
+                              title="Delete Sheet"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          ) : (
+            /* Table View */
+            <Card className="p-0 overflow-hidden border-[#1E2A42]">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-separate border-spacing-0">
+                  <thead>
+                    <tr className="border-b border-[#1E2A42] bg-[#0F1626]/80 text-[10px] font-bold uppercase tracking-wider text-[#8A99B3]">
+                      <th className="px-4 py-3.5 sticky left-0 z-10 bg-[#0F1626] border-r border-[#1E2A42] md:border-r-0">
+                        Date & Vehicle
+                      </th>
+                      <th className="px-4 py-3.5">Staff / Driver</th>
+                      <th className="px-4 py-3.5">Route & Mileage</th>
+                      <th className="px-4 py-3.5 text-right">Collections</th>
+                      <th className="px-4 py-3.5 text-right">Expenses</th>
+                      <th className="px-4 py-3.5 text-right">Balance</th>
+                      <th className="px-4 py-3.5 text-center">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#1E2A42]">
+                    {filteredCollections.map((c) => {
+                      const isPositive = parseFloat(c.balance || 0) >= 0;
+                      return (
+                        <tr key={c.id} className="hover:bg-white/[0.02] transition-colors">
+                          <td className="px-4 py-3 sticky left-0 z-10 bg-[#141B2E] border-r border-[#1E2A42] md:border-r-0">
+                            <div className="font-semibold text-xs text-[#EEF2F7]">{formatDate(c.date)}</div>
+                            <div className="text-[11px] text-[#22D3EE] font-mono">{c.vehicle?.vehicle_number}</div>
+                          </td>
+                          <td className="px-4 py-3 text-xs text-[#EEF2F7]">
+                            <div>{c.staff?.name || '—'}</div>
+                            {c.waybills && c.waybills.length > 0 && (
+                              <div className="text-[10px] text-[#8A99B3] font-mono">
+                                {c.waybills.length} waybill(s)
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-[#8A99B3]">
+                            <div className="text-[#EEF2F7] font-medium">{c.route}</div>
+                            <div className="text-[11px] font-mono">{c.total_km} KM ({c.start_km} &rarr; {c.end_km})</div>
+                          </td>
+                          <td className="px-4 py-3 text-xs text-right font-mono text-[#34D399] font-bold">
+                            <div>{formatINR(c.total_collection)}</div>
+                            <div className="text-[10px] text-[#8A99B3] font-normal">Cash: {formatINR(c.cash_collection)}</div>
+                          </td>
+                          <td className="px-4 py-3 text-xs text-right font-mono text-red-400 font-bold">
+                            {formatINR(c.total_expense)}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-right">
+                            <span className={`px-2 py-0.5 rounded text-[11px] font-mono font-bold border ${
+                              isPositive ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-red-500/10 text-red-400 border-red-500/20'
+                            }`}>
+                              {formatINR(c.balance)}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-center">
+                            <div className="flex items-center justify-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setViewingCollection(c)}
+                                className="text-[#8A99B3] hover:text-[#EEF2F7] transition-colors p-1 cursor-pointer"
+                                title="View Details"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </button>
+                              {canEdit && (
+                                <button
+                                  type="button"
+                                  onClick={() => openEditModal(c)}
+                                  className="text-[#8A99B3] hover:text-[#EEF2F7] transition-colors p-1 cursor-pointer"
+                                  title="Edit"
+                                >
+                                  <Edit className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                              {canDelete && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDelete(c.id)}
+                                  className="text-[#8A99B3] hover:text-red-400 transition-colors p-1 cursor-pointer"
+                                  title="Delete"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
                       );
                     })}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          )}
+        </div>
+
+        {/* ── Entry History Panel ── */}
+        <div className={activeTab === 'history' ? 'block' : 'hidden'}>
+          <Card className="p-5">
+            <h3 className="text-[#22D3EE] text-xs font-bold uppercase tracking-wider mb-4">
+              Collections Entry History
+            </h3>
+            <ActivityHistory module="daily_collection" />
+          </Card>
+        </div>
+
+        {/* Record/Edit Collection Sheet Modal */}
+        {isModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-start justify-center p-4 bg-black/75 backdrop-blur-sm overflow-y-auto">
+            <div className="bg-[#141B2E] border border-[#1E2A42] rounded-2xl w-full max-w-4xl shadow-2xl my-8 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+              
+              <div className="px-6 py-4 border-b border-[#1E2A42] bg-[#0F1626] flex items-center justify-between">
+                <div>
+                  <h3 className="text-base font-bold text-[#EEF2F7]">
+                    {editingId ? 'Edit Daily Collection Sheet' : 'New Daily Collection Sheet'}
+                  </h3>
+                  <p className="text-xs text-[#8A99B3] mt-0.5">
+                    Reconcile vehicle trip collections, driver wages, and fuel logs
+                  </p>
+                </div>
+                <button 
+                  onClick={() => setIsModalOpen(false)} 
+                  className="w-8 h-8 rounded-lg bg-white/5 border border-[#1E2A42] flex items-center justify-center text-[#8A99B3] hover:text-[#EEF2F7] transition-colors"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <form onSubmit={handleSubmit} className="p-6 space-y-6">
+                
+                {/* Meta Details Row */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div>
+                    <label className="block text-[10px] font-bold text-[#8A99B3] uppercase tracking-wider mb-1.5">Date *</label>
+                    <input
+                      type="date"
+                      name="date"
+                      value={form.date}
+                      onChange={handleInputChange}
+                      className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-3 py-2 text-[#EEF2F7] text-xs focus:outline-none focus:border-[#22D3EE] [color-scheme:dark]"
+                    />
+                    {errors.date && <p className="text-red-400 text-[10px] mt-1">{errors.date}</p>}
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-[#8A99B3] uppercase tracking-wider mb-1.5">Staff / Driver *</label>
+                    <StaffSelect
+                      selectedstaff={selectedStaff}
+                      onSelect={(s) => {
+                        setSelectedStaff(s);
+                        setForm(prev => ({ ...prev, staff_id: s?.id || '' }));
+                        if (errors.staff_id) setErrors(p => ({ ...p, staff_id: '' }));
+                      }}
+                      onClear={() => {
+                        setSelectedStaff(null);
+                        setForm(prev => ({ ...prev, staff_id: '' }));
+                      }}
+                    />
+                    {errors.staff_id && <p className="text-red-400 text-[10px] mt-1">{errors.staff_id}</p>}
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-[#8A99B3] uppercase tracking-wider mb-1.5">Vehicle *</label>
+                    <VehicleSelect
+                      selectedVehicle={selectedVehicle}
+                      onSelect={(v) => {
+                        setSelectedVehicle(v);
+                        setForm(prev => ({ ...prev, vehicle_id: v?.id || '' }));
+                        if (errors.vehicle_id) setErrors(p => ({ ...p, vehicle_id: '' }));
+                      }}
+                      onClear={() => {
+                        setSelectedVehicle(null);
+                        setForm(prev => ({ ...prev, vehicle_id: '' }));
+                      }}
+                    />
+                    {errors.vehicle_id && <p className="text-red-400 text-[10px] mt-1">{errors.vehicle_id}</p>}
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-[#8A99B3] uppercase tracking-wider mb-1.5">Route *</label>
+                    <input
+                      type="text"
+                      name="route"
+                      value={form.route}
+                      onChange={handleInputChange}
+                      placeholder="e.g. Ernakulam to Trivandrum"
+                      className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-3 py-2 text-[#EEF2F7] text-xs focus:outline-none focus:border-[#22D3EE]"
+                    />
+                    {errors.route && <p className="text-red-400 text-[10px] mt-1">{errors.route}</p>}
+                  </div>
+                </div>
+
+                {/* Mileage Row */}
+                <div className="bg-[#0F1626] border border-[#1E2A42] rounded-2xl p-4">
+                  <h4 className="text-[10px] font-bold text-[#22D3EE] uppercase tracking-wider mb-3">Vehicle Mileage (KM)</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-[10px] font-bold text-[#8A99B3] uppercase tracking-wider mb-1">Start KM *</label>
+                      <input
+                        type="number"
+                        name="start_km"
+                        value={form.start_km}
+                        onChange={handleInputChange}
+                        className="w-full bg-[#141B2E] border border-[#1E2A42] rounded-xl px-3 py-2 text-[#EEF2F7] text-xs font-mono text-right focus:outline-none focus:border-[#22D3EE]"
+                      />
+                      {errors.start_km && <p className="text-red-400 text-[10px] mt-1">{errors.start_km}</p>}
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-[#8A99B3] uppercase tracking-wider mb-1">End KM *</label>
+                      <input
+                        type="number"
+                        name="end_km"
+                        value={form.end_km}
+                        onChange={handleInputChange}
+                        className="w-full bg-[#141B2E] border border-[#1E2A42] rounded-xl px-3 py-2 text-[#EEF2F7] text-xs font-mono text-right focus:outline-none focus:border-[#22D3EE]"
+                      />
+                      {errors.end_km && <p className="text-red-400 text-[10px] mt-1">{errors.end_km}</p>}
+                    </div>
+                    <div className="bg-[#141B2E] border border-[#1E2A42] rounded-xl px-4 py-2 flex flex-col justify-center">
+                      <span className="text-[10px] text-[#8A99B3] uppercase tracking-wider font-bold">Total Distance</span>
+                      <span className="text-[#EEF2F7] text-base font-bold font-mono mt-0.5">{totalKm} KM</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Waybill Checklist */}
+                <div className="bg-[#0F1626] border border-[#1E2A42] rounded-2xl p-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3 border-b border-[#1E2A42] pb-2">
+                    <h4 className="text-[10px] font-bold text-[#22D3EE] uppercase tracking-wider flex items-center gap-2">
+                      <span>Assigned Waybills</span>
+                      {loadingWaybills && <span className="text-[10px] font-normal text-[#8A99B3] lowercase">loading...</span>}
+                    </h4>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] text-[#8A99B3] uppercase font-bold">Filter Date:</span>
+                      <input
+                        type="date"
+                        value={waybillFetchDate}
+                        onChange={(e) => setWaybillFetchDate(e.target.value)}
+                        className="bg-[#141B2E] border border-[#1E2A42] rounded-lg px-2.5 py-1 text-[#EEF2F7] text-xs focus:outline-none focus:border-[#22D3EE] [color-scheme:dark]"
+                      />
+                    </div>
+                  </div>
+                  {dayWaybills.length === 0 ? (
+                    <p className="text-[#8A99B3] text-xs py-3 text-center">
+                      No waybills found on {waybillFetchDate ? formatDate(waybillFetchDate) : 'selected date'}.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 max-h-44 overflow-y-auto pr-1">
+                      {dayWaybills.map((wb) => {
+                        const isChecked = selectedWaybillIds.includes(wb.id);
+                        return (
+                          <label 
+                            key={wb.id} 
+                            className={`flex items-start gap-2.5 p-2.5 rounded-xl border cursor-pointer transition-all ${
+                              isChecked 
+                                ? 'bg-[#22D3EE]/10 border-[#22D3EE]/40' 
+                                : 'bg-[#141B2E] border-[#1E2A42] hover:border-[#8A99B3]/40'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => handleWaybillToggle(wb.id)}
+                              className="mt-0.5 accent-[#22D3EE] rounded"
+                            />
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-[#EEF2F7] font-mono">{wb.waybill_number}</p>
+                              <p className="text-[10px] text-[#8A99B3] truncate">{wb.from_location} &rarr; {wb.to_location}</p>
+                              <p className="text-[10px] text-[#22D3EE] font-mono font-semibold">
+                                {formatINR(wb.grand_total)} ({wb.payment_mode})
+                              </p>
+                            </div>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <p className="text-[10.5px] text-[#5C6B87] mt-2">
+                    Tip: Selecting waybills auto-fills collections and route details.
+                  </p>
+                </div>
+
+                {/* Expenses & Collections Splits */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  
+                  {/* Trip Expenses */}
+                  <div className="bg-[#0F1626] border border-[#1E2A42] rounded-2xl p-4 space-y-3">
+                    <h4 className="text-[10px] font-bold text-red-400 uppercase tracking-wider border-b border-[#1E2A42] pb-2 flex justify-between items-center">
+                      <span>Trip Expenses</span>
+                      <span className="text-[10px] text-[#8A99B3] normal-case font-mono">
+                        Fuel: {formatINR(fuelCash + fuelOwner)}
+                      </span>
+                    </h4>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[10px] text-[#8A99B3] mb-1">Fuel (Cash Fund ₹)</label>
+                        <input
+                          type="number"
+                          step="any"
+                          name="fuel_expense_cash"
+                          value={form.fuel_expense_cash}
+                          onChange={handleInputChange}
+                          className="w-full bg-[#141B2E] border border-[#1E2A42] rounded-xl px-2.5 py-1.5 text-[#EEF2F7] text-xs text-right font-mono focus:outline-none focus:border-[#22D3EE]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-[#8A99B3] mb-1">Fuel (Owner Paid ₹)</label>
+                        <input
+                          type="number"
+                          step="any"
+                          name="fuel_expense_owner"
+                          value={form.fuel_expense_owner}
+                          onChange={handleInputChange}
+                          className="w-full bg-[#141B2E] border border-[#1E2A42] rounded-xl px-2.5 py-1.5 text-[#EEF2F7] text-xs text-right font-mono focus:outline-none focus:border-[#22D3EE]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-[#8A99B3] mb-1">Vehicle Rent (₹)</label>
+                        <input
+                          type="number"
+                          name="vehicle_rent"
+                          value={form.vehicle_rent}
+                          onChange={handleInputChange}
+                          placeholder="0.00"
+                          className="w-full bg-[#141B2E] border border-[#1E2A42] rounded-xl px-2.5 py-1.5 text-[#EEF2F7] text-xs text-right font-mono focus:outline-none focus:border-[#22D3EE]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-[#8A99B3] mb-1">Driver Wage (₹)</label>
+                        <input
+                          type="number"
+                          name="driver_wage"
+                          value={form.driver_wage}
+                          onChange={handleInputChange}
+                          placeholder="0.00"
+                          className="w-full bg-[#141B2E] border border-[#1E2A42] rounded-xl px-2.5 py-1.5 text-[#EEF2F7] text-xs text-right font-mono focus:outline-none focus:border-[#22D3EE]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-[#8A99B3] mb-1">Helper Wage (₹)</label>
+                        <input
+                          type="number"
+                          name="helper_wage"
+                          value={form.helper_wage}
+                          onChange={handleInputChange}
+                          placeholder="0.00"
+                          className="w-full bg-[#141B2E] border border-[#1E2A42] rounded-xl px-2.5 py-1.5 text-[#EEF2F7] text-xs text-right font-mono focus:outline-none focus:border-[#22D3EE]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-[#8A99B3] mb-1">Advance (₹)</label>
+                        <input
+                          type="number"
+                          name="advance"
+                          value={form.advance}
+                          onChange={handleInputChange}
+                          placeholder="0.00"
+                          className="w-full bg-[#141B2E] border border-[#1E2A42] rounded-xl px-2.5 py-1.5 text-[#EEF2F7] text-xs text-right font-mono focus:outline-none focus:border-[#22D3EE]"
+                        />
+                      </div>
+                      <div className="col-span-2">
+                        <label className="block text-[10px] text-[#8A99B3] mb-1">Other Expenses (₹)</label>
+                        <input
+                          type="number"
+                          name="other_expenses"
+                          value={form.other_expenses}
+                          onChange={handleInputChange}
+                          placeholder="0.00"
+                          className="w-full bg-[#141B2E] border border-[#1E2A42] rounded-xl px-2.5 py-1.5 text-[#EEF2F7] text-xs text-right font-mono focus:outline-none focus:border-[#22D3EE]"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Trip Collections */}
+                  <div className="bg-[#0F1626] border border-[#1E2A42] rounded-2xl p-4 space-y-3 flex flex-col justify-between">
+                    <div>
+                      <h4 className="text-[10px] font-bold text-[#34D399] uppercase tracking-wider border-b border-[#1E2A42] pb-2 mb-3">
+                        Trip Collections
+                      </h4>
+                      <div className="space-y-3">
+                        <div>
+                          <label className="block text-[10px] text-[#8A99B3] mb-1">Cash Collection (₹)</label>
+                          <input
+                            type="number"
+                            name="cash_collection"
+                            value={form.cash_collection}
+                            onChange={handleInputChange}
+                            placeholder="0.00"
+                            className="w-full bg-[#141B2E] border border-[#1E2A42] rounded-xl px-2.5 py-1.5 text-[#EEF2F7] text-xs text-right font-mono focus:outline-none focus:border-[#22D3EE]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-[#8A99B3] mb-1">UPI Collection (₹)</label>
+                          <input
+                            type="number"
+                            name="upi_collection"
+                            value={form.upi_collection}
+                            onChange={handleInputChange}
+                            placeholder="0.00"
+                            className="w-full bg-[#141B2E] border border-[#1E2A42] rounded-xl px-2.5 py-1.5 text-[#EEF2F7] text-xs text-right font-mono focus:outline-none focus:border-[#22D3EE]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] text-[#8A99B3] mb-1">Credit Account Collection (₹)</label>
+                          <input
+                            type="number"
+                            name="credit_collection"
+                            value={form.credit_collection}
+                            onChange={handleInputChange}
+                            placeholder="0.00"
+                            className="w-full bg-[#141B2E] border border-[#1E2A42] rounded-xl px-2.5 py-1.5 text-[#EEF2F7] text-xs text-right font-mono focus:outline-none focus:border-[#22D3EE]"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="p-3 bg-[#141B2E] rounded-xl border border-[#1E2A42] flex justify-between items-center">
+                      <span className="text-[10px] font-bold text-[#8A99B3] uppercase">Net Cash Balance</span>
+                      <span className={`text-base font-bold font-mono ${balance >= 0 ? 'text-[#34D399]' : 'text-red-400'}`}>
+                        {formatINR(balance)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Footer Buttons */}
+                <div className="flex justify-end gap-2.5 pt-3 border-t border-[#1E2A42]">
+                  <button 
+                    type="button" 
+                    onClick={() => setIsModalOpen(false)}
+                    className="px-4 py-2 text-xs font-semibold text-[#8A99B3] hover:text-[#EEF2F7] transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button 
+                    type="submit" 
+                    disabled={submitting}
+                    className="bg-gradient-to-r from-[#22D3EE] to-[#0891b2] hover:brightness-110 disabled:opacity-50 text-[#08131c] rounded-xl px-5 py-2 text-xs font-bold transition-all shadow-md shadow-[#22D3EE]/20 flex items-center gap-1.5 active:scale-[0.98]"
+                  >
+                    {submitting ? 'Saving…' : 'Save Collection Sheet'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Read-Only View Modal */}
+        {viewingCollection && (
+          <div className="fixed inset-0 z-50 flex items-start justify-center p-4 bg-black/75 backdrop-blur-sm overflow-y-auto print:hidden">
+            <div className="bg-[#141B2E] border border-[#1E2A42] rounded-2xl w-full max-w-3xl shadow-2xl my-8 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+              
+              <div className="px-6 py-4 border-b border-[#1E2A42] bg-[#0F1626] flex items-center justify-between">
+                <div>
+                  <h3 className="text-base font-bold text-[#EEF2F7]">Daily Collection Details</h3>
+                  <p className="text-xs text-[#8A99B3] mt-0.5">Date: {formatDate(viewingCollection.date)}</p>
+                </div>
+                <button 
+                  onClick={() => setViewingCollection(null)}
+                  className="w-8 h-8 rounded-lg bg-white/5 border border-[#1E2A42] flex items-center justify-center text-[#8A99B3] hover:text-[#EEF2F7] transition-colors"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="p-6 space-y-5">
+                {/* Meta details */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="bg-[#0F1626] p-3 rounded-xl border border-[#1E2A42]">
+                    <span className="text-[10px] text-[#8A99B3] font-bold uppercase tracking-wider">Driver</span>
+                    <p className="text-[#EEF2F7] font-semibold text-xs mt-1">{viewingCollection.staff?.name || '—'}</p>
+                    <p className="text-[#5C6B87] text-[10px] mt-0.5">{viewingCollection.staff?.phone || '—'}</p>
+                  </div>
+                  <div className="bg-[#0F1626] p-3 rounded-xl border border-[#1E2A42]">
+                    <span className="text-[10px] text-[#8A99B3] font-bold uppercase tracking-wider">Vehicle</span>
+                    <p className="text-[#22D3EE] font-mono font-bold text-xs mt-1">{viewingCollection.vehicle?.vehicle_number || '—'}</p>
+                    <p className="text-[#5C6B87] text-[10px] mt-0.5">{viewingCollection.vehicle?.vehicle_name || '—'}</p>
+                  </div>
+                  <div className="bg-[#0F1626] p-3 rounded-xl border border-[#1E2A42]">
+                    <span className="text-[10px] text-[#8A99B3] font-bold uppercase tracking-wider">Route / Mileage</span>
+                    <p className="text-[#EEF2F7] font-semibold text-xs mt-1 truncate">{viewingCollection.route || '—'}</p>
+                    <p className="text-[#34D399] font-mono text-[10px] mt-0.5 font-bold">
+                      {viewingCollection.start_km} &rarr; {viewingCollection.end_km} ({viewingCollection.total_km} KM)
+                    </p>
+                  </div>
+                </div>
+
+                {/* Expenses and collections */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Expenses */}
+                  <div className="bg-[#0F1626] border border-[#1E2A42] rounded-xl p-3.5 space-y-2 text-xs">
+                    <h4 className="text-[10px] font-bold text-red-400 uppercase tracking-wider pb-1.5 border-b border-[#1E2A42]">Trip Expenses</h4>
+                    <div className="flex justify-between"><span className="text-[#8A99B3]">Fuel (Cash Fund)</span><span className="font-mono text-[#EEF2F7]">{formatINR(viewingCollection.fuel_expense_cash)}</span></div>
+                    <div className="flex justify-between"><span className="text-[#8A99B3]">Fuel (Owner Paid)</span><span className="font-mono text-[#EEF2F7]">{formatINR(viewingCollection.fuel_expense_owner)}</span></div>
+                    <div className="flex justify-between"><span className="text-[#8A99B3]">Vehicle Rent</span><span className="font-mono text-[#EEF2F7]">{formatINR(viewingCollection.vehicle_rent)}</span></div>
+                    <div className="flex justify-between"><span className="text-[#8A99B3]">Driver Wage</span><span className="font-mono text-[#EEF2F7]">{formatINR(viewingCollection.driver_wage)}</span></div>
+                    <div className="flex justify-between"><span className="text-[#8A99B3]">Helper Wage</span><span className="font-mono text-[#EEF2F7]">{formatINR(viewingCollection.helper_wage)}</span></div>
+                    <div className="flex justify-between"><span className="text-[#8A99B3]">Advance</span><span className="font-mono text-[#EEF2F7]">{formatINR(viewingCollection.advance)}</span></div>
+                    <div className="flex justify-between"><span className="text-[#8A99B3]">Other Expenses</span><span className="font-mono text-[#EEF2F7]">{formatINR(viewingCollection.other_expenses)}</span></div>
+                    <div className="flex justify-between pt-1.5 border-t border-[#1E2A42] font-bold"><span className="text-red-400">Total Expenses</span><span className="text-red-400 font-mono">{formatINR(viewingCollection.total_expense)}</span></div>
+                  </div>
+
+                  {/* Collections */}
+                  <div className="bg-[#0F1626] border border-[#1E2A42] rounded-xl p-3.5 space-y-2 text-xs flex flex-col justify-between">
+                    <div>
+                      <h4 className="text-[10px] font-bold text-[#34D399] uppercase tracking-wider pb-1.5 border-b border-[#1E2A42]">Trip Collections</h4>
+                      <div className="space-y-2 mt-2">
+                        <div className="flex justify-between"><span className="text-[#8A99B3]">Cash Collection</span><span className="font-mono text-[#EEF2F7]">{formatINR(viewingCollection.cash_collection)}</span></div>
+                        <div className="flex justify-between"><span className="text-[#8A99B3]">UPI Collection</span><span className="font-mono text-[#EEF2F7]">{formatINR(viewingCollection.upi_collection)}</span></div>
+                        <div className="flex justify-between"><span className="text-[#8A99B3]">Credit Collection</span><span className="font-mono text-[#EEF2F7]">{formatINR(viewingCollection.credit_collection)}</span></div>
+                      </div>
+                    </div>
+                    <div className="flex justify-between pt-1.5 border-t border-[#1E2A42] font-bold"><span className="text-[#34D399]">Total Collection</span><span className="text-[#34D399] font-mono">{formatINR(viewingCollection.total_collection)}</span></div>
+                  </div>
+                </div>
+
+                {/* Linked Waybills */}
+                {viewingCollection.waybills && viewingCollection.waybills.length > 0 && (
+                  <div className="bg-[#0F1626] p-3 rounded-xl border border-[#1E2A42]">
+                    <h4 className="text-[10px] font-bold text-[#22D3EE] uppercase tracking-wider mb-2">Linked Waybills</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                      {viewingCollection.waybills.map(wb => (
+                        <div key={wb.id} className="bg-[#141B2E] border border-[#1E2A42] p-2 rounded-lg">
+                          <p className="text-xs font-mono font-bold text-[#EEF2F7]">{wb.waybill_number}</p>
+                          <p className="text-[10px] text-[#8A99B3] truncate">{wb.from_location} &rarr; {wb.to_location}</p>
+                          <p className="text-[10px] text-[#22D3EE] font-mono font-semibold">{formatINR(wb.grand_total)}</p>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
-                <p className="text-[10px] text-slate-500 mt-2">Checking waybills will auto-prefill cash/upi/credit collections based on their payment modes.</p>
-              </div>
 
-              {/* Grid 3: Expenses and Collections splits */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {/* Left: Expenses */}
-                <div className="bg-slate-950/20 border border-slate-800 rounded-2xl p-5 space-y-4">
-                  <h4 className="text-xs font-semibold text-orange-400 uppercase tracking-widest border-b border-slate-800 pb-2 flex justify-between items-center">
-                    <span>Trip Expenses</span>
-                    <span className="text-[10px] text-slate-400 lowercase font-normal normal-case">
-                      Total Fuel: {INR(parseFloat(form.fuel_expense_cash || 0) + parseFloat(form.fuel_expense_owner || 0))}
-                    </span>
-                  </h4>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs text-slate-400 mb-1">From Cash Fund (₹)</label>
-                      <input
-                        type="number"
-                        step="any"
-                        name="fuel_expense_cash"
-                        value={form.fuel_expense_cash}
-                        onChange={handleInputChange}
-                        placeholder="0.00"
-                        className={`w-full bg-slate-800 border ${errors.fuel_expense_cash ? 'border-red-500/50' : 'border-slate-700'} rounded-xl px-3 py-2 text-white text-sm text-right focus:outline-none focus:ring-2 focus:ring-orange-500/50`}
-                      />
-                      {errors.fuel_expense_cash && <p className="text-red-400 text-[10px] mt-1">{errors.fuel_expense_cash}</p>}
-                    </div>
-                    <div>
-                      <label className="block text-xs text-slate-400 mb-1">Paid by Owner ₹ (das)</label>
-                      <input
-                        type="number"
-                        step="any"
-                        name="fuel_expense_owner"
-                        value={form.fuel_expense_owner}
-                        onChange={handleInputChange}
-                        placeholder="0.00"
-                        className={`w-full bg-slate-800 border ${errors.fuel_expense_owner ? 'border-red-500/50' : 'border-slate-700'} rounded-xl px-3 py-2 text-white text-sm text-right focus:outline-none focus:ring-2 focus:ring-orange-500/50`}
-                      />
-                      {errors.fuel_expense_owner && <p className="text-red-400 text-[10px] mt-1">{errors.fuel_expense_owner}</p>}
-                    </div>
-                    <div>
-                      <label className="block text-xs text-slate-400 mb-1">Vehicle Rent (₹)</label>
-                      <input
-                        type="number"
-                        name="vehicle_rent"
-                        value={form.vehicle_rent}
-                        onChange={handleInputChange}
-                        placeholder="0.00"
-                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm text-right focus:outline-none focus:ring-2 focus:ring-orange-500/50"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs text-slate-400 mb-1">Driver Wage (₹)</label>
-                      <input
-                        type="number"
-                        name="driver_wage"
-                        value={form.driver_wage}
-                        onChange={handleInputChange}
-                        placeholder="0.00"
-                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm text-right focus:outline-none focus:ring-2 focus:ring-orange-500/50"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs text-slate-400 mb-1">Helper Wage (₹)</label>
-                      <input
-                        type="number"
-                        name="helper_wage"
-                        value={form.helper_wage}
-                        onChange={handleInputChange}
-                        placeholder="0.00"
-                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm text-right focus:outline-none focus:ring-2 focus:ring-orange-500/50"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs text-slate-400 mb-1">Advance (₹)</label>
-                      <input
-                        type="number"
-                        name="advance"
-                        value={form.advance}
-                        onChange={handleInputChange}
-                        placeholder="0.00"
-                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm text-right focus:outline-none focus:ring-2 focus:ring-orange-500/50"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs text-slate-400 mb-1">Other Expenses (₹)</label>
-                      <input
-                        type="number"
-                        name="other_expenses"
-                        value={form.other_expenses}
-                        onChange={handleInputChange}
-                        placeholder="0.00"
-                        className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm text-right focus:outline-none focus:ring-2 focus:ring-orange-500/50"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Right: Collections */}
-                <div className="bg-slate-950/20 border border-slate-800 rounded-2xl p-5 space-y-4 flex flex-col justify-between">
-                  <div className="space-y-4">
-                    <h4 className="text-xs font-semibold text-orange-400 uppercase tracking-widest border-b border-slate-800 pb-2">Trip Collections</h4>
-                    <div className="space-y-3">
-                      <div>
-                        <label className="block text-xs text-slate-400 mb-1">Cash Collection (₹)</label>
-                        <input
-                          type="number"
-                          name="cash_collection"
-                          value={form.cash_collection}
-                          onChange={handleInputChange}
-                          placeholder="0.00"
-                          className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm text-right focus:outline-none focus:ring-2 focus:ring-orange-500/50"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs text-slate-400 mb-1">UPI Collection (₹)</label>
-                        <input
-                          type="number"
-                          name="upi_collection"
-                          value={form.upi_collection}
-                          onChange={handleInputChange}
-                          placeholder="0.00"
-                          className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm text-right focus:outline-none focus:ring-2 focus:ring-orange-500/50"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs text-slate-400 mb-1">Credit Account Collection (₹)</label>
-                        <input
-                          type="number"
-                          name="credit_collection"
-                          value={form.credit_collection}
-                          onChange={handleInputChange}
-                          placeholder="0.00"
-                          className="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-white text-sm text-right focus:outline-none focus:ring-2 focus:ring-orange-500/50"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Summary Card */}
-              <div className="bg-slate-950/40 border border-slate-800 rounded-2xl p-6 space-y-6">
-                <div className="grid grid-cols-2 gap-y-6 gap-x-4">
+                {/* Totals Summary */}
+                <div className="bg-[#0F1626] border border-[#1E2A42] p-4 rounded-xl grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
-                    <span className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold block">Total Collections</span>
-                    <p className="text-[#f59e0b] text-xl font-bold mt-1">{INR(totalCollection)}</p>
+                    <span className="text-[9px] text-[#8A99B3] font-bold uppercase tracking-wider">Collections</span>
+                    <p className="text-[#34D399] text-sm font-bold font-mono mt-0.5">{formatINR(viewingCollection.total_collection)}</p>
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold block">Total Expenses</span>
-                    <p className="text-[#fed7aa] text-xl font-bold mt-1">{INR(totalExpense)}</p>
+                    <span className="text-[9px] text-[#8A99B3] font-bold uppercase tracking-wider">Expenses</span>
+                    <p className="text-red-400 text-sm font-bold font-mono mt-0.5">{formatINR(viewingCollection.total_expense)}</p>
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold block">Net Balance (Cash Fund)</span>
-                    <p className={`text-xl font-black mt-1 ${balance >= 0 ? 'text-emerald-400' : 'text-[#f43f5e]'}`}>
-                      {balance < 0 ? '-' : ''}{INR(Math.abs(balance))}
+                    <span className="text-[9px] text-[#8A99B3] font-bold uppercase tracking-wider">Net Balance</span>
+                    <p className={`text-sm font-black font-mono mt-0.5 ${parseFloat(viewingCollection.balance) >= 0 ? 'text-[#34D399]' : 'text-red-400'}`}>
+                      {formatINR(viewingCollection.balance)}
                     </p>
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-500 uppercase tracking-wider font-semibold block">Owed to Owner</span>
-                    <p className="text-[#0ea5e9] text-xl font-bold mt-1">{INR(owedToOwner)}</p>
-                  </div>
-                </div>
-
-                <hr className="border-slate-800" />
-
-                <div className="space-y-4 text-xs font-medium text-slate-350">
-                  <div className="flex items-center gap-3">
-                    <svg className="w-4 h-4 text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                    </svg>
-                    <span>Cash fund spent on fuel: <strong className="text-white">{INR(fuelCash)}</strong></span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <svg className="w-4 h-4 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                    </svg>
-                    <span>Owner spent on fuel: <strong className="text-white">{INR(fuelOwner)}</strong></span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="text-slate-400 font-bold w-4 h-4 flex items-center justify-center text-xs">₹</span>
-                    <span>Total fuel expense: <strong className="text-white">{INR(fuelCash + fuelOwner)}</strong></span>
+                    <span className="text-[9px] text-[#8A99B3] font-bold uppercase tracking-wider">Owed to Owner</span>
+                    <p className="text-[#22D3EE] text-sm font-bold font-mono mt-0.5">{formatINR(viewingCollection.fuel_expense_owner)}</p>
                   </div>
                 </div>
               </div>
-
-              {/* Action Buttons Row */}
-              <div className="flex justify-end gap-3 pt-2">
+              
+              <div className="px-6 py-3.5 border-t border-[#1E2A42] bg-[#0F1626] flex justify-end gap-2.5">
                 <button 
                   type="button" 
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-5 py-2.5 text-sm font-medium text-slate-400 hover:text-white transition-colors"
+                  onClick={() => window.print()}
+                  className="bg-[#141B2E] hover:bg-white/5 text-[#EEF2F7] rounded-xl px-4 py-2 text-xs font-semibold transition-colors flex items-center gap-1.5 border border-[#1E2A42]"
                 >
-                  Cancel
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Print Sheet</span>
                 </button>
                 <button 
-                  type="submit" 
-                  disabled={submitting}
-                  className="bg-orange-500 hover:bg-orange-400 disabled:opacity-50 text-white rounded-xl px-6 py-2.5 text-sm font-semibold transition-colors shadow-lg shadow-orange-500/20"
+                  type="button" 
+                  onClick={() => setViewingCollection(null)}
+                  className="bg-[#22D3EE] hover:bg-[#22D3EE]/90 text-[#08131c] font-bold rounded-xl px-4 py-2 text-xs transition-colors"
                 >
-                  {submitting ? 'Saving...' : 'Save Collection Sheet'}
+                  Close
                 </button>
               </div>
-            </form>
+            </div>
           </div>
-        </div>
-      )}
+        )}
       </div>
-      {/* Read-Only View Modal */}
-      {viewingCollection && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center p-4 bg-black/70 backdrop-blur-sm overflow-y-auto print:hidden">
-          <div className="bg-slate-900 border border-slate-700/80 rounded-2xl w-full max-w-3xl shadow-2xl my-8">
-            <div className="px-6 py-4 border-b border-slate-800 bg-slate-950 flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-bold text-white">Daily Collection Details</h3>
-                <p className="text-slate-400 text-xs mt-0.5">Date: {new Date(viewingCollection.date).toLocaleDateString('en-IN')}</p>
-              </div>
-              <button 
-                onClick={() => setViewingCollection(null)}
-                className="text-slate-400 hover:text-white transition-colors"
-              >
-                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
 
-            <div className="p-6 space-y-6">
-              {/* Trip Metadata */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="bg-slate-950/40 p-4 rounded-xl border border-slate-850">
-                  <span className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider">Staff / Driver</span>
-                  <p className="text-white font-medium text-sm mt-1">{viewingCollection.staff?.name || '—'}</p>
-                  <p className="text-slate-450 text-xs mt-0.5">{viewingCollection.staff?.phone || '—'}</p>
-                </div>
-                <div className="bg-slate-950/40 p-4 rounded-xl border border-slate-850">
-                  <span className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider">Vehicle</span>
-                  <p className="text-white font-medium text-sm mt-1">{viewingCollection.vehicle?.vehicle_number || '—'}</p>
-                  <p className="text-slate-450 text-xs mt-0.5">{viewingCollection.vehicle?.vehicle_name || '—'}</p>
-                </div>
-                <div className="bg-slate-950/40 p-4 rounded-xl border border-slate-850">
-                  <span className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider">Route & Distance</span>
-                  <p className="text-white font-medium text-sm mt-1 truncate">{viewingCollection.route || '—'}</p>
-                  <p className="text-orange-400 text-xs mt-0.5 font-semibold">
-                    {viewingCollection.start_km} KM &rarr; {viewingCollection.end_km} KM ({viewingCollection.total_km} KM)
-                  </p>
-                </div>
-              </div>
-
-              {/* Collections & Expenses breakdown */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {/* Expenses */}
-                <div className="bg-slate-950/20 border border-slate-800 rounded-xl p-4 space-y-3">
-                  <h4 className="text-xs font-bold text-red-400 uppercase tracking-wider pb-2 border-b border-slate-800">Trip Expenses</h4>
-                  <div className="space-y-2 text-xs">
-                    <div className="flex justify-between"><span className="text-slate-400">Fuel (Cash Fund)</span><span className="text-white">{INR(viewingCollection.fuel_expense_cash)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Fuel (Paid by Owner)</span><span className="text-white">{INR(viewingCollection.fuel_expense_owner)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Vehicle Rent</span><span className="text-white">{INR(viewingCollection.vehicle_rent)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Driver Wage</span><span className="text-white">{INR(viewingCollection.driver_wage)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Helper Wage</span><span className="text-white">{INR(viewingCollection.helper_wage)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Advance</span><span className="text-white">{INR(viewingCollection.advance)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Other Expenses</span><span className="text-white">{INR(viewingCollection.other_expenses)}</span></div>
-                    <div className="flex justify-between pt-2 border-t border-slate-850 font-bold"><span className="text-red-400">Total Expense</span><span className="text-red-400">{INR(viewingCollection.total_expense)}</span></div>
-                  </div>
-                </div>
-
-                {/* Collections */}
-                <div className="bg-slate-950/20 border border-slate-800 rounded-xl p-4 space-y-3">
-                  <h4 className="text-xs font-bold text-emerald-400 uppercase tracking-wider pb-2 border-b border-slate-800">Trip Collections</h4>
-                  <div className="space-y-2 text-xs">
-                    <div className="flex justify-between"><span className="text-slate-400">Cash Collection</span><span className="text-white">{INR(viewingCollection.cash_collection)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">UPI Collection</span><span className="text-white">{INR(viewingCollection.upi_collection)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-400">Credit Collection</span><span className="text-white">{INR(viewingCollection.credit_collection)}</span></div>
-                    <div className="flex justify-between pt-10 border-t border-slate-850 font-bold"><span className="text-emerald-400">Total Collection</span><span className="text-emerald-400">{INR(viewingCollection.total_collection)}</span></div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Waybills Linked */}
-              {viewingCollection.waybills && viewingCollection.waybills.length > 0 && (
-                <div className="bg-slate-950/40 p-4 rounded-xl border border-slate-800">
-                  <h4 className="text-xs font-bold text-orange-400 uppercase tracking-wider mb-3">Linked Waybills</h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                    {viewingCollection.waybills.map(wb => (
-                      <div key={wb.id} className="bg-slate-900 border border-slate-800 p-2.5 rounded-lg">
-                        <p className="text-xs font-mono font-bold text-white">{wb.waybill_number}</p>
-                        <p className="text-[10px] text-slate-500 truncate mt-0.5">{wb.from_location} &rarr; {wb.to_location}</p>
-                        <p className="text-[10px] text-orange-400 font-semibold mt-0.5">{INR(wb.grand_total)}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Totals Summary Footer Card */}
-              <div className="bg-slate-950 border border-slate-850 p-5 rounded-xl grid grid-cols-2 md:grid-cols-4 gap-4 text-center sm:text-left">
-                <div>
-                  <span className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider">Total Collections</span>
-                  <p className="text-white text-base font-bold mt-0.5">{INR(viewingCollection.total_collection)}</p>
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider">Total Expenses</span>
-                  <p className="text-white text-base font-bold mt-0.5">{INR(viewingCollection.total_expense)}</p>
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider">Net Balance (Cash Fund)</span>
-                  <p className={`text-base font-black mt-0.5 ${parseFloat(viewingCollection.balance) >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                    {INR(viewingCollection.balance)}
-                  </p>
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-500 font-semibold uppercase tracking-wider">Owed to Owner</span>
-                  <p className="text-orange-400 text-base font-bold mt-0.5">{INR(viewingCollection.fuel_expense_owner)}</p>
-                </div>
-              </div>
-            </div>
-            
-            <div className="px-6 py-4 border-t border-slate-800 bg-slate-950/60 flex justify-end gap-3">
-              <button 
-                type="button" 
-                onClick={() => window.print()}
-                className="bg-slate-800 hover:bg-slate-700 text-white rounded-xl px-5 py-2 text-xs font-semibold transition-colors flex items-center gap-1.5 border border-slate-700"
-              >
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-                </svg>
-                Print Sheet
-              </button>
-              <button 
-                type="button" 
-                onClick={() => setViewingCollection(null)}
-                className="bg-orange-500 hover:bg-orange-400 text-white rounded-xl px-5 py-2 text-xs font-semibold transition-colors"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {/* Print Sheet - Shown only when printing */}
+      {/* Print Sheet - Pure White A4 Layout */}
       {viewingCollection && (
         <div id="print-sheet" className="hidden print:block bg-white text-black p-8 max-w-4xl mx-auto font-sans">
-          <div className="text-center border-b-2 border-gray-850 pb-4 mb-6">
+          <div className="text-center border-b-2 border-gray-800 pb-4 mb-6">
             <h1 className="text-2xl font-bold uppercase tracking-wider">Smart Way Logistics</h1>
             <p className="text-sm font-semibold text-gray-600 tracking-wide">Daily Collection Register / Trip Sheet</p>
-            <p className="text-xs text-gray-500 mt-1">Date: {new Date(viewingCollection.date).toLocaleDateString('en-IN')}</p>
+            <p className="text-xs text-gray-500 mt-1">Date: {formatDate(viewingCollection.date)}</p>
           </div>
 
           <div className="grid grid-cols-3 gap-6 border border-gray-300 rounded p-4 mb-6 text-xs">
@@ -1082,45 +1372,42 @@ export default function DailyCollectionsPage({ embedded = false }) {
           </div>
 
           <div className="grid grid-cols-2 gap-8 mb-6">
-            {/* Expenses */}
             <div className="border border-gray-300 rounded p-4">
-              <h3 className="font-bold text-xs uppercase border-b border-gray-300 pb-2 mb-3 text-red-650">Trip Expenses</h3>
+              <h3 className="font-bold text-xs uppercase border-b border-gray-300 pb-2 mb-3 text-red-600">Trip Expenses</h3>
               <table className="w-full text-xs">
                 <tbody>
-                  <tr className="border-b border-gray-100"><td className="py-1.5 text-gray-600">Fuel (Cash Fund)</td><td className="py-1.5 text-right font-medium">{INR(viewingCollection.fuel_expense_cash)}</td></tr>
-                  <tr className="border-b border-gray-100"><td className="py-1.5 text-gray-600">Fuel (Paid by Owner)</td><td className="py-1.5 text-right font-medium">{INR(viewingCollection.fuel_expense_owner)}</td></tr>
-                  <tr className="border-b border-gray-100"><td className="py-1.5 text-gray-600">Vehicle Rent</td><td className="py-1.5 text-right font-medium">{INR(viewingCollection.vehicle_rent)}</td></tr>
-                  <tr className="border-b border-gray-100"><td className="py-1.5 text-gray-600">Driver Wage</td><td className="py-1.5 text-right font-medium">{INR(viewingCollection.driver_wage)}</td></tr>
-                  <tr className="border-b border-gray-100"><td className="py-1.5 text-gray-600">Helper Wage</td><td className="py-1.5 text-right font-medium">{INR(viewingCollection.helper_wage)}</td></tr>
-                  <tr className="border-b border-gray-100"><td className="py-1.5 text-gray-600">Advance</td><td className="py-1.5 text-right font-medium">{INR(viewingCollection.advance)}</td></tr>
-                  <tr className="border-b border-gray-100"><td className="py-1.5 text-gray-600">Other Expenses</td><td className="py-1.5 text-right font-medium">{INR(viewingCollection.other_expenses)}</td></tr>
-                  <tr className="font-bold text-sm text-red-650"><td className="pt-3">Total Expense</td><td className="pt-3 text-right">{INR(viewingCollection.total_expense)}</td></tr>
+                  <tr className="border-b border-gray-100"><td className="py-1.5 text-gray-600">Fuel (Cash Fund)</td><td className="py-1.5 text-right font-medium">{formatINR(viewingCollection.fuel_expense_cash)}</td></tr>
+                  <tr className="border-b border-gray-100"><td className="py-1.5 text-gray-600">Fuel (Paid by Owner)</td><td className="py-1.5 text-right font-medium">{formatINR(viewingCollection.fuel_expense_owner)}</td></tr>
+                  <tr className="border-b border-gray-100"><td className="py-1.5 text-gray-600">Vehicle Rent</td><td className="py-1.5 text-right font-medium">{formatINR(viewingCollection.vehicle_rent)}</td></tr>
+                  <tr className="border-b border-gray-100"><td className="py-1.5 text-gray-600">Driver Wage</td><td className="py-1.5 text-right font-medium">{formatINR(viewingCollection.driver_wage)}</td></tr>
+                  <tr className="border-b border-gray-100"><td className="py-1.5 text-gray-600">Helper Wage</td><td className="py-1.5 text-right font-medium">{formatINR(viewingCollection.helper_wage)}</td></tr>
+                  <tr className="border-b border-gray-100"><td className="py-1.5 text-gray-600">Advance</td><td className="py-1.5 text-right font-medium">{formatINR(viewingCollection.advance)}</td></tr>
+                  <tr className="border-b border-gray-100"><td className="py-1.5 text-gray-600">Other Expenses</td><td className="py-1.5 text-right font-medium">{formatINR(viewingCollection.other_expenses)}</td></tr>
+                  <tr className="font-bold text-sm text-red-600"><td className="pt-3">Total Expense</td><td className="pt-3 text-right">{formatINR(viewingCollection.total_expense)}</td></tr>
                 </tbody>
               </table>
             </div>
 
-            {/* Collections */}
             <div className="border border-gray-300 rounded p-4">
-              <h3 className="font-bold text-xs uppercase border-b border-gray-300 pb-2 mb-3 text-emerald-650">Trip Collections</h3>
+              <h3 className="font-bold text-xs uppercase border-b border-gray-300 pb-2 mb-3 text-emerald-600">Trip Collections</h3>
               <table className="w-full text-xs">
                 <tbody>
-                  <tr className="border-b border-gray-100"><td className="py-1.5 text-gray-600">Cash Collection</td><td className="py-1.5 text-right font-medium">{INR(viewingCollection.cash_collection)}</td></tr>
-                  <tr className="border-b border-gray-100"><td className="py-1.5 text-gray-600">UPI Collection</td><td className="py-1.5 text-right font-medium">{INR(viewingCollection.upi_collection)}</td></tr>
-                  <tr className="border-b border-gray-100"><td className="py-1.5 text-gray-600">Credit Collection</td><td className="py-1.5 text-right font-medium">{INR(viewingCollection.credit_collection)}</td></tr>
+                  <tr className="border-b border-gray-100"><td className="py-1.5 text-gray-600">Cash Collection</td><td className="py-1.5 text-right font-medium">{formatINR(viewingCollection.cash_collection)}</td></tr>
+                  <tr className="border-b border-gray-100"><td className="py-1.5 text-gray-600">UPI Collection</td><td className="py-1.5 text-right font-medium">{formatINR(viewingCollection.upi_collection)}</td></tr>
+                  <tr className="border-b border-gray-100"><td className="py-1.5 text-gray-600">Credit Collection</td><td className="py-1.5 text-right font-medium">{formatINR(viewingCollection.credit_collection)}</td></tr>
                   <tr><td className="py-5"></td><td></td></tr>
-                  <tr className="font-bold text-sm text-emerald-650 border-t border-gray-300"><td className="pt-3">Total Collection</td><td className="pt-3 text-right">{INR(viewingCollection.total_collection)}</td></tr>
+                  <tr className="font-bold text-sm text-emerald-600 border-t border-gray-300"><td className="pt-3">Total Collection</td><td className="pt-3 text-right">{formatINR(viewingCollection.total_collection)}</td></tr>
                 </tbody>
               </table>
             </div>
           </div>
 
-          {/* Linked Waybills */}
           {viewingCollection.waybills && viewingCollection.waybills.length > 0 && (
             <div className="border border-gray-300 rounded p-4 mb-6">
               <h3 className="font-bold text-xs uppercase border-b border-gray-300 pb-2 mb-3 text-gray-800">Linked Waybills</h3>
               <table className="w-full text-xs text-left border-collapse">
                 <thead>
-                  <tr className="bg-gray-100 font-bold border-b border-gray-350">
+                  <tr className="bg-gray-100 font-bold border-b border-gray-300">
                     <th className="p-2">Waybill No</th>
                     <th className="p-2">Route</th>
                     <th className="p-2 text-right">Amount</th>
@@ -1131,7 +1418,7 @@ export default function DailyCollectionsPage({ embedded = false }) {
                     <tr key={wb.id} className="border-b border-gray-200">
                       <td className="p-2 font-mono font-semibold">{wb.waybill_number}</td>
                       <td className="p-2">{wb.from_location} &rarr; {wb.to_location}</td>
-                      <td className="p-2 text-right font-medium">{INR(wb.grand_total)}</td>
+                      <td className="p-2 text-right font-medium">{formatINR(wb.grand_total)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1139,23 +1426,22 @@ export default function DailyCollectionsPage({ embedded = false }) {
             </div>
           )}
 
-          {/* Totals Summary Footer Card (Print) */}
-          <div className="border-2 border-gray-350 p-4 rounded grid grid-cols-2 md:grid-cols-4 gap-4 font-bold text-xs text-left">
+          <div className="border-2 border-gray-300 p-4 rounded grid grid-cols-2 md:grid-cols-4 gap-4 font-bold text-xs text-left">
             <div>
               <p className="uppercase text-[9px] text-gray-500">Total Collections</p>
-              <p className="text-gray-900 mt-0.5">{INR(viewingCollection.total_collection)}</p>
+              <p className="text-gray-900 mt-0.5">{formatINR(viewingCollection.total_collection)}</p>
             </div>
             <div>
               <p className="uppercase text-[9px] text-gray-500">Total Expenses</p>
-              <p className="text-gray-900 mt-0.5">{INR(viewingCollection.total_expense)}</p>
+              <p className="text-gray-900 mt-0.5">{formatINR(viewingCollection.total_expense)}</p>
             </div>
             <div>
               <p className="uppercase text-[9px] text-gray-500">Net Balance (Cash Fund)</p>
-              <p className={parseFloat(viewingCollection.balance) >= 0 ? 'text-emerald-650' : 'text-red-650'}>{INR(viewingCollection.balance)}</p>
+              <p className={parseFloat(viewingCollection.balance) >= 0 ? 'text-emerald-600' : 'text-red-600'}>{formatINR(viewingCollection.balance)}</p>
             </div>
             <div>
               <p className="uppercase text-[9px] text-gray-500">Owed to Owner</p>
-              <p className="text-orange-600 mt-0.5">{INR(viewingCollection.fuel_expense_owner)}</p>
+              <p className="text-orange-600 mt-0.5">{formatINR(viewingCollection.fuel_expense_owner)}</p>
             </div>
           </div>
 

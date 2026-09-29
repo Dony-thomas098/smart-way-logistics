@@ -1,3 +1,5 @@
+import { NAV_ITEMS } from '../config/navConfig';
+
 // ─── RBAC Utilities ──────────────────────────────────────────────────────────
 // Single source of truth for role-based access checks on the frontend.
 // The canonical role list matches the Prisma Role enum.
@@ -25,4 +27,46 @@ export function canWrite(user) {
  */
 export function isAdmin(user) {
   return !!user && user.role === 'admin';
+}
+
+/**
+ * Returns true if the user can access the navigation item based on its roles config.
+ * @param {object|null} user
+ * @param {object} item - nav item from NAV_ITEMS
+ */
+export function canAccess(user, item) {
+  if (!item || !item.roles) return true;
+  return hasRole(user, ...item.roles);
+}
+
+/**
+ * Determines the active nav item ID for a given URL pathname.
+ * Matches longest matching prefix, correctly routing nested paths like /reports/companies/:id to 'companies'.
+ * @param {string} pathname
+ * @returns {string} active nav item id
+ */
+export function getActiveNavId(pathname) {
+  if (!pathname) return 'dashboard';
+
+  // Specific priority rule: /reports/companies/:id highlights 'companies'
+  if (pathname.startsWith('/reports/companies')) {
+    return 'companies';
+  }
+
+  let bestMatch = null;
+  let maxPrefixLength = -1;
+
+  for (const item of NAV_ITEMS) {
+    if (!item.matchPrefixes) continue;
+    for (const prefix of item.matchPrefixes) {
+      if (pathname === prefix || pathname.startsWith(prefix + '/') || pathname.startsWith(prefix + '?')) {
+        if (prefix.length > maxPrefixLength) {
+          maxPrefixLength = prefix.length;
+          bestMatch = item.id;
+        }
+      }
+    }
+  }
+
+  return bestMatch || (pathname === '/' ? 'dashboard' : '');
 }

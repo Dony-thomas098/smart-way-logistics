@@ -104,12 +104,12 @@ export default function StaffPage({ embedded = false }) {
               <button
                 id="add-staff-btn"
                 onClick={openCreate}
-                className="inline-flex items-center gap-2 bg-orange-500 hover:bg-orange-400 text-white
-                  rounded-xl px-5 py-2.5 text-sm font-semibold transition-all shadow-lg shadow-orange-500/20
-                  hover:shadow-orange-500/30 active:scale-[0.98]"
+                className="inline-flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950
+                  rounded-xl px-5 py-2.5 text-sm font-bold transition-all shadow-lg shadow-cyan-500/20
+                  active:scale-[0.98] cursor-pointer"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
                 </svg>
                 Add Staff
               </button>
@@ -121,12 +121,12 @@ export default function StaffPage({ embedded = false }) {
           <div className="flex justify-end mb-4">
             <button
               onClick={openCreate}
-              className="inline-flex items-center gap-2 bg-orange-500 hover:bg-orange-400 text-white
-                rounded-xl px-4 py-2 text-sm font-semibold transition-all shadow-lg shadow-orange-500/20
-                hover:shadow-orange-500/30 active:scale-[0.98]"
+              className="inline-flex items-center gap-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950
+                rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition-all shadow-lg shadow-cyan-500/20
+                active:scale-[0.98] cursor-pointer"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
               </svg>
               Add Staff
             </button>
@@ -148,9 +148,9 @@ export default function StaffPage({ embedded = false }) {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by name or phone…"
-              className="w-full bg-slate-800/60 border border-slate-600/50 rounded-xl pl-10 pr-4 py-3 text-white
-                placeholder-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/50
-                focus:border-orange-500/50 transition-all"
+              className="w-full bg-slate-900/80 border border-slate-700/80 rounded-xl pl-10 pr-4 py-2.5 text-white
+                placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500/50
+                focus:border-cyan-500/50 transition-all"
             />
           </div>
         </div>
@@ -166,10 +166,10 @@ export default function StaffPage({ embedded = false }) {
         )}
 
         {/* ── Table ───────────────────────────────────────────────────── */}
-        <div className="bg-slate-900/60 backdrop-blur-sm border border-slate-700/50 rounded-2xl overflow-hidden">
+        <div className="bg-slate-900/80 backdrop-blur-sm border border-slate-700/60 rounded-2xl overflow-hidden shadow-xl">
           {loading ? (
             <div className="flex items-center justify-center py-20">
-              <div className="w-8 h-8 border-2 border-orange-500 border-t-transparent rounded-full animate-spin" />
+              <div className="w-8 h-8 border-2 border-cyan-500 border-t-transparent rounded-full animate-spin" />
             </div>
           ) : staffs.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-20 text-center px-6">
@@ -186,44 +186,44 @@ export default function StaffPage({ embedded = false }) {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full text-xs sm:text-sm">
                 <thead>
-                  <tr className="border-b border-slate-800 text-slate-400 text-xs font-medium uppercase tracking-wider">
-                    <th className="px-6 py-4 text-left">Staff</th>
-                    <th className="px-6 py-4 text-left">Role</th>
-                    <th className="px-6 py-4 text-left">Phone</th>
-                    <th className="px-6 py-4 text-left hidden lg:table-cell">Added</th>
+                  <tr className="border-b border-slate-800 text-slate-400 text-[10px] sm:text-xs font-bold uppercase tracking-wider bg-slate-950/40">
+                    <th className="px-5 py-3.5 text-left">Staff</th>
+                    <th className="px-5 py-3.5 text-left">Role</th>
+                    <th className="px-5 py-3.5 text-left">Phone</th>
+                    <th className="px-5 py-3.5 text-left hidden lg:table-cell">Added</th>
                     {canEdit(user?.role) && (
-                      <th className="px-6 py-4 text-right">Actions</th>
+                      <th className="px-5 py-3.5 text-right">Actions</th>
                     )}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/80">
                   {staffs.map((c) => (
-                    <tr key={c.id} className="hover:bg-slate-800/30 transition-colors group">
+                    <tr key={c.id} className="hover:bg-slate-800/40 transition-colors group">
                       {/* Name + address */}
-                      <td className="px-6 py-4">
+                      <td className="px-5 py-3.5">
                         <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-full bg-orange-500/10 border border-orange-500/20
+                          <div className="w-9 h-9 rounded-full bg-cyan-500/10 border border-cyan-500/20
                             flex items-center justify-center shrink-0">
-                            <span className="text-orange-400 text-sm font-bold">
+                            <span className="text-cyan-400 text-sm font-bold">
                               {c.name.charAt(0).toUpperCase()}
                             </span>
                           </div>
                           <div className="min-w-0">
-                            <Link to={`/staff/${c.id}`} className="text-white font-medium hover:text-orange-400 transition-colors">
+                            <Link to={`/staff/${c.id}`} className="text-white font-medium hover:text-cyan-400 transition-colors">
                               {c.name}
                             </Link>
                           </div>
                         </div>
                       </td>
 
-                      <td className="px-6 py-4">
-                        <span className="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 capitalize">
+                      <td className="px-5 py-3.5">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 capitalize">
                           {c.role === 'other' && c.role_other_specify ? c.role_other_specify : c.role.replace('_', ' ')}
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-slate-300">
+                      <td className="px-5 py-3.5 text-slate-300 font-mono">
                         {c.phone}
                       </td>
 

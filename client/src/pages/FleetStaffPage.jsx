@@ -1,7 +1,8 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import VehiclesPage from './VehiclesPage';
 import StaffPage from './StaffPage';
+import PageHeader from '../components/ui/PageHeader';
 
 const TABS = [
   { id: 'vehicles', label: 'Vehicles' },
@@ -9,37 +10,31 @@ const TABS = [
 ];
 
 export default function FleetStaffPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const initialTab = searchParams.get('tab') === 'staff' ? 'staff' : 'vehicles';
   const [activeTab, setActiveTab] = useState(initialTab);
-  const mounted = useRef(false);
-
-  useEffect(() => {
-    if (!mounted.current) { mounted.current = true; return; }
-    setSearchParams(activeTab !== 'vehicles' ? { tab: activeTab } : {}, { replace: true });
-  }, [activeTab]);
 
   return (
     <div className="min-h-screen bg-transparent pb-12">
       <div className="fixed top-0 right-0 w-[500px] h-[400px] bg-cyan-500/5 rounded-full blur-3xl pointer-events-none" />
 
-      <div className="max-w-7xl mx-auto px-6 py-8 relative z-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 relative z-10">
         {/* Page Header */}
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold text-white">Fleet & Staff</h1>
-          <p className="text-slate-400 text-sm mt-0.5">Manage your vehicles and operations staff</p>
-        </div>
+        <PageHeader
+          title="Fleet & Staff"
+          subtitle="Manage your transport vehicles, drivers, and operational crew"
+        />
 
         {/* Tab Bar */}
-        <div className="flex items-center gap-1 p-1 bg-slate-900/60 border border-slate-700/50 rounded-2xl mb-6 w-fit">
+        <div className="flex items-center gap-1 p-1 bg-slate-900/80 border border-slate-700/60 rounded-2xl mb-6 w-fit backdrop-blur-md shadow-lg">
           {TABS.map(tab => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`px-5 py-2 rounded-xl text-sm font-semibold transition-all duration-200 ${
+              className={`px-5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all duration-150 cursor-pointer ${
                 activeTab === tab.id
-                  ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/20 shadow-[0_0_12px_rgba(6,182,212,0.15)]'
-                  : 'text-white/50 hover:text-white hover:bg-white/5'
+                  ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 shadow-[0_0_14px_rgba(34,211,238,0.15)]'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/50'
               }`}
             >
               {tab.label}
@@ -47,10 +42,15 @@ export default function FleetStaffPage() {
           ))}
         </div>
 
-        {/* Tab Content */}
-        {activeTab === 'vehicles' && <VehiclesPage embedded />}
-        {activeTab === 'staff' && <StaffPage embedded />}
+        {/* Persistent Tab Panels for Instant Switching */}
+        <div className={activeTab === 'vehicles' ? 'block' : 'hidden'}>
+          <VehiclesPage embedded />
+        </div>
+        <div className={activeTab === 'staff' ? 'block' : 'hidden'}>
+          <StaffPage embedded />
+        </div>
       </div>
     </div>
   );
 }
+

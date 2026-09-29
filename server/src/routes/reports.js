@@ -116,7 +116,13 @@ async function streamExcelResponse(res, filename, columns, rows) {
   }
 }
 // ─── 0. OVERVIEW DASHBOARD SUMMARY ───────────────────────────────────────────────
+let reportsSummaryCache = { data: null, expiresAt: 0 };
+
 router.get('/summary', async (req, res) => {
+  if (reportsSummaryCache.data && Date.now() < reportsSummaryCache.expiresAt) {
+    return res.json(reportsSummaryCache.data);
+  }
+
   try {
     const now = new Date();
     const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -150,25 +156,34 @@ router.get('/summary', async (req, res) => {
       deliveriesWeek,
       activeTrips,
       topRoutes,
-      trendMetricsList
+      past4MonthsMetrics
     ] = await Promise.all([
       prisma.waybill.count({ where: { booking_date: { gte: currentMonthStart } } }),
       prisma.waybill.count({ where: { booking_date: { gte: lastMonthStart, lte: lastMonthEnd } } }),
       getCollectionsMetrics({ startDate: currentMonthStart, endDate: currentMonthEnd, prismaClient: prisma }),
-      getCollectionsMetrics({ startDate: lastMonthStart, endDate: lastMonthEnd, prismaClient: prisma }),
+      getCollectionsMetrics({ startDate: lastMonthStart, endDate: lastMonthEnd, historicalOnly: true, prismaClient: prisma }),
       prisma.waybill.count({ where: { status: { not: 'delivered' } } }),
       prisma.waybill.findMany({
-        take: 100,
+        take: 30,
         orderBy: { booking_date: 'desc' },
-        include: {
-          payment: true,
-          assigned_staff: true,
-          billed_company: { select: { id: true, name: true } }
+        select: {
+          waybill_number: true,
+          booking_date: true,
+          consignor_name: true,
+          consignee_name: true,
+          from_location: true,
+          to_location: true,
+          status: true,
+          payment_mode: true,
+          grand_total: true,
+          payment: { select: { status: true } },
+          assigned_staff: { select: { name: true } }
         }
       }),
       prisma.dailyCollection.findMany({
         where: { date: { gte: currentMonthStart } },
         orderBy: { date: 'desc' },
+        take: 30,
         include: { staff: true, helper: true, vehicle: true }
       }),
       prisma.waybill.count({ where: { status: 'delivered', booking_date: { gte: weekStart } } }),
@@ -180,8 +195,10 @@ router.get('/summary', async (req, res) => {
         orderBy: { _count: { waybill_number: 'desc' } },
         take: 5
       }),
-      Promise.all(trendRanges.map(r => getCollectionsMetrics({ startDate: r.start, endDate: r.end, prismaClient: prisma })))
+      Promise.all(trendRanges.slice(0, 4).map(r => getCollectionsMetrics({ startDate: r.start, endDate: r.end, historicalOnly: true, prismaClient: prisma })))
     ]);
+
+    const trendMetricsList = [...past4MonthsMetrics, collectionsLast, collectionsCurrent];
 
     const collectedCurrent = collectionsCurrent.moneyCollected;
     const spentCurrent = collectionsCurrent.registerSpent;
@@ -229,7 +246,7 @@ router.get('/summary', async (req, res) => {
       status: p.waybill?.status || 'delivered',
     }));
     
-    res.json({
+    const payload = {
       stats: {
         waybills: { value: waybillsCurrent, delta: waybillsLast > 0 ? ((waybillsCurrent - waybillsLast) / waybillsLast) * 100 : 100 },
         collected: { value: collectedCurrent, delta: collectedLast > 0 ? ((collectedCurrent - collectedLast) / collectedLast) * 100 : 100 },
@@ -265,7 +282,10 @@ router.get('/summary', async (req, res) => {
           count: r._count.waybill_number
         }))
       }
-    });
+    };
+
+    reportsSummaryCache = { data: payload, expiresAt: Date.now() + 30000 };
+    res.json(payload);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to generate report summary' });
@@ -1262,16 +1282,37 @@ router.get('/company-billing', async (req, res) => {
           include: { payment: true }
         }
       },
-      orderBy: { name: 'asc' }
+      orderBy: [
+        { is_account: 'desc' },
+        { name: 'asc' }
+      ]
+    });
+
+    // Also fetch all credit and paid waybills in DB for complete coverage
+    const allWaybills = await prisma.waybill.findMany({
+      where: {
+        payment_mode: { in: ['credit', 'paid'] }
+      },
+      include: { payment: true }
     });
 
     const rows = [];
 
     for (const c of companies) {
-      // Deduplicate waybills for company (billed + sent)
+      const compNameNorm = c.name.trim().toLowerCase();
+      // Match waybills by foreign key relations OR by consignor_name
       const waybillsMap = new Map();
-      (c.billed_waybills || []).forEach(wb => waybillsMap.set(wb.id, wb));
-      (c.sent_waybills || []).forEach(wb => waybillsMap.set(wb.id, wb));
+      (c.billed_waybills || []).forEach(wb => {
+        if (wb.payment_mode !== 'topay') waybillsMap.set(wb.id, wb);
+      });
+      (c.sent_waybills || []).forEach(wb => {
+        if (wb.payment_mode !== 'topay') waybillsMap.set(wb.id, wb);
+      });
+      allWaybills.forEach(wb => {
+        if (wb.consignor_name && wb.consignor_name.trim().toLowerCase() === compNameNorm) {
+          waybillsMap.set(wb.id, wb);
+        }
+      });
       const companyWaybills = Array.from(waybillsMap.values());
 
       let billedThisMonth = 0;
@@ -1319,19 +1360,25 @@ router.get('/company-billing', async (req, res) => {
         }
       }
 
-      rows.push({
-        company_id: c.id,
-        company_name: c.name,
-        month: monthLabel,
-        billed: Number(billedThisMonth.toFixed(2)),
-        received: Number(receivedThisMonth.toFixed(2)),
-        outstanding: Number(totalOutstanding.toFixed(2)),
-        current: Number(bucketCurrent.toFixed(2)),
-        days_0_30: Number(bucket0_30.toFixed(2)),
-        days_31_60: Number(bucket31_60.toFixed(2)),
-        days_60_plus: Number(bucket60_plus.toFixed(2)),
-      });
+      // Include all companies that have billing activity or are marked account
+      if (companyWaybills.length > 0 || c.is_account || billedThisMonth > 0 || totalOutstanding > 0) {
+        rows.push({
+          company_id: c.id,
+          company_name: c.name,
+          month: monthLabel,
+          billed: Number(billedThisMonth.toFixed(2)),
+          received: Number(receivedThisMonth.toFixed(2)),
+          outstanding: Number(totalOutstanding.toFixed(2)),
+          current: Number(bucketCurrent.toFixed(2)),
+          days_0_30: Number(bucket0_30.toFixed(2)),
+          days_31_60: Number(bucket31_60.toFixed(2)),
+          days_60_plus: Number(bucket60_plus.toFixed(2)),
+        });
+      }
     }
+
+    // Sort by billed desc, outstanding desc, name asc
+    rows.sort((a, b) => (b.billed - a.billed) || (b.outstanding - a.outstanding) || a.company_name.localeCompare(b.company_name));
 
     if (req.query.format === 'csv') {
       res.setHeader('Content-Type', 'text/csv');
