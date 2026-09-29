@@ -495,7 +495,7 @@ export default function ReportsPage() {
             {/* Billing Data Table */}
             <div className="bg-black/40 backdrop-blur-md rounded-2xl border border-white/10 shadow-xl overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse">
+                <table className="w-full min-w-[850px] text-left text-xs border-collapse">
                   <thead>
                     <tr className="border-b border-white/10 text-white/50 uppercase text-[10px] font-bold bg-white/5">
                       <th className="px-4 py-3.5">Company</th>
@@ -518,39 +518,53 @@ export default function ReportsPage() {
                           Loading billing report...
                         </td>
                       </tr>
-                    ) : !billingData?.rows || billingData.rows.length === 0 ? (
-                      <tr>
-                        <td colSpan={10} className="px-4 py-12 text-center text-slate-400">
-                          No account company billing data found for this period.
-                        </td>
-                      </tr>
-                    ) : (
-                      billingData.rows
-                        .filter((r) => !searchTerm || r.company_name.toLowerCase().includes(searchTerm.toLowerCase()))
-                        .map((r) => (
-                          <tr key={r.company_id} className="hover:bg-white/5 transition-colors">
-                            <td className="px-4 py-3.5 font-bold text-white">{r.company_name}</td>
-                            <td className="px-4 py-3.5 text-slate-400">{r.month}</td>
-                            <td className="px-4 py-3.5 text-right text-slate-200">{INR(r.billed)}</td>
-                            <td className="px-4 py-3.5 text-right text-emerald-400 font-medium">{INR(r.received)}</td>
-                            <td className={`px-4 py-3.5 text-right font-bold ${r.outstanding > 0 ? 'text-amber-400' : 'text-slate-400'}`}>
-                              {INR(r.outstanding)}
-                            </td>
-                            <td className="px-4 py-3.5 text-right text-slate-300">{INR(r.current)}</td>
-                            <td className="px-4 py-3.5 text-right text-amber-300">{INR(r.days_0_30)}</td>
-                            <td className="px-4 py-3.5 text-right text-orange-400">{INR(r.days_31_60)}</td>
-                            <td className="px-4 py-3.5 text-right text-red-400 font-semibold">{INR(r.days_60_plus)}</td>
-                            <td className="px-4 py-3.5 text-center">
-                              <button
-                                onClick={() => navigate(`/reports/companies/${r.company_id}`)}
-                                className="text-[11px] bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
-                              >
-                                Statement
-                              </button>
+                    ) : (() => {
+                      const search = (searchTerm || '').trim().toLowerCase();
+                      const rows = (billingData?.rows || []).filter((r) =>
+                        !search || r.company_name.toLowerCase().includes(search)
+                      );
+                      if (rows.length === 0) {
+                        return (
+                          <tr>
+                            <td colSpan={10} className="px-4 py-12 text-center text-slate-400">
+                              {search
+                                ? `No companies matching "${searchTerm}"`
+                                : 'No account company billing data found for this period.'}
                             </td>
                           </tr>
-                        ))
-                    )}
+                        );
+                      }
+                      return rows.map((r) => (
+                        <tr key={r.company_id} className="hover:bg-white/5 transition-colors">
+                          <td className="px-4 py-3.5 font-bold text-white">
+                            <button
+                              onClick={() => navigate(`/reports/companies/${r.company_id}`)}
+                              className="hover:text-cyan-400 hover:underline text-left cursor-pointer transition-colors"
+                            >
+                              {r.company_name}
+                            </button>
+                          </td>
+                          <td className="px-4 py-3.5 text-slate-400">{r.month}</td>
+                          <td className="px-4 py-3.5 text-right text-slate-200">{INR(r.billed)}</td>
+                          <td className="px-4 py-3.5 text-right text-emerald-400 font-medium">{INR(r.received)}</td>
+                          <td className={`px-4 py-3.5 text-right font-bold ${r.outstanding > 0 ? 'text-amber-400' : 'text-slate-400'}`}>
+                            {INR(r.outstanding)}
+                          </td>
+                          <td className="px-4 py-3.5 text-right text-slate-300">{INR(r.current)}</td>
+                          <td className="px-4 py-3.5 text-right text-amber-300">{INR(r.days_0_30)}</td>
+                          <td className="px-4 py-3.5 text-right text-orange-400">{INR(r.days_31_60)}</td>
+                          <td className="px-4 py-3.5 text-right text-red-400 font-semibold">{INR(r.days_60_plus)}</td>
+                          <td className="px-4 py-3.5 text-center">
+                            <button
+                              onClick={() => navigate(`/reports/companies/${r.company_id}`)}
+                              className="text-[11px] bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                            >
+                              Statement
+                            </button>
+                          </td>
+                        </tr>
+                      ));
+                    })()}
                   </tbody>
                 </table>
               </div>

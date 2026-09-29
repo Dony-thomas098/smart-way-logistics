@@ -298,7 +298,7 @@ async function syncTripWithDailyCollection(tx, tripId, userId = null) {
 // unassigned = waybills not yet on any trip (stop_item === null)
 // draftTrips  = trips in draft or open status
 
-router.get('/badge-counts', requireRole('admin', 'staff'), async (req, res) => {
+router.get('/badge-counts', requireRole('admin', 'staff', 'accountant', 'viewer'), async (req, res) => {
   try {
     const [unassigned, draftTrips] = await Promise.all([
       prisma.waybill.count({ where: { stop_item: null, status: { not: 'delivered' } } }),

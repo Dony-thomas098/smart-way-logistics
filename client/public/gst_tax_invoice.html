@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GST Tax Invoice - Smart Way Logistics</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=DM+Serif+Display:ital@0;1&display=swap');
+
+    :root {
+      --deep-green: #1f5c4a;
+      --mint: #d8ebe2;
+      --gold: #f4b942;
+      --ink: #1c2321;
+      --border: #b8d4c8;
+      --bg-light: #f6faf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+      color: var(--ink);
+      background-color: #f1f5f3;
+      padding: 24px 16px;
+      line-height: 1.45;
+    }
+
+    .mono {
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum";
+    }
+
+    /* ─── Screen Action Bar ─── */
+    .no-print-bar {
+      max-width: 920px;
+      margin: 0 auto 20px auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #141d2f;
+      padding: 12px 20px;
+      border-radius: 12px;
+      color: #ffffff;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+    }
+
+    .btn-print {
+      background: linear-gradient(135deg, #1f5c4a, #164336);
+      color: #ffffff;
+      border: 1px solid #388e75;
+      padding: 9px 20px;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+    }
+
+    .btn-print:hover {
+      background: #164336;
+      box-shadow: 0 4px 12px rgba(31, 92, 74, 0.4);
+    }
+
+    /* ─── Main Invoice Sheet ─── */
+    .invoice-sheet {
+      max-width: 920px;
+      margin: 0 auto;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 28px;
+      background: #ffffff;
+      box-shadow: 0 15px 35px rgba(0, 0, 0, 0.06);
+    }
+
+    /* ─── 1. Header ─── */
+    .inv-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 2.5px solid var(--deep-green);
+      padding-bottom: 18px;
+      margin-bottom: 18px;
+    }
+
+    .brand-left h1 {
+      font-size: 26px;
+      font-weight: 900;
+      color: var(--deep-green);
+      margin-bottom: 2px;
+      letter-spacing: 0.5px;
+    }
+
+    .brand-tagline {
+      font-size: 11px;
+      font-weight: 700;
+      color: #4a665d;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .title-center {
+      text-align: center;
+    }
+
+    .doc-title {
+      font-family: 'DM Serif Display', serif;
+      font-size: 30px;
+      color: var(--deep-green);
+      line-height: 1;
+    }
+
+    .inv-number {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--ink);
+      margin-top: 4px;
+    }
+
+    .tag-recipient {
+      display: inline-block;
+      background: var(--mint);
+      color: var(--deep-green);
+      font-size: 9px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-top: 5px;
+      border: 1px solid var(--border);
+    }
+
+    .amount-due-card {
+      background: linear-gradient(135deg, var(--deep-green), #143d31);
+      color: #ffffff;
+      padding: 12px 20px;
+      border-radius: 10px;
+      text-align: right;
+      min-width: 190px;
+      box-shadow: 0 4px 14px rgba(31, 92, 74, 0.2);
+    }
+
+    .due-card-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--mint);
+    }
+
+    .due-card-val {
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--gold);
+      margin: 2px 0;
+    }
+
+    .due-card-date {
+      font-size: 10.5px;
+      color: #e2f0e9;
+    }
+
+    /* ─── 2. Three Columns Info Section ─── */
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 16px;
+      background: var(--bg-light);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      margin-bottom: 18px;
+      font-size: 11.5px;
+    }
+
+    .info-col-title {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--deep-green);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .info-line {
+      margin-bottom: 3px;
+    }
+
+    .info-label {
+      font-weight: 600;
+      color: #586e66;
+    }
+
+    /* ─── 3. Items Table ─── */
+    .items-table-wrapper {
+      overflow-x: auto;
+      margin-bottom: 18px;
+    }
+
+    .items-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+    }
+
+    .items-table thead {
+      display: table-header-group;
+    }
+
+    .items-table tr {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .items-table th {
+      background: var(--deep-green);
+      color: #ffffff;
+      padding: 8px 10px;
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border: 1px solid var(--deep-green);
+    }
+
+    .items-table td {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    .items-table tbody tr:nth-child(even) {
+      background-color: var(--bg-light);
+    }
+
+    .text-right {
+      text-align: right;
+    }
+
+    .text-center {
+      text-align: center;
+    }
+
+    .route-sub {
+      font-size: 10px;
+      color: var(--deep-green);
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    /* ─── 4. Tax Breakdown & Totals ─── */
+    .bottom-summary-grid {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    .tax-sac-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 10.5px;
+      margin-bottom: 10px;
+    }
+
+    .tax-sac-table th {
+      background: var(--mint);
+      color: var(--deep-green);
+      font-weight: 800;
+      padding: 5px 6px;
+      border: 1px solid var(--border);
+      text-transform: uppercase;
+      font-size: 9.5px;
+    }
+
+    .tax-sac-table td {
+      padding: 5px 6px;
+      border: 1px solid var(--border);
+    }
+
+    .words-card {
+      background: var(--bg-light);
+      border: 1px dashed var(--deep-green);
+      border-radius: 6px;
+      padding: 10px;
+      font-size: 11px;
+    }
+
+    .words-label {
+      font-size: 9.5px;
+      font-weight: 800;
+      color: var(--deep-green);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 3px;
+    }
+
+    .words-val {
+      font-weight: 700;
+      color: var(--ink);
+      font-style: italic;
+    }
+
+    .totals-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .totals-table td {
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .row-grand-total {
+      background: var(--mint);
+      font-weight: 900;
+      font-size: 14px;
+    }
+
+    .row-grand-total td {
+      border-top: 2px solid var(--deep-green);
+      border-bottom: 2px solid var(--deep-green);
+      color: var(--deep-green);
+    }
+
+    /* ─── 5. Footer & Signatory ─── */
+    .inv-footer-grid {
+      display: grid;
+      grid-template-columns: 100px 1.2fr 1fr;
+      gap: 14px;
+      border-top: 1.5px solid var(--deep-green);
+      padding-top: 14px;
+      font-size: 10.5px;
+      align-items: flex-end;
+    }
+
+    .qr-box {
+      border: 1px solid var(--border);
+      padding: 6px;
+      border-radius: 6px;
+      text-align: center;
+      background: #ffffff;
+    }
+
+    .qr-label {
+      font-size: 8.5px;
+      font-weight: 800;
+      color: var(--deep-green);
+      margin-top: 4px;
+    }
+
+    .bank-details-box {
+      background: var(--bg-light);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 10.5px;
+    }
+
+    .bank-title {
+      font-weight: 800;
+      color: var(--deep-green);
+      font-size: 9.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+
+    .terms-box {
+      font-size: 9px;
+      color: #586e66;
+      line-height: 1.4;
+    }
+
+    .terms-title {
+      font-weight: 800;
+      color: var(--ink);
+      margin-bottom: 2px;
+    }
+
+    .signatory-box {
+      text-align: right;
+    }
+
+    .signatory-space {
+      height: 38px;
+    }
+
+    .signatory-line {
+      border-top: 1px solid var(--ink);
+      display: inline-block;
+      min-width: 140px;
+      padding-top: 3px;
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--deep-green);
+    }
+
+    /* ─── Print & Responsive Styles ─── */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 12mm 10mm 12mm 10mm !important;
+      }
+
+      html,
+      body {
+        background: white !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      .no-print-bar {
+        display: none !important;
+      }
+
+      .invoice-sheet {
+        border: none !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        max-width: 100% !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .inv-header {
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .amount-due-card {
+        text-align: left;
+        width: 100%;
+      }
+
+      .info-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .bottom-summary-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .inv-footer-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Action Bar (Screen view) -->
+  <div class="no-print-bar">
+    <div>
+      <strong style="font-size:14px; color:#38d399;">Smart Way Logistics · Standard GST Tax Invoice</strong>
+      <div style="font-size:11px; color:#94a3b8;">A4 Portrait Print &amp; PDF Template</div>
+    </div>
+    <button class="btn-print" onclick="window.print()">
+      <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round"
+          d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+      </svg>
+      Print Invoice / Save PDF
+    </button>
+  </div>
+
+  <div class="invoice-sheet">
+    <!-- 1. Header -->
+    <div class="inv-header">
+      <div class="brand-left">
+        <h1>Smart Way Logistics</h1>
+        <div class="brand-tagline">Express Cargo &amp; Parcel Logistics Services</div>
+      </div>
+
+      <div class="title-center">
+        <h2 class="doc-title">Invoice</h2>
+        <div class="inv-number">SWL-INV-2026-089</div>
+      </div>
+
+      <div class="amount-due-card">
+        <div class="due-card-label">Amount Due</div>
+        <div class="due-card-val mono">₹714.00</div>
+        <div class="due-card-date">Due by: <strong>15 Oct 2026</strong></div>
+      </div>
+    </div>
+
+    <!-- 2. Three Columns Info Section -->
+    <div class="info-grid">
+      <!-- From -->
+      <div>
+        <div class="info-col-title">Details of Supplier (From)</div>
+        <div class="info-line"><strong>Smart Way Logistics</strong></div>
+        <div class="info-line" style="color:#4a665d; font-size:11px;">Door No. 12/450-B, NH-66 By-pass, Palarivattom,
+          Kochi, Ernakulam, Kerala - 682025</div>
+        <div class="info-line" style="margin-top:4px;"><span class="info-label">GSTIN:</span>
+          <strong>32AAACS9821F1ZX</strong></div>
+        <div class="info-line"><span class="info-label">PAN:</span> <strong>AAACS9821F</strong></div>
+        <div class="info-line"><span class="info-label">Ph:</span> +91 98470 12345 / 0484 2345678</div>
+        <div class="info-line"><span class="info-label">Email:</span> billing@smartwaylogistics.in</div>
+      </div>
+
+      <!-- Billed To -->
+      <div>
+        <div class="info-col-title">Billed To (Recipient)</div>
+        <div class="info-line"><strong>SPEED A WAY PVT LTD</strong></div>
+        <div class="info-line" style="color:#4a665d; font-size:11px;">Building 40, Industrial Estate, Kalamassery,
+          Ernakulam, Kerala - 683104</div>
+        <div class="info-line" style="margin-top:4px;"><span class="info-label">GSTIN/UIN:</span>
+          <strong>32AAHCS0229F1ZT</strong></div>
+        <div class="info-line"><span class="info-label">State:</span> Kerala (State Code: <strong>32</strong>)</div>
+      </div>
+
+      <!-- Invoice Details -->
+      <div>
+        <div class="info-col-title">Invoice Details</div>
+        <div class="info-line"><span class="info-label">Invoice No:</span> <strong
+            class="mono">SWL-INV-2026-089</strong></div>
+        <div class="info-line"><span class="info-label">Invoice Date:</span> <strong>29 Sep 2026</strong></div>
+        <div class="info-line"><span class="info-label">Payment Due:</span> <strong>15 Oct 2026</strong></div>
+        <div class="info-line"><span class="info-label">Place of Supply:</span> Kerala (32)</div>
+        <div class="info-line"><span class="info-label">Reverse Charge:</span> No</div>
+      </div>
+    </div>
+
+    <!-- 3. Items Table -->
+    <div class="items-table-wrapper">
+      <table class="items-table">
+        <thead>
+          <tr>
+            <th style="width:40px;" class="text-center">S.No</th>
+            <th style="width:130px;">Consignment No</th>
+            <th>Description of Services</th>
+            <th style="width:90px;" class="text-right">Weight (kg)</th>
+            <th style="width:110px;" class="text-right">Charges (₹)</th>
+            <th style="width:110px;" class="text-right">Total (₹)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="text-center mono">1</td>
+            <td style="font-weight:800;" class="mono">SWL530</td>
+            <td>
+              <div>Automobile Spare Parts</div>
+              <div style="font-size:10px; color:var(--deep-green); font-weight:800; margin-top:2px;">Pkg: 2 Cardboard boxes</div>
+            </td>
+            <td class="text-right mono">12.50</td>
+            <td class="text-right mono">₹170.00</td>
+            <td class="text-right mono" style="font-weight:800;">₹170.00</td>
+          </tr>
+          <tr>
+            <td class="text-center mono">2</td>
+            <td style="font-weight:800;" class="mono">SWL527</td>
+            <td>
+              <div>Engine Components &amp; Filters</div>
+              <div style="font-size:10px; color:var(--deep-green); font-weight:800; margin-top:2px;">Pkg: 3 Boxes</div>
+            </td>
+            <td class="text-right mono">20.00</td>
+            <td class="text-right mono">₹255.00</td>
+            <td class="text-right mono" style="font-weight:800;">₹255.00</td>
+          </tr>
+          <tr>
+            <td class="text-center mono">3</td>
+            <td style="font-weight:800;" class="mono">SWL526</td>
+            <td>
+              <div>Lube Oil &amp; Accessories</div>
+              <div style="font-size:10px; color:var(--deep-green); font-weight:800; margin-top:2px;">Pkg: 1 Box</div>
+            </td>
+            <td class="text-right mono">8.50</td>
+            <td class="text-right mono">₹85.00</td>
+            <td class="text-right mono" style="font-weight:800;">₹85.00</td>
+          </tr>
+          <tr>
+            <td class="text-center mono">4</td>
+            <td style="font-weight:800;" class="mono">SWL522</td>
+            <td>
+              <div>Commercial Vehicle Gaskets</div>
+              <div style="font-size:10px; color:var(--deep-green); font-weight:800; margin-top:2px;">Pkg: 2 Boxes</div>
+            </td>
+            <td class="text-right mono">15.00</td>
+            <td class="text-right mono">₹170.00</td>
+            <td class="text-right mono" style="font-weight:800;">₹170.00</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 4. Tax Breakdown & Totals -->
+    <div class="bottom-summary-grid">
+      <!-- Left: SAC Tax Summary Table & Amount in Words -->
+      <div>
+        <div
+          style="font-size:10px; font-weight:800; color:var(--deep-green); text-transform:uppercase; margin-bottom:4px;">
+          Tax Breakdown by SAC Code (996511 - Freight Transport)
+        </div>
+        <table class="tax-sac-table">
+          <thead>
+            <tr>
+              <th>SAC Code</th>
+              <th class="text-right">Taxable Value</th>
+              <th class="text-right">CGST</th>
+              <th class="text-right">SGST</th>
+              <th class="text-right">Total Tax</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="mono" style="font-weight:700;">996511</td>
+              <td class="text-right mono">₹680.00</td>
+              <td class="text-right mono">₹17.00 <span style="font-size:8.5px; color:#586e66;">(2.5%)</span></td>
+              <td class="text-right mono">₹17.00 <span style="font-size:8.5px; color:#586e66;">(2.5%)</span></td>
+              <td class="text-right mono" style="font-weight:700;">₹34.00</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <!-- Amount in Words -->
+        <div class="words-card">
+          <div class="words-label">Amount in Words (INR)</div>
+          <div class="words-val">Six Hundred Eighty Rupees Only</div>
+        </div>
+      </div>
+
+      <!-- Right: Totals Breakdown Table -->
+      <div>
+        <table class="totals-table">
+          <tbody>
+            <tr>
+              <td>Subtotal Charges</td>
+              <td class="text-right mono" style="font-weight:700;">₹680.00</td>
+            </tr>
+            <tr class="row-grand-total">
+              <td>Grand Total</td>
+              <td class="text-right mono">₹680.00</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 5. Footer Row (QR Code, Bank Details, Terms & Signatory) -->
+    <div class="inv-footer-grid">
+      <!-- QR Code -->
+      <div class="qr-box">
+        <svg width="68" height="68" viewBox="0 0 100 100" fill="none">
+          <rect width="100" height="100" fill="white" />
+          <path
+            d="M10 10h30v30H10zM15 15v20h20V15zM20 20h10v10H20zM60 10h30v30H60zM65 15v20h20V15zM70 20h10v10H70zM10 60h30v30H10zM15 65v20h20V65zM20 70h10v10H20z"
+            fill="#1f5c4a" />
+          <path
+            d="M45 10h10v10H45zM45 30h10v20H45zM60 45h10v10H60zM75 45h15v10H75zM45 60h10v30H45zM60 60h30v10H60zM75 75h15v15H75zM60 80h10v10H60z"
+            fill="#1c2321" />
+        </svg>
+        <div class="qr-label">UPI Pay QR</div>
+      </div>
+
+      <!-- Bank Details & Terms -->
+      <div>
+        <div class="bank-details-box">
+          <div class="bank-title">Bank Details for NEFT / RTGS / UPI</div>
+          <div>Account Name: <strong>Smart Way Logistics</strong></div>
+          <div>Bank: <strong>HDFC Bank Ltd</strong> | A/c No: <strong class="mono">50200089214730</strong></div>
+          <div>IFSC: <strong class="mono">HDFC0001245</strong> | Branch: Palarivattom Branch, Kochi</div>
+          <div>UPI ID: <strong class="mono">smartwaylogistics@hdfcbank</strong></div>
+        </div>
+      </div>
+
+      <!-- Signatory -->
+      <div class="signatory-box">
+        <div style="font-size:10px; font-weight:800; color:var(--deep-green);">For Smart Way Logistics</div>
+        <div class="signatory-space"></div>
+        <div class="signatory-line">Authorised Signatory</div>
+      </div>
+    </div>
+  </div>
+
+</body>
+
+</html>

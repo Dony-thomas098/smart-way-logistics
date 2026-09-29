@@ -99,7 +99,11 @@ export default function CompaniesPage() {
             <tbody className="divide-y divide-white/5">
               {filtered.map(c => (
                 <tr key={c.id} className="hover:bg-white/5">
-                  <td className="px-6 py-4 font-medium text-white">{c.name}</td>
+                  <td className="px-6 py-4 font-medium text-white">
+                    <a href={`/reports/companies/${c.id}`} className="hover:text-cyan-400 hover:underline transition-colors">
+                      {c.name}
+                    </a>
+                  </td>
                   <td className="px-6 py-4">{c.district || '—'}</td>
                   <td className="px-6 py-4">{c.phone || '—'}</td>
                   <td className="px-6 py-4 text-right">

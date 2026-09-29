@@ -252,7 +252,7 @@ router.get('/summary', async (req, res) => {
         payment_status: w.payment?.status || 'pending',
         payment_mode: w.payment_mode,
         freight: Number(w.grand_total),
-        staff: w.assigned_staff.map(s => s.name).join(', ') || 'Unassigned'
+        staff: Array.isArray(w.assigned_staff) ? (w.assigned_staff.map(s => s.name).join(', ') || 'Unassigned') : 'Unassigned'
       })),
       collections: collectionsFormatted,
       paidWaybills: paidWaybillsList,
@@ -1254,14 +1254,6 @@ router.get('/company-billing', async (req, res) => {
 
   try {
     const companies = await prisma.company.findMany({
-      where: {
-        OR: [
-          { is_account: true },
-          { billed_waybills: { some: {} } },
-          { sent_waybills: { some: {} } },
-          { received_waybills: { some: {} } }
-        ]
-      },
       include: {
         billed_waybills: {
           include: { payment: true }
