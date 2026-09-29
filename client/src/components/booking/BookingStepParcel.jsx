@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Package, CreditCard, FileText, ChevronDown, Plus, Trash2 } from 'lucide-react';
+import { Package, CreditCard, FileText, ChevronDown, Plus, Trash2, X } from 'lucide-react';
 import Card from '../ui/Card';
 import Field from '../ui/Field';
 import { calcGrandTotal } from './bookingPayload';
@@ -56,14 +56,52 @@ export default function BookingStepParcel({ form, onChange, errors = {} }) {
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Field label="No. of Packages" required error={errors.no_of_packages}>
-            <input
-              type="number"
-              min="1"
-              name="no_of_packages"
-              value={form.no_of_packages || '1'}
-              onChange={(e) => onChange('no_of_packages', e.target.value)}
-              className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-4 py-2.5 text-sm text-[#EEF2F7] font-mono focus:outline-none focus:border-[#22D3EE]/50 transition-all"
-            />
+            <div className="relative">
+              <input
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                name="no_of_packages"
+                placeholder="Enter count (e.g. 5)"
+                value={form.no_of_packages !== undefined && form.no_of_packages !== null ? form.no_of_packages : ''}
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => {
+                  const cleaned = e.target.value.replace(/[^0-9]/g, '');
+                  onChange('no_of_packages', cleaned);
+                }}
+                className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-4 py-2.5 pr-9 text-sm text-[#EEF2F7] font-mono focus:outline-none focus:border-[#22D3EE]/50 transition-all placeholder-[#5C6B87]"
+              />
+              {form.no_of_packages ? (
+                <button
+                  type="button"
+                  onClick={() => onChange('no_of_packages', '')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#5C6B87] hover:text-[#EEF2F7] p-1 rounded-md transition-colors"
+                  title="Clear count"
+                  aria-label="Clear package count"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              ) : null}
+            </div>
+
+            {/* Quick Count Selection for Phones and Tablets */}
+            <div className="flex items-center gap-1.5 mt-2 overflow-x-auto pb-1 lg:hidden">
+              <span className="text-[11px] text-[#5C6B87] mr-1 select-none whitespace-nowrap">Quick:</span>
+              {['1', '2', '5', '10', '20', '50'].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => onChange('no_of_packages', preset)}
+                  className={`px-2.5 py-0.5 text-xs font-mono rounded-lg border transition-all shrink-0 ${
+                    form.no_of_packages === preset
+                      ? 'bg-[#22D3EE]/20 border-[#22D3EE] text-[#22D3EE] font-bold shadow-[0_0_10px_rgba(34,211,238,0.15)]'
+                      : 'bg-[#0B101B] border-[#1E2A42] text-[#8B9BB4] hover:text-[#EEF2F7] hover:border-[#5C6B87]'
+                  }`}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
           </Field>
 
           <Field label="Package Type" required error={errors.package_type}>

@@ -209,6 +209,28 @@ router.post('/', requireRole('admin', 'staff'), [
         paymentData.payment_method = null;
       }
 
+      // Validate uniqueness of invoice_number if provided
+      if (invoice_number && invoice_number.trim()) {
+        const invNumbers = invoice_number.split(',').map(s => s.trim()).filter(Boolean);
+        for (const inv of invNumbers) {
+          const existingInv = await tx.waybill.findFirst({
+            where: {
+              invoice_number: { contains: inv, mode: 'insensitive' },
+            },
+            select: { id: true, waybill_number: true, invoice_number: true },
+          });
+          if (existingInv) {
+            const splitExisting = (existingInv.invoice_number || '').split(',').map(s => s.trim().toLowerCase());
+            if (splitExisting.includes(inv.toLowerCase())) {
+              throw Object.assign(
+                new Error(`Invoice number "${inv}" is already registered on Waybill #${existingInv.waybill_number}. Invoice numbers must be unique.`),
+                { code: 'INVOICE_EXISTS' }
+              );
+            }
+          }
+        }
+      }
+
       const waybill_number = await nextWaybillNumber(tx);
       return tx.waybill.create({
         data: {
@@ -254,7 +276,7 @@ router.post('/', requireRole('admin', 'staff'), [
     await logActivity(req, 'waybill', 'CREATE', waybill.id, `Created waybill ${waybill.waybill_number} from ${waybill.from_location} to ${waybill.to_location}`);
     return res.status(201).json({ message: 'Waybill created', waybill: mapWaybillResponse(waybill) });
   } catch (err) {
-    if (err.code === 'NOT_FOUND' || err.code === 'ACCOUNT_REQUIRED') {
+    if (err.code === 'NOT_FOUND' || err.code === 'ACCOUNT_REQUIRED' || err.code === 'INVOICE_EXISTS') {
       return res.status(400).json({ error: err.message });
     }
     console.error('[waybills:create]', err);
@@ -265,16 +287,25 @@ router.post('/', requireRole('admin', 'staff'), [
 // ─── GET /api/waybills ────────────────────────────────────────────────────────
 
 router.get('/', async (req, res) => {
-  const { search, status, staffId, startDate, endDate, eway_missing, payment_mode, billed_company_id } = req.query;
+  const { search, status, staffId, startDate, endDate, eway_missing, payment_mode, billed_company_id, invoice_number } = req.query;
   try {
     const where = {};
-    if (search) where.OR = [
-      { waybill_number: { contains: search, mode: 'insensitive' } },
-      { consignee_name: { contains: search, mode: 'insensitive' } },
-      { consignor_name: { contains: search, mode: 'insensitive' } },
-      { invoice_number: { contains: search, mode: 'insensitive' } },
-      { eway_bill_number: { contains: search, mode: 'insensitive' } },
-    ];
+    if (invoice_number && invoice_number.trim()) {
+      where.invoice_number = { contains: invoice_number.trim(), mode: 'insensitive' };
+    }
+    if (search && search.trim()) {
+      const s = search.trim();
+      where.OR = [
+        { waybill_number: { contains: s, mode: 'insensitive' } },
+        { consignee_name: { contains: s, mode: 'insensitive' } },
+        { consignor_name: { contains: s, mode: 'insensitive' } },
+        { invoice_number: { contains: s, mode: 'insensitive' } },
+        { eway_bill_number: { contains: s, mode: 'insensitive' } },
+        { consignee_mobile: { contains: s, mode: 'insensitive' } },
+        { from_location: { contains: s, mode: 'insensitive' } },
+        { to_location: { contains: s, mode: 'insensitive' } },
+      ];
+    }
     if (status === 'in_transit') {
       where.status = { in: ['loaded', 'in_transit', 'arrived', 'out_for_delivery'] };
     } else if (status) {
@@ -389,6 +420,28 @@ router.put('/:id', requireRole('admin', 'staff'), async (req, res) => {
       payment_status, payment_due_date, payment_paid_date, payment_method,
       sender_company_id, receiver_company_id, billed_company_id,
       consignor_name, consignor_contact, consignor_address, consignor_gst, assigned_staff_ids } = req.body;
+
+    // Validate uniqueness of invoice_number if provided / changed
+    if (invoice_number && invoice_number.trim()) {
+      const invNumbers = invoice_number.split(',').map(s => s.trim()).filter(Boolean);
+      for (const inv of invNumbers) {
+        const existingInv = await prisma.waybill.findFirst({
+          where: {
+            id: { not: targetId },
+            invoice_number: { contains: inv, mode: 'insensitive' },
+          },
+          select: { id: true, waybill_number: true, invoice_number: true },
+        });
+        if (existingInv) {
+          const splitExisting = (existingInv.invoice_number || '').split(',').map(s => s.trim().toLowerCase());
+          if (splitExisting.includes(inv.toLowerCase())) {
+            return res.status(400).json({
+              error: `Invoice number "${inv}" is already registered on Waybill #${existingInv.waybill_number}. Invoice numbers must be unique.`
+            });
+          }
+        }
+      }
+    }
 
     // Do not allow changing charges or mode after the payment is paid (unless admin)
     if (existing.payment?.status === 'paid' && req.user.role !== 'admin') {

@@ -164,9 +164,13 @@ router.get('/search', async (req, res) => {
       where: {
         OR: [
           { waybill_number: { contains: queryStr, mode: 'insensitive' } },
+          { invoice_number: { contains: queryStr, mode: 'insensitive' } },
+          { eway_bill_number: { contains: queryStr, mode: 'insensitive' } },
           { consignee_mobile: { contains: queryStr, mode: 'insensitive' } },
           { consignee_name: { contains: queryStr, mode: 'insensitive' } },
           { consignor_name: { contains: queryStr, mode: 'insensitive' } },
+          { from_location: { contains: queryStr, mode: 'insensitive' } },
+          { to_location: { contains: queryStr, mode: 'insensitive' } },
         ]
       },
       take: 8,
@@ -176,6 +180,7 @@ router.get('/search', async (req, res) => {
     const results = waybills.map(wb => ({
       id: wb.id,
       waybill_number: wb.waybill_number,
+      invoice_number: wb.invoice_number,
       consignee_name: wb.consignee_name,
       consignee_mobile: wb.consignee_mobile,
       from_location: wb.from_location,

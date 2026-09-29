@@ -72,6 +72,15 @@ export default function ShipmentCard({ waybill }) {
             {waybill.no_of_packages} {waybill.package_type || 'Pkgs'}
           </span>
 
+          {waybill.invoice_number && (
+            <span
+              className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-[#A78BFA]/15 text-[#A78BFA] border border-[#A78BFA]/30 truncate max-w-[130px]"
+              title={`Invoice Number: ${waybill.invoice_number}`}
+            >
+              Inv: #{waybill.invoice_number}
+            </span>
+          )}
+
           {waybill.eway_bill_required && !waybill.eway_bill_number && (
             <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-[#F87171]/15 text-[#F87171] border border-[#F87171]/30">
               No E-Way

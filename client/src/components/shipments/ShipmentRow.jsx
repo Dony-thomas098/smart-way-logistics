@@ -27,10 +27,18 @@ export default function ShipmentRow({ waybill }) {
         <Link
           to={`/waybills/${waybill.id}`}
           onClick={handleClick}
-          className="text-[#EEF2F7] hover:text-[#22D3EE] transition-colors whitespace-nowrap"
+          className="text-[#EEF2F7] hover:text-[#22D3EE] transition-colors whitespace-nowrap block"
         >
           {waybill.waybill_number}
         </Link>
+        {waybill.invoice_number && (
+          <span
+            className="inline-block mt-0.5 px-1 py-0.2 text-[9px] font-mono font-semibold rounded bg-[#A78BFA]/15 text-[#A78BFA] border border-[#A78BFA]/30 whitespace-nowrap max-w-[120px] truncate"
+            title={`Invoice: ${waybill.invoice_number}`}
+          >
+            Inv: #{waybill.invoice_number}
+          </span>
+        )}
         {waybill.eway_bill_required && !waybill.eway_bill_number && (
           <span className="block mt-0.5 text-[9px] font-bold uppercase text-[#F87171] whitespace-nowrap">
             No E-Way
