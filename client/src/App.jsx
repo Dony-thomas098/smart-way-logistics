@@ -123,6 +123,22 @@ export default function App() {
                   </ProtectedRoute>
                 }
               />
+              <Route
+                path="/companies/:companyId"
+                element={
+                  <ProtectedRoute roles={getNavRoles('companies')}>
+                    <CompanyStatementPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/companies/:companyId/statement"
+                element={
+                  <ProtectedRoute roles={getNavRoles('companies')}>
+                    <CompanyStatementPage />
+                  </ProtectedRoute>
+                }
+              />
 
               {/* Operations */}
               <Route

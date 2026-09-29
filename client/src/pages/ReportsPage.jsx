@@ -1,8 +1,22 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft } from 'lucide-react';
+import {
+  ChevronLeft,
+  FileText,
+  Receipt,
+  Package,
+  CreditCard,
+  X,
+  Building2,
+  ExternalLink,
+  ChevronRight,
+  CheckCircle2,
+  AlertCircle,
+  ArrowUpRight
+} from 'lucide-react';
 import { AreaChart, Area, Tooltip, ResponsiveContainer } from 'recharts';
 import { getReportsSummary, getCompanyBillingReport } from '../api/reportsApi';
+import { getCompanies } from '../api/companiesApi';
 
 const INR = (amount) => '₹' + Number(amount || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 
@@ -10,6 +24,8 @@ export default function ReportsPage() {
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [billingData, setBillingData] = useState(null);
+  const [companies, setCompanies] = useState([]);
+  const [selectedAudit, setSelectedAudit] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -17,7 +33,7 @@ export default function ReportsPage() {
     async function loadData() {
       try {
         setLoading(true);
-        const [summaryRes, billingRes] = await Promise.all([
+        const [summaryRes, billingRes, companiesRes] = await Promise.all([
           getReportsSummary().catch(err => {
             console.error('Failed to load summary:', err);
             return null;
@@ -28,6 +44,10 @@ export default function ReportsPage() {
           }).catch(err => {
             console.error('Failed to load billing report:', err);
             return null;
+          }),
+          getCompanies().catch(err => {
+            console.error('Failed to load companies:', err);
+            return [];
           })
         ]);
 
@@ -36,6 +56,9 @@ export default function ReportsPage() {
         }
         if (billingRes) {
           setBillingData(billingRes);
+        }
+        if (Array.isArray(companiesRes)) {
+          setCompanies(companiesRes);
         }
       } catch (err) {
         console.error('Reports load error:', err);
@@ -308,9 +331,16 @@ export default function ReportsPage() {
 
         {/* Section: Waybills vs payments audit */}
         <div>
-          <h2 className="text-base font-bold text-white mb-3 tracking-tight">
-            Waybills vs payments audit
-          </h2>
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <h2 className="text-base font-bold text-white tracking-tight">
+                Waybills vs payments audit
+              </h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Click any client to view corresponding data, passbook ledger &amp; tax invoices
+              </p>
+            </div>
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {auditRows.map((row, idx) => {
               const billed = Number(row.billed || 0);
@@ -321,52 +351,61 @@ export default function ReportsPage() {
               return (
                 <div
                   key={row.company_id || idx}
-                  className="bg-[#121B2C] border border-[#1E2A42] rounded-2xl p-4 shadow-sm hover:border-slate-700 transition-colors"
+                  onClick={() => setSelectedAudit(row)}
+                  className="group bg-[#121B2C] border border-[#1E2A42] hover:border-[#22D3EE]/50 hover:bg-[#152037] rounded-2xl p-4 shadow-sm transition-all duration-200 cursor-pointer active:scale-[0.98] flex flex-col justify-between"
                 >
-                  <div className="flex items-center justify-between gap-2 mb-3">
-                    <h3 className="text-sm sm:text-base font-bold text-white truncate">
-                      {row.company_name}
-                    </h3>
-                    <span
-                      className={`px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider rounded-md border ${
-                        isClean
-                          ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                          : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
-                      }`}
-                    >
-                      {isClean ? 'CLEAN' : 'PENDING'}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-[#1E2A42]/60">
-                    <div>
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        BILLED
-                      </div>
-                      <div className="text-xs sm:text-sm font-bold text-white mt-0.5">
-                        {INR(billed)}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        RECEIVED
-                      </div>
-                      <div className="text-xs sm:text-sm font-bold text-white mt-0.5">
-                        {INR(received)}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        VARIANCE
-                      </div>
-                      <div
-                        className={`text-xs sm:text-sm font-bold mt-0.5 ${
-                          variance > 0 ? 'text-amber-400' : 'text-emerald-400'
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <h3 className="text-sm sm:text-base font-bold text-white group-hover:text-[#22D3EE] transition-colors truncate">
+                        {row.company_name}
+                      </h3>
+                      <span
+                        className={`px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider rounded-md border shrink-0 ${
+                          isClean
+                            ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                            : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
                         }`}
                       >
-                        {INR(Math.abs(variance))}
+                        {isClean ? 'CLEAN' : 'PENDING'}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-[#1E2A42]/60">
+                      <div>
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          BILLED
+                        </div>
+                        <div className="text-xs sm:text-sm font-bold text-white mt-0.5 truncate">
+                          {INR(billed)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          RECEIVED
+                        </div>
+                        <div className="text-xs sm:text-sm font-bold text-white mt-0.5 truncate">
+                          {INR(received)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          VARIANCE
+                        </div>
+                        <div
+                          className={`text-xs sm:text-sm font-bold mt-0.5 truncate ${
+                            variance > 0 ? 'text-amber-400' : 'text-emerald-400'
+                          }`}
+                        >
+                          {INR(Math.abs(variance))}
+                        </div>
                       </div>
                     </div>
+                  </div>
+
+                  {/* Interactive card prompt */}
+                  <div className="flex items-center justify-between pt-2.5 mt-3 border-t border-[#1E2A42]/40 text-[11px] text-slate-400 group-hover:text-[#22D3EE] font-medium transition-colors">
+                    <span>View audit &amp; more options</span>
+                    <span className="font-bold transform group-hover:translate-x-1 transition-transform">→</span>
                   </div>
                 </div>
               );
@@ -374,6 +413,313 @@ export default function ReportsPage() {
           </div>
         </div>
       </div>
+
+      {/* Interactive Audit Details & Options Modal */}
+      {selectedAudit && (() => {
+        const matchedComp = companies.find(
+          c => (selectedAudit.company_id && c.id === selectedAudit.company_id) ||
+               (c.name && selectedAudit.company_name && c.name.trim().toLowerCase() === selectedAudit.company_name.trim().toLowerCase())
+        );
+        const compId = matchedComp?.id || selectedAudit.company_id;
+        const billed = Number(selectedAudit.billed || 0);
+        const received = Number(selectedAudit.received || 0);
+        const variance = billed - received;
+        const isClean = variance <= 0;
+
+        // Matching waybills from recentWaybills
+        const cName = selectedAudit.company_name?.toLowerCase() || '';
+        const matchedWaybills = (data?.recentWaybills || []).filter(wb => {
+          const consignor = (wb.consignor_name || wb.consignor || '').toLowerCase();
+          const consignee = (wb.consignee_name || wb.consignee || '').toLowerCase();
+          return consignor.includes(cName) || consignee.includes(cName) || cName.includes(consignor) || cName.includes(consignee);
+        });
+
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 animate-in fade-in duration-200"
+            onClick={() => setSelectedAudit(null)}
+          >
+            <div
+              className="bg-[#0F1626] border border-[#1E2A42] rounded-3xl w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-2xl flex flex-col p-5 sm:p-6 space-y-5 animate-in zoom-in-95 duration-150"
+              onClick={e => e.stopPropagation()}
+            >
+              {/* Modal Header */}
+              <div className="flex items-start justify-between gap-3 border-b border-[#1E2A42] pb-4">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="w-11 h-11 rounded-2xl bg-[#141B2E] border border-[#1E2A42] flex items-center justify-center text-[#22D3EE] shrink-0 mt-0.5 shadow-sm">
+                    <Building2 className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h2 className="text-lg sm:text-xl font-bold text-white tracking-tight truncate">
+                        {selectedAudit.company_name}
+                      </h2>
+                      <span
+                        className={`px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider rounded-md border shrink-0 ${
+                          isClean
+                            ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                            : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                        }`}
+                      >
+                        {isClean ? 'CLEAN · RECONCILED' : `PENDING · ${INR(Math.abs(variance))} DUE`}
+                      </span>
+                    </div>
+                    {matchedComp?.district && (
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        {matchedComp.district} District {matchedComp.phone ? `· ${matchedComp.phone}` : ''}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedAudit(null)}
+                  className="w-9 h-9 rounded-xl bg-[#141B2E] border border-[#1E2A42] flex items-center justify-center text-slate-400 hover:text-white hover:border-slate-500 transition-colors shrink-0 cursor-pointer active:scale-95"
+                  aria-label="Close modal"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Metrics Breakdown Cards */}
+              <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+                <div className="bg-[#121B2C] border border-[#1E2A42] rounded-2xl p-3 sm:p-3.5 shadow-sm">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Billed</span>
+                  <div className="text-base sm:text-lg font-black text-white mt-1 truncate">
+                    {INR(billed)}
+                  </div>
+                  <span className="text-[10px] text-slate-500 block mt-0.5">Total freight bill</span>
+                </div>
+                <div className="bg-[#121B2C] border border-[#1E2A42] rounded-2xl p-3 sm:p-3.5 shadow-sm">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Received</span>
+                  <div className="text-base sm:text-lg font-black text-emerald-400 mt-1 truncate">
+                    {INR(received)}
+                  </div>
+                  <span className="text-[10px] text-slate-500 block mt-0.5">Paid &amp; settled</span>
+                </div>
+                <div className="bg-[#121B2C] border border-[#1E2A42] rounded-2xl p-3 sm:p-3.5 shadow-sm">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Variance</span>
+                  <div className={`text-base sm:text-lg font-black mt-1 truncate ${variance > 0 ? 'text-amber-400' : 'text-emerald-400'}`}>
+                    {INR(Math.abs(variance))}
+                  </div>
+                  <span className="text-[10px] text-slate-500 block mt-0.5">
+                    {variance > 0 ? 'Unsettled balance' : 'Zero variance'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Outstanding Aging Breakdown if present */}
+              {(selectedAudit.days_0_30 > 0 || selectedAudit.days_31_60 > 0 || selectedAudit.days_60_plus > 0 || selectedAudit.current > 0) && (
+                <div className="bg-[#121B2C] border border-[#1E2A42] rounded-2xl p-3.5 space-y-2">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                    Outstanding Aging Buckets
+                  </span>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <div className="bg-[#0F1626] border border-[#1E2A42] rounded-xl p-2">
+                      <div className="text-[9px] text-slate-400 uppercase font-semibold">Current</div>
+                      <div className="text-xs font-bold text-white mt-0.5">{INR(selectedAudit.current || 0)}</div>
+                    </div>
+                    <div className="bg-[#0F1626] border border-[#1E2A42] rounded-xl p-2">
+                      <div className="text-[9px] text-amber-400 uppercase font-semibold">0-30 Days</div>
+                      <div className="text-xs font-bold text-amber-300 mt-0.5">{INR(selectedAudit.days_0_30 || 0)}</div>
+                    </div>
+                    <div className="bg-[#0F1626] border border-[#1E2A42] rounded-xl p-2">
+                      <div className="text-[9px] text-orange-400 uppercase font-semibold">31-60 Days</div>
+                      <div className="text-xs font-bold text-orange-300 mt-0.5">{INR(selectedAudit.days_31_60 || 0)}</div>
+                    </div>
+                    <div className="bg-[#0F1626] border border-[#1E2A42] rounded-xl p-2">
+                      <div className="text-[9px] text-red-400 uppercase font-semibold">60+ Days</div>
+                      <div className="text-xs font-bold text-red-400 mt-0.5">{INR(selectedAudit.days_60_plus || 0)}</div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* View More Options Header */}
+              <div>
+                <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2.5">
+                  View More Options &amp; Actions
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {/* 1. Passbook Statement */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedAudit(null);
+                      if (compId) {
+                        navigate(`/reports/companies/${compId}?view=ledger`);
+                      } else {
+                        navigate('/companies');
+                      }
+                    }}
+                    className="flex items-center gap-3 p-3 rounded-2xl bg-[#141B2E] border border-[#1E2A42] hover:border-[#22D3EE]/60 hover:bg-[#19233C] text-left transition-all group active:scale-[0.98] cursor-pointer"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-[#22D3EE]/15 text-[#22D3EE] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                      <FileText className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs sm:text-sm font-bold text-white group-hover:text-[#22D3EE] transition-colors truncate">
+                        Passbook Statement
+                      </div>
+                      <div className="text-[11px] text-slate-400 truncate">
+                        Account ledger &amp; balance
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
+                  </button>
+
+                  {/* 2. GST Tax Invoice */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedAudit(null);
+                      if (compId) {
+                        navigate(`/reports/companies/${compId}?view=invoice`);
+                      } else {
+                        navigate('/companies');
+                      }
+                    }}
+                    className="flex items-center gap-3 p-3 rounded-2xl bg-[#141B2E] border border-[#1E2A42] hover:border-emerald-500/60 hover:bg-[#19233C] text-left transition-all group active:scale-[0.98] cursor-pointer"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                      <Receipt className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs sm:text-sm font-bold text-white group-hover:text-emerald-400 transition-colors truncate">
+                        GST Tax Invoice
+                      </div>
+                      <div className="text-[11px] text-slate-400 truncate">
+                        Print or download invoice
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
+                  </button>
+
+                  {/* 3. View Shipments */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedAudit(null);
+                      navigate(`/shipments?search=${encodeURIComponent(selectedAudit.company_name)}`);
+                    }}
+                    className="flex items-center gap-3 p-3 rounded-2xl bg-[#141B2E] border border-[#1E2A42] hover:border-purple-500/60 hover:bg-[#19233C] text-left transition-all group active:scale-[0.98] cursor-pointer"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-purple-500/15 text-purple-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                      <Package className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs sm:text-sm font-bold text-white group-hover:text-purple-400 transition-colors truncate">
+                        View Booked Shipments
+                      </div>
+                      <div className="text-[11px] text-slate-400 truncate">
+                        Filter cargo waybills
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
+                  </button>
+
+                  {/* 4. Settle Payments */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedAudit(null);
+                      navigate('/payments?tab=outflow&mode=credit');
+                    }}
+                    className="flex items-center gap-3 p-3 rounded-2xl bg-[#141B2E] border border-[#1E2A42] hover:border-amber-500/60 hover:bg-[#19233C] text-left transition-all group active:scale-[0.98] cursor-pointer"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                      <CreditCard className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs sm:text-sm font-bold text-white group-hover:text-amber-400 transition-colors truncate">
+                        Settle Account Dues
+                      </div>
+                      <div className="text-[11px] text-slate-400 truncate">
+                        Record payment &amp; reconcile
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-slate-500 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Corresponding Data: Recent Waybills for this company */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                    Recent Consignments ({matchedWaybills.length})
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedAudit(null);
+                      navigate(`/shipments?search=${encodeURIComponent(selectedAudit.company_name)}`);
+                    }}
+                    className="text-[11px] font-bold text-[#22D3EE] hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    <span>All Waybills</span>
+                    <ArrowUpRight className="w-3 h-3" />
+                  </button>
+                </div>
+
+                {matchedWaybills.length > 0 ? (
+                  <div className="bg-[#121B2C] border border-[#1E2A42] rounded-2xl divide-y divide-[#1E2A42]/60 overflow-hidden">
+                    {matchedWaybills.slice(0, 5).map((wb, wIdx) => (
+                      <div
+                        key={wb.waybill_number || wIdx}
+                        onClick={() => {
+                          setSelectedAudit(null);
+                          navigate(`/waybills/${wb.waybill_number}`);
+                        }}
+                        className="p-3 hover:bg-[#162238] transition-colors flex items-center justify-between gap-3 cursor-pointer group"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-black text-white group-hover:text-[#22D3EE] transition-colors">
+                              #{wb.waybill_number}
+                            </span>
+                            <span className="text-[10px] text-slate-400">
+                              {wb.booking_date ? new Date(wb.booking_date).toLocaleDateString('en-IN') : ''}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-300 truncate mt-0.5">
+                            {wb.from_location || 'Origin'} → {wb.to_location || 'Destination'}
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className="text-xs font-bold text-white">
+                            {INR(wb.grand_total || wb.freight || 0)}
+                          </div>
+                          <span className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded ${
+                            wb.status === 'delivered' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-blue-500/15 text-blue-400'
+                          }`}>
+                            {wb.status || 'Booked'}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="bg-[#121B2C] border border-[#1E2A42] rounded-2xl p-4 text-center">
+                    <p className="text-xs text-slate-400 mb-2">No recent bookings cached for this company.</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedAudit(null);
+                        navigate(`/shipments?search=${encodeURIComponent(selectedAudit.company_name)}`);
+                      }}
+                      className="px-3 py-1.5 bg-[#141B2E] hover:bg-[#1E2A42] border border-[#1E2A42] text-[#22D3EE] rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <Package className="w-3.5 h-3.5" />
+                      <span>Search in All Shipments</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

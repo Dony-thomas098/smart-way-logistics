@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { getCompanyStatement } from '../api/companiesApi';
 import BulkSettleModal from '../components/payments/BulkSettleModal';
 import GstTaxInvoice from '../components/common/GstTaxInvoice';
@@ -208,14 +208,22 @@ const renderFormattedAddress = (addressText, districtText, phoneText) => {
 export default function CompanyStatementPage() {
   const { companyId } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [showBulkSettle, setShowBulkSettle] = useState(false);
-  const [viewMode, setViewMode] = useState('ledger'); // 'ledger' (Statement of Account) | 'invoice' (GST Tax Invoice)
+  const [viewMode, setViewMode] = useState(searchParams.get('view') === 'invoice' ? 'invoice' : 'ledger');
   const [showDownloadMenu, setShowDownloadMenu] = useState(false);
   const downloadMenuRef = useRef(null);
+
+  useEffect(() => {
+    const viewParam = searchParams.get('view');
+    if (viewParam === 'invoice' || viewParam === 'ledger') {
+      setViewMode(viewParam);
+    }
+  }, [searchParams]);
   
   const today = new Date();
   const firstDay = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().substring(0, 10);
