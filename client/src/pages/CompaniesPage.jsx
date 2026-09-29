@@ -48,9 +48,11 @@ export default function CompaniesPage() {
     setLoading(true);
     try {
       const data = await getCompanies();
-      setCompanies(data || []);
+      const list = Array.isArray(data) ? data : (data?.companies || data?.data || []);
+      setCompanies(list);
     } catch (err) {
-      console.error(err);
+      console.error('Failed to load companies:', err);
+      setCompanies([]);
     } finally {
       setLoading(false);
     }

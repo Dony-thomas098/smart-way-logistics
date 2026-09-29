@@ -1,8 +1,8 @@
 import api from './authApi';
 
 export async function getCompanies(params = {}) {
-  const { data } = await api.get('/companies', { params });
-  return data;
+  const { data } = await api.get('/companies', { params, bypassCache: true });
+  return Array.isArray(data) ? data : (data?.companies || data?.data || []);
 }
 
 export async function getCompany(id) {
