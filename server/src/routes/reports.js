@@ -144,7 +144,9 @@ router.get('/summary', async (req, res) => {
       return { start, end };
     });
 
-    // Run ALL independent DB queries in parallel for maximum speed
+    const sixMonthsStart = trendRanges[0].start;
+
+    // Run DB queries cleanly
     const [
       waybillsCurrent,
       waybillsLast,
@@ -156,7 +158,9 @@ router.get('/summary', async (req, res) => {
       deliveriesWeek,
       activeTrips,
       topRoutes,
-      past4MonthsMetrics
+      past6Regs,
+      past6PaidWaybills,
+      past6SettledPayments
     ] = await Promise.all([
       prisma.waybill.count({ where: { booking_date: { gte: currentMonthStart } } }),
       prisma.waybill.count({ where: { booking_date: { gte: lastMonthStart, lte: lastMonthEnd } } }),
@@ -195,10 +199,27 @@ router.get('/summary', async (req, res) => {
         orderBy: { _count: { waybill_number: 'desc' } },
         take: 5
       }),
-      Promise.all(trendRanges.slice(0, 4).map(r => getCollectionsMetrics({ startDate: r.start, endDate: r.end, historicalOnly: true, prismaClient: prisma })))
+      prisma.dailyCollection.findMany({
+        where: { date: { gte: sixMonthsStart } },
+        select: { date: true, cash_collection: true, upi_collection: true, total_expense: true }
+      }),
+      prisma.waybill.findMany({
+        where: {
+          payment_mode: 'paid',
+          status: { not: 'returned' },
+          booking_date: { gte: sixMonthsStart },
+        },
+        select: { id: true, grand_total: true, booking_date: true, payment: { select: { paid_date: true } } }
+      }),
+      prisma.payment.findMany({
+        where: {
+          status: 'paid',
+          paid_date: { gte: sixMonthsStart },
+          waybill: { payment_mode: { in: ['credit', 'topay'] }, daily_collection_id: null }
+        },
+        select: { id: true, amount: true, paid_date: true, waybill_id: true }
+      })
     ]);
-
-    const trendMetricsList = [...past4MonthsMetrics, collectionsLast, collectionsCurrent];
 
     const collectedCurrent = collectionsCurrent.moneyCollected;
     const spentCurrent = collectionsCurrent.registerSpent;
@@ -208,11 +229,46 @@ router.get('/summary', async (req, res) => {
     const netCurrent = Number((collectedCurrent - spentCurrent).toFixed(2));
     const netLast = Number((collectedLast - spentLast).toFixed(2));
 
-    const trends = trendRanges.map((r, idx) => ({
-      name: r.start.toLocaleString('default', { month: 'short' }),
-      collected: trendMetricsList[idx].moneyCollected,
-      spent: trendMetricsList[idx].registerSpent,
-    }));
+    const trends = trendRanges.map((r) => {
+      const regCol = past6Regs
+        .filter(d => {
+          const dt = new Date(d.date);
+          return dt >= r.start && dt <= r.end;
+        })
+        .reduce((sum, d) => sum + Number(d.cash_collection || 0) + Number(d.upi_collection || 0), 0);
+
+      const regSpent = past6Regs
+        .filter(d => {
+          const dt = new Date(d.date);
+          return dt >= r.start && dt <= r.end;
+        })
+        .reduce((sum, d) => sum + Number(d.total_expense || 0), 0);
+
+      const seenWb = new Set();
+      let direct = 0;
+      past6PaidWaybills.forEach(w => {
+        const pDate = w.payment?.paid_date ? new Date(w.payment.paid_date) : new Date(w.booking_date);
+        if (pDate >= r.start && pDate <= r.end) {
+          seenWb.add(w.id);
+          direct += Number(w.grand_total || 0);
+        }
+      });
+      past6SettledPayments.forEach(p => {
+        if (!seenWb.has(p.waybill_id)) {
+          const pDate = new Date(p.paid_date);
+          if (pDate >= r.start && pDate <= r.end) {
+            seenWb.add(p.waybill_id);
+            direct += Number(p.amount || 0);
+          }
+        }
+      });
+
+      return {
+        name: r.start.toLocaleString('default', { month: 'short' }),
+        collected: Number((regCol + direct).toFixed(2)),
+        spent: Number(regSpent.toFixed(2)),
+      };
+    });
 
     const collectionsFormatted = dailyCollectionsList.map(c => ({
       id: c.id,
