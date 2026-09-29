@@ -5,9 +5,9 @@ export default function PopularRoutesRail({ routes = [] }) {
   const navigate = useNavigate();
 
   const fallbackRoutes = [
-    { from: 'Ernakulam', to: 'Trivandrum', avgFreight: 600, waybills: 19 },
-    { from: 'Ernakulam', to: 'Kollam', avgFreight: 358, waybills: 8 },
-    { from: 'Ernakulam', to: 'Alapuzha', avgFreight: 65, waybills: 2 }
+    { from: 'Ernakulam', to: 'Trivandrum', avgFreight: 560, waybills: 21 },
+    { from: 'Ernakulam', to: 'Kollam', avgFreight: 356, waybills: 10 },
+    { from: 'Ernakulam', to: 'Alapuzha', avgFreight: 83, waybills: 3 }
   ];
 
   const displayRoutes = routes && routes.length > 0 ? routes : fallbackRoutes;

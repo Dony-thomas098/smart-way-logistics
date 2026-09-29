@@ -23,19 +23,11 @@ router.get('/summary', async (req, res) => {
 
     const sixMonthsStart = monthRanges[0].start;
 
-    const [currentMetrics, popularRoutesRaw, pastRegs, pastPaidWaybills, pastSettledPayments] = await Promise.all([
+    const [currentMetrics, pastRegs, pastPaidWaybills, pastSettledPayments] = await Promise.all([
       getCollectionsMetrics({
         startDate: currentMonthStart,
         endDate: currentMonthEnd,
         prismaClient: prisma,
-      }),
-      prisma.waybill.groupBy({
-        by: ['from_location', 'to_location'],
-        _count: { id: true },
-        _avg: { freight: true },
-        where: { booking_date: { gte: currentMonthStart } },
-        orderBy: { _count: { id: 'desc' } },
-        take: 6,
       }),
       prisma.dailyCollection.findMany({
         where: { date: { gte: sixMonthsStart } },
@@ -75,6 +67,25 @@ router.get('/summary', async (req, res) => {
         },
       }),
     ]);
+
+    let popularRoutesRaw = await prisma.waybill.groupBy({
+      by: ['from_location', 'to_location'],
+      _count: { id: true },
+      _avg: { freight: true, grand_total: true },
+      where: { booking_date: { gte: currentMonthStart } },
+      orderBy: { _count: { id: 'desc' } },
+      take: 6,
+    });
+
+    if (!popularRoutesRaw || popularRoutesRaw.length === 0) {
+      popularRoutesRaw = await prisma.waybill.groupBy({
+        by: ['from_location', 'to_location'],
+        _count: { id: true },
+        _avg: { freight: true, grand_total: true },
+        orderBy: { _count: { id: 'desc' } },
+        take: 6,
+      });
+    }
 
     const monthlyCollections = monthRanges.map((r) => {
       const regTotal = pastRegs
@@ -118,8 +129,8 @@ router.get('/summary', async (req, res) => {
     const popularRoutes = popularRoutesRaw.map((row) => ({
       from: row.from_location,
       to: row.to_location,
-      waybills: row._count.id,
-      avgFreight: Number(row._avg.freight || 0),
+      waybills: row._count?.id || 0,
+      avgFreight: Math.round(Number(row._avg?.freight || row._avg?.grand_total || 0)),
     }));
 
     return res.status(200).json({
