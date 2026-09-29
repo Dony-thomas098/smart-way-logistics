@@ -80,17 +80,6 @@ export default function ReportsPage() {
     loadData();
   }, []);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-[#0A0E1A] text-slate-100 flex items-center justify-center p-4">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-2 border-[#22D3EE] border-t-transparent rounded-full animate-spin"></div>
-          <p className="text-xs text-slate-400 font-medium tracking-wide">Loading report & audit data...</p>
-        </div>
-      </div>
-    );
-  }
-
   // Calculate 6-month chart trends dynamically based on current date & live data
   const trends = useMemo(() => {
     const now = new Date();
@@ -149,6 +138,17 @@ export default function ReportsPage() {
     const sum = trends.reduce((sum, item) => sum + (Number(item.collected) || 0), 0);
     return sum || (Number(data?.stats?.collected?.value) || 0);
   }, [trends, data]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#0A0E1A] text-slate-100 flex items-center justify-center p-4">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 border-2 border-[#22D3EE] border-t-transparent rounded-full animate-spin"></div>
+          <p className="text-xs text-slate-400 font-medium tracking-wide">Loading report & audit data...</p>
+        </div>
+      </div>
+    );
+  }
 
   // Top routes list
   const topRoutesList = (data?.sidebar?.topRoutes && data.sidebar.topRoutes.length > 0)
