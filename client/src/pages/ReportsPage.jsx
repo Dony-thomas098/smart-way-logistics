@@ -119,10 +119,10 @@ export default function ReportsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0A0E1A] text-slate-100 pb-28 pt-3 px-4 sm:px-6">
-      <div className="max-w-xl mx-auto">
+    <div className="min-h-screen bg-[#0A0E1A] text-slate-100 pb-28 pt-4 px-4 sm:px-6 lg:px-8">
+      <div className="w-full space-y-6">
         {/* Header */}
-        <div className="flex items-center gap-3.5 mb-5">
+        <div className="flex items-center gap-3.5 mb-2">
           <button
             type="button"
             onClick={() => navigate(-1)}
@@ -141,8 +141,8 @@ export default function ReportsPage() {
           </div>
         </div>
 
-        {/* Top Metric Cards - Horizontal Scrollable Rail */}
-        <div className="flex items-stretch gap-3 overflow-x-auto no-scrollbar scroll-smooth snap-x snap-mandatory -mx-4 px-4 sm:mx-0 sm:px-0 mb-4 pb-1">
+        {/* Top Metric Cards */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
           {/* Waybills */}
           <div className="min-w-[130px] sm:min-w-[140px] flex-shrink-0 snap-start bg-[#121B2C] border border-[#1E2A42] rounded-2xl p-3.5 flex flex-col justify-between shadow-sm">
             <span className="text-xs font-medium text-slate-400">Waybills</span>
@@ -202,111 +202,116 @@ export default function ReportsPage() {
           </div>
         </div>
 
-        {/* Chart Card: Collected vs Spent */}
-        <div className="bg-[#121B2C] border border-[#1E2A42] rounded-2xl p-5 mb-5 shadow-lg relative overflow-hidden">
-          <div className="flex items-start justify-between mb-2">
+        {/* Middle Section: Chart and Top Routes */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          {/* Chart Card: Collected vs Spent */}
+          <div className="lg:col-span-2 bg-[#121B2C] border border-[#1E2A42] rounded-2xl p-5 shadow-lg relative overflow-hidden flex flex-col justify-between">
             <div>
-              <div className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                {INR(totalSixMonthsRevenue)}
-              </div>
-              <div className="text-xs text-slate-400 mt-0.5">
-                Collected vs spent · last 6 months
-              </div>
-            </div>
-            <div className="flex items-center gap-3 text-xs pt-1">
-              <span className="flex items-center gap-1.5 text-slate-300">
-                <span className="w-2 h-2 rounded-full bg-[#22D3EE] inline-block shadow-[0_0_8px_#22D3EE]"></span>
-                Collected
-              </span>
-              <span className="flex items-center gap-1.5 text-slate-400">
-                <span className="w-2 h-2 rounded-full bg-[#64748B] inline-block"></span>
-                Spent
-              </span>
-            </div>
-          </div>
-
-          {/* Area Chart with smooth cyan gradient glow */}
-          <div className="h-40 sm:h-48 w-full mt-3 -mx-2">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={trends} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="glowCollected" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#22D3EE" stopOpacity={0.45} />
-                    <stop offset="60%" stopColor="#22D3EE" stopOpacity={0.15} />
-                    <stop offset="100%" stopColor="#22D3EE" stopOpacity={0.0} />
-                  </linearGradient>
-                  <linearGradient id="glowSpent" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#64748B" stopOpacity={0.2} />
-                    <stop offset="100%" stopColor="#64748B" stopOpacity={0.0} />
-                  </linearGradient>
-                </defs>
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#0F1626',
-                    borderColor: '#1E2A42',
-                    borderRadius: '0.75rem',
-                    boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.6)',
-                    fontSize: '12px',
-                    color: '#EEF2F7',
-                  }}
-                  formatter={(value, name) => [INR(value), name === 'collected' ? 'Collected' : 'Spent']}
-                  labelStyle={{ color: '#8A99B3', fontWeight: 600, marginBottom: '4px' }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="spent"
-                  stroke="#475569"
-                  strokeWidth={1.5}
-                  fillOpacity={1}
-                  fill="url(#glowSpent)"
-                />
-                <Area
-                  type="monotone"
-                  dataKey="collected"
-                  stroke="#22D3EE"
-                  strokeWidth={2.5}
-                  fillOpacity={1}
-                  fill="url(#glowCollected)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        {/* Section: Top routes this month */}
-        <div className="mb-5">
-          <h2 className="text-base font-bold text-white mb-2.5 tracking-tight">
-            Top routes this month
-          </h2>
-          <div className="bg-[#121B2C] border border-[#1E2A42] rounded-2xl overflow-hidden divide-y divide-[#1E2A42]/70 shadow-sm">
-            {topRoutesList.length > 0 ? (
-              topRoutesList.map((item, idx) => (
-                <div
-                  key={idx}
-                  className="flex items-center justify-between px-4 py-3 hover:bg-slate-800/20 transition-colors"
-                >
-                  <span className="text-sm font-medium text-slate-200">
-                    {idx + 1}. {item.route}
+              <div className="flex items-start justify-between mb-2">
+                <div>
+                  <div className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                    {INR(totalSixMonthsRevenue)}
+                  </div>
+                  <div className="text-xs text-slate-400 mt-0.5">
+                    Collected vs spent · last 6 months
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 text-xs pt-1">
+                  <span className="flex items-center gap-1.5 text-slate-300">
+                    <span className="w-2 h-2 rounded-full bg-[#22D3EE] inline-block shadow-[0_0_8px_#22D3EE]"></span>
+                    Collected
                   </span>
-                  <span className="text-sm font-bold text-white">
-                    {item.count}
+                  <span className="flex items-center gap-1.5 text-slate-400">
+                    <span className="w-2 h-2 rounded-full bg-[#64748B] inline-block"></span>
+                    Spent
                   </span>
                 </div>
-              ))
-            ) : (
-              <div className="px-4 py-6 text-center text-xs text-slate-400">
-                No route bookings found for this month.
               </div>
-            )}
+            </div>
+
+            {/* Area Chart with smooth cyan gradient glow */}
+            <div className="h-48 sm:h-56 w-full mt-3 -mx-2">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={trends} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="glowCollected" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#22D3EE" stopOpacity={0.45} />
+                      <stop offset="60%" stopColor="#22D3EE" stopOpacity={0.15} />
+                      <stop offset="100%" stopColor="#22D3EE" stopOpacity={0.0} />
+                    </linearGradient>
+                    <linearGradient id="glowSpent" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#64748B" stopOpacity={0.2} />
+                      <stop offset="100%" stopColor="#64748B" stopOpacity={0.0} />
+                    </linearGradient>
+                  </defs>
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#0F1626',
+                      borderColor: '#1E2A42',
+                      borderRadius: '0.75rem',
+                      boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.6)',
+                      fontSize: '12px',
+                      color: '#EEF2F7',
+                    }}
+                    formatter={(value, name) => [INR(value), name === 'collected' ? 'Collected' : 'Spent']}
+                    labelStyle={{ color: '#8A99B3', fontWeight: 600, marginBottom: '4px' }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="spent"
+                    stroke="#475569"
+                    strokeWidth={1.5}
+                    fillOpacity={1}
+                    fill="url(#glowSpent)"
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="collected"
+                    stroke="#22D3EE"
+                    strokeWidth={2.5}
+                    fillOpacity={1}
+                    fill="url(#glowCollected)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          {/* Section: Top routes this month */}
+          <div className="bg-[#121B2C] border border-[#1E2A42] rounded-2xl p-5 shadow-sm flex flex-col">
+            <h2 className="text-base font-bold text-white mb-3 tracking-tight">
+              Top routes this month
+            </h2>
+            <div className="overflow-hidden divide-y divide-[#1E2A42]/70 flex-1">
+              {topRoutesList.length > 0 ? (
+                topRoutesList.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-center justify-between py-2.5 hover:bg-slate-800/20 transition-colors"
+                  >
+                    <span className="text-sm font-medium text-slate-200">
+                      {idx + 1}. {item.route}
+                    </span>
+                    <span className="text-sm font-bold text-white">
+                      {item.count}
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <div className="py-6 text-center text-xs text-slate-400">
+                  No route bookings found for this month.
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
         {/* Section: Waybills vs payments audit */}
-        <div className="mb-6">
-          <h2 className="text-base font-bold text-white mb-2.5 tracking-tight">
+        <div>
+          <h2 className="text-base font-bold text-white mb-3 tracking-tight">
             Waybills vs payments audit
           </h2>
-          <div className="space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {auditRows.map((row, idx) => {
               const billed = Number(row.billed || 0);
               const received = Number(row.received || 0);

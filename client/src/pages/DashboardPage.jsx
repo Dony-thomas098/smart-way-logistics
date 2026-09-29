@@ -110,7 +110,7 @@ export default function DashboardPage() {
   const roleSubtitle = `${(user?.role || 'Staff').toUpperCase()} • Ernakulam Hub`;
 
   return (
-    <div className="p-4 md:p-6 space-y-6 max-w-7xl mx-auto w-full">
+    <div className="w-full px-4 md:px-6 lg:px-8 py-4 md:py-6 space-y-6">
       {/* Header */}
       <PageHeader
         title="Smart Way Logistics"

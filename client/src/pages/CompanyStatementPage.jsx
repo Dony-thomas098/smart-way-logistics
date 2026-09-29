@@ -342,7 +342,7 @@ export default function CompanyStatementPage() {
         }
       `}</style>
 
-      <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-8 flex flex-col print:p-0 print:m-0 print:max-w-none print:w-full">
+      <div className="w-full px-3 sm:px-6 lg:px-8 py-4 sm:py-8 flex flex-col print:p-0 print:m-0 print:max-w-none print:w-full">
         
         {/* Top Header Bar with Mobile Download & Print Dropdown */}
         <header className="flex items-center justify-between gap-3 mb-4 print:hidden">

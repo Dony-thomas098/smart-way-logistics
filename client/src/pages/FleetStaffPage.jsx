@@ -18,7 +18,7 @@ export default function FleetStaffPage() {
     <div className="min-h-screen bg-transparent pb-12">
       <div className="fixed top-0 right-0 w-[500px] h-[400px] bg-cyan-500/5 rounded-full blur-3xl pointer-events-none" />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 relative z-10">
+      <div className="w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 relative z-10">
         {/* Page Header */}
         <PageHeader
           title="Fleet & Staff"
