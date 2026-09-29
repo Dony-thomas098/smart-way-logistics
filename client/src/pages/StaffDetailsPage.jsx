@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
+import { ChevronLeft } from 'lucide-react';
 import { getStaffSalarySummary, deleteSalaryAdjustment, deleteSalaryWeek, deleteSalaryPayment, getStaffAdvances, deleteStaffAdvance } from '../api/salariesApi';
 import { getSenderPaymentHistory } from '../api/paymentsApi';
 import SalaryAdjustmentModal from '../components/salaries/SalaryAdjustmentModal';
@@ -13,6 +14,7 @@ import ActivityHistory from '../components/common/ActivityHistory';
 import ConfirmModal from '../components/common/ConfirmModal';
 
 export default function StaffDetailsPage() {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { id } = useParams();
   
@@ -180,12 +182,28 @@ export default function StaffDetailsPage() {
       {/* Header Profile Section */}
       <div className="bg-slate-900/60 border-b border-slate-800 backdrop-blur-sm sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-6 py-6 flex flex-col md:flex-row md:items-end justify-between gap-6">
-          <div className="flex items-center gap-5">
-            <div className="w-16 h-16 bg-orange-500/10 border border-orange-500/20 rounded-2xl flex items-center justify-center text-orange-400 text-2xl font-bold">
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => {
+                if (window.innerWidth < 768) {
+                  navigate('/more');
+                } else if (window.history.length > 1) {
+                  navigate(-1);
+                } else {
+                  navigate('/staff');
+                }
+              }}
+              className="w-10 h-10 rounded-xl bg-[#141B2E] border border-[#1E2A42] flex items-center justify-center text-[#8A99B3] hover:text-white hover:border-slate-600 transition-colors shadow-sm active:scale-95 cursor-pointer shrink-0"
+              aria-label="Back"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <div className="w-14 h-14 sm:w-16 sm:h-16 bg-orange-500/10 border border-orange-500/20 rounded-2xl flex items-center justify-center text-orange-400 text-xl sm:text-2xl font-bold shrink-0">
               {staff.name.charAt(0).toUpperCase()}
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-white">{staff.name}</h1>
+              <h1 className="text-xl sm:text-2xl font-bold text-white">{staff.name}</h1>
               <div className="flex items-center gap-3 mt-1.5 flex-wrap">
                 <span className="px-2.5 py-1 rounded-md text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 capitalize">
                   {staff.role.replace('_', ' ')}

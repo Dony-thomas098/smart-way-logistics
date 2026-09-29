@@ -1,4 +1,6 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ChevronLeft } from 'lucide-react';
 import { getDailyLogs, recordDailyEarning } from '../api/dailyLogsApi';
 import { useAuth } from '../context/AuthContext';
 import ConfirmModal from '../components/common/ConfirmModal';
@@ -8,6 +10,7 @@ function INR(amount) {
 }
 
 export default function DailyLogsPage() {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [logs, setLogs] = useState([]);
@@ -75,11 +78,27 @@ export default function DailyLogsPage() {
         
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-          <div>
-            <h1 className="text-2xl font-bold text-white">Daily Logs & Earnings</h1>
-            <p className="text-slate-400 text-sm mt-0.5">
-              Track attendance, trips, advances, and record earnings for a specific day.
-            </p>
+          <div className="flex items-center gap-3.5">
+            <button
+              type="button"
+              onClick={() => {
+                if (window.innerWidth < 768) {
+                  navigate('/more');
+                } else {
+                  navigate('/dashboard');
+                }
+              }}
+              className="w-10 h-10 rounded-xl bg-[#141B2E] border border-[#1E2A42] flex items-center justify-center text-[#8A99B3] hover:text-white hover:border-slate-600 transition-colors shadow-sm active:scale-95 cursor-pointer shrink-0"
+              aria-label="Back to More"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <div>
+              <h1 className="text-2xl font-bold text-white">Daily Logs & Earnings</h1>
+              <p className="text-slate-400 text-sm mt-0.5">
+                Track attendance, trips, advances, and record earnings for a specific day.
+              </p>
+            </div>
           </div>
 
           <div className="flex items-center gap-3 bg-slate-900/60 border border-slate-700/50 rounded-xl p-1">

@@ -357,9 +357,17 @@ export default function CompanyStatementPage() {
         <header className="flex items-center justify-between gap-3 mb-4 print:hidden">
           <div className="flex items-center gap-3 min-w-0">
             <button 
-              onClick={() => navigate(-1)} 
+              onClick={() => {
+                if (window.innerWidth < 768) {
+                  navigate('/more');
+                } else if (window.history.length > 1) {
+                  navigate(-1);
+                } else {
+                  navigate('/companies');
+                }
+              }} 
               className="w-10 h-10 rounded-2xl bg-[#141B2E] hover:bg-[#1E2A42] border border-[#1E2A42] flex items-center justify-center text-[#8A99B3] hover:text-[#EEF2F7] transition-colors shrink-0 active:scale-95 cursor-pointer"
-              aria-label="Go Back"
+              aria-label="Back to More"
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />

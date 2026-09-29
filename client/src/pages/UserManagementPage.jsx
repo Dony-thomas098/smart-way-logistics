@@ -108,6 +108,7 @@ export default function UserManagementPage() {
       <PageHeader
         title="Users & Roles"
         subtitle="Manage login credentials, team access levels, and role permissions"
+        backTo={() => (window.innerWidth < 768 ? '/more' : '/dashboard')}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 sm:gap-8">

@@ -38,6 +38,7 @@ export default function PaymentsLedgerPage() {
         <PageHeader
           title="Payments Ledger"
           subtitle="Collections, dues, settlements & vehicle fuel accounting"
+          backTo="/dashboard"
         />
 
         {/* Top Inflow vs Outflow Segmented Switch */}

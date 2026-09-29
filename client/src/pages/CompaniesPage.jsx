@@ -128,6 +128,7 @@ export default function CompaniesPage() {
         <PageHeader
           title="Companies & Clients"
           subtitle="Client accounts, contact directories & passbook statements"
+          backTo={() => (window.innerWidth < 768 ? '/more' : '/dashboard')}
           rightAction={
             <div className="flex items-center gap-2 sm:gap-3">
               <ViewToggle view={viewMode} onChange={handleViewChange} />

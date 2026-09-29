@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { ChevronLeft } from 'lucide-react';
 import { getSalariesSummary } from '../api/salariesApi';
 import GenerateSalariesModal from '../components/salaries/GenerateSalariesModal';
 import { formatINR } from '../utils/formatters';
 
 export default function SalariesPage() {
+  const navigate = useNavigate();
   const [staffList, setStaffList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -36,11 +38,27 @@ export default function SalariesPage() {
         
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-          <div>
-            <h1 className="text-2xl font-bold text-white">Salaries Overview</h1>
-            <p className="text-slate-400 text-sm mt-0.5">
-              Total Outstanding Balance: <strong className="text-emerald-400 text-lg font-mono">{formatINR(totalOwed)}</strong>
-            </p>
+          <div className="flex items-center gap-3.5">
+            <button
+              type="button"
+              onClick={() => {
+                if (window.innerWidth < 768) {
+                  navigate('/more');
+                } else {
+                  navigate('/dashboard');
+                }
+              }}
+              className="w-10 h-10 rounded-xl bg-[#141B2E] border border-[#1E2A42] flex items-center justify-center text-[#8A99B3] hover:text-white hover:border-slate-600 transition-colors shadow-sm active:scale-95 cursor-pointer shrink-0"
+              aria-label="Back to More"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <div>
+              <h1 className="text-2xl font-bold text-white">Salaries Overview</h1>
+              <p className="text-slate-400 text-sm mt-0.5">
+                Total Outstanding Balance: <strong className="text-emerald-400 text-lg font-mono">{formatINR(totalOwed)}</strong>
+              </p>
+            </div>
           </div>
 
           <button

@@ -130,6 +130,7 @@ export default function TripsPage() {
       <PageHeader
         title="Trips"
         subtitle="Multi-stop district runs and route dispatch"
+        backTo="/dashboard"
         rightAction={
           <div className="flex items-center gap-3">
             <ViewToggle view={view} onChange={handleViewChange} />

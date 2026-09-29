@@ -174,6 +174,7 @@ export default function WaybillsPage({ embedded = false }) {
         <PageHeader
           title="Shipments"
           subtitle="Manage, track, and monitor all booked waybills"
+          backTo="/dashboard"
           rightAction={
             <div className="flex items-center gap-3">
               <ViewToggle view={view} onChange={handleViewChange} />

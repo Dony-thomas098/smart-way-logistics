@@ -23,16 +23,18 @@ export default function PageHeader({
   const handleBack = () => {
     if (onBack) {
       onBack();
-    } else if (window.history.length > 1) {
-      navigate(-1);
+    } else if (typeof backTo === 'function') {
+      navigate(backTo());
     } else if (backTo) {
       navigate(backTo);
-    } else {
+    } else if (window.history.length > 1) {
       navigate(-1);
+    } else {
+      navigate('/dashboard');
     }
   };
 
-  const showBackButton = Boolean(onBack || backTo);
+  const showBackButton = Boolean(onBack || backTo || showBack);
 
   return (
     <div className={`flex items-center justify-between gap-4 mb-6 ${className}`}>

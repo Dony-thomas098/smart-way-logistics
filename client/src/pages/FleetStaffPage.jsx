@@ -23,6 +23,7 @@ export default function FleetStaffPage() {
         <PageHeader
           title="Fleet & Staff"
           subtitle="Manage your transport vehicles, drivers, and operational crew"
+          backTo={() => (window.innerWidth < 768 ? '/more' : '/dashboard')}
         />
 
         {/* Tab Bar */}

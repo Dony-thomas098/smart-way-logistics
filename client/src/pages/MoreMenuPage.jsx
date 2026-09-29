@@ -3,7 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { NAV_ITEMS } from '../config/navConfig';
 import { canAccess } from '../utils/rbac';
-import { ChevronRight, LogOut, User } from 'lucide-react';
+import { ChevronRight, ChevronLeft, LogOut, User } from 'lucide-react';
 
 export default function MoreMenuPage() {
   const { user, logout } = useAuth();
@@ -43,8 +43,21 @@ export default function MoreMenuPage() {
 
   return (
     <div className="w-full min-h-screen bg-transparent px-4 pt-4 pb-28 max-w-lg mx-auto md:hidden flex flex-col">
-      {/* Page Title */}
-      <h1 className="text-2xl font-bold text-white mb-4 tracking-tight">More</h1>
+      {/* Page Title with Back to Dashboard */}
+      <div className="flex items-center gap-3.5 mb-4">
+        <button
+          type="button"
+          onClick={() => navigate('/dashboard')}
+          className="w-10 h-10 rounded-xl bg-[#141B2E] border border-[#1E2A42] flex items-center justify-center text-[#8A99B3] hover:text-white hover:border-slate-600 transition-colors shadow-sm active:scale-95 cursor-pointer shrink-0"
+          aria-label="Back to Dashboard"
+        >
+          <ChevronLeft className="w-5 h-5" />
+        </button>
+        <div>
+          <h1 className="text-2xl font-bold text-white tracking-tight">More</h1>
+          <p className="text-xs text-[#8A99B3]">Settings & additional modules</p>
+        </div>
+      </div>
 
       {/* User Profile Card */}
       <div className="w-full bg-[#141B2E] border border-[#1E2A42] rounded-2xl p-4 mb-5 shadow-lg flex items-center gap-3.5">
