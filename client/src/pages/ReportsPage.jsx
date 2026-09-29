@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import {
   ChevronLeft,
   FileText,
@@ -23,6 +23,9 @@ const INR = (amount) => '₹' + Number(amount || 0).toLocaleString('en-IN', { ma
 
 export default function ReportsPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+
   const [data, setData] = useState(null);
   const [billingData, setBillingData] = useState(null);
   const [companies, setCompanies] = useState([]);
@@ -139,6 +142,88 @@ export default function ReportsPage() {
     return sum || (Number(data?.stats?.collected?.value) || 0);
   }, [trends, data]);
 
+  // Company audit reconciliation list
+  const auditRows = useMemo(() => {
+    if (billingData?.rows && billingData.rows.length > 0) {
+      return billingData.rows;
+    }
+    if (data?.recentWaybills && data.recentWaybills.length > 0) {
+      const map = new Map();
+      data.recentWaybills.forEach(wb => {
+        const name = wb.consignor || wb.consignee || 'Unknown Business';
+        if (!map.has(name)) {
+          map.set(name, { company_name: name, billed: 0, received: 0 });
+        }
+        const item = map.get(name);
+        const amt = Number(wb.freight) || 0;
+        item.billed += amt;
+        if (wb.payment_status === 'paid' || wb.payment_mode === 'paid') {
+          item.received += amt;
+        }
+      });
+      return Array.from(map.values()).slice(0, 5);
+    }
+    return [
+      {
+        company_id: 1,
+        company_name: 'Speed A Way Pvt Ltd',
+        billed: 11780,
+        received: 11780,
+        outstanding: 0
+      }
+    ];
+  }, [billingData, data]);
+
+  // Auto-restore open audit modal when navigating back
+  useEffect(() => {
+    const auditParam = searchParams.get('audit') || searchParams.get('company') || location.state?.auditCompany;
+    const auditIdParam = searchParams.get('auditId') || location.state?.auditCompanyId;
+
+    if ((auditParam || auditIdParam) && auditRows.length > 0) {
+      const match = auditRows.find(
+        (r) =>
+          (auditIdParam && String(r.company_id) === String(auditIdParam)) ||
+          (auditParam && (r.company_name || '').trim().toLowerCase() === auditParam.trim().toLowerCase())
+      );
+      if (match) {
+        setSelectedAudit(match);
+      } else if (auditParam) {
+        const comp = companies.find(
+          (c) => (c.name || '').trim().toLowerCase() === auditParam.trim().toLowerCase()
+        );
+        setSelectedAudit({
+          company_id: comp?.id || null,
+          company_name: auditParam,
+          billed: 0,
+          received: 0,
+          outstanding: 0,
+        });
+      }
+    }
+  }, [searchParams, location.state, auditRows, companies]);
+
+  const openAuditModal = (row) => {
+    setSelectedAudit(row);
+    if (row?.company_name) {
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.set('audit', row.company_name);
+        return next;
+      });
+    }
+  };
+
+  const closeAuditModal = () => {
+    setSelectedAudit(null);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete('audit');
+      next.delete('auditId');
+      next.delete('company');
+      return next;
+    });
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#0A0E1A] text-slate-100 flex items-center justify-center p-4">
@@ -159,41 +244,6 @@ export default function ReportsPage() {
         { route: 'Ernakulam → Alapuzha', count: 2 },
         { route: 'Ernakulam → Pathanamthitta', count: 1 }
       ];
-
-  // Company audit reconciliation list
-  let auditRows = [];
-  if (billingData?.rows && billingData.rows.length > 0) {
-    auditRows = billingData.rows;
-  } else if (data?.recentWaybills && data.recentWaybills.length > 0) {
-    // Aggregate by company from recent waybills
-    const map = new Map();
-    data.recentWaybills.forEach(wb => {
-      const name = wb.consignor || wb.consignee || 'Unknown Business';
-      if (!map.has(name)) {
-        map.set(name, { company_name: name, billed: 0, received: 0 });
-      }
-      const item = map.get(name);
-      const amt = Number(wb.freight) || 0;
-      item.billed += amt;
-      if (wb.payment_status === 'paid' || wb.payment_mode === 'paid') {
-        item.received += amt;
-      }
-    });
-    auditRows = Array.from(map.values()).slice(0, 5);
-  }
-
-  // Fallback demo audit row if database has zero entries
-  if (auditRows.length === 0) {
-    auditRows = [
-      {
-        company_id: 1,
-        company_name: 'Speed A Way Pvt Ltd',
-        billed: 11780,
-        received: 11780,
-        outstanding: 0
-      }
-    ];
-  }
 
   return (
     <div className="min-h-screen bg-[#0A0E1A] text-slate-100 pb-28 pt-4 px-4 sm:px-6 lg:px-8">
@@ -405,7 +455,7 @@ export default function ReportsPage() {
               return (
                 <div
                   key={row.company_id || idx}
-                  onClick={() => setSelectedAudit(row)}
+                  onClick={() => openAuditModal(row)}
                   className="group bg-[#121B2C] border border-[#1E2A42] hover:border-[#22D3EE]/50 hover:bg-[#152037] rounded-2xl p-4 shadow-sm transition-all duration-200 cursor-pointer active:scale-[0.98] flex flex-col justify-between"
                 >
                   <div>
@@ -503,7 +553,7 @@ export default function ReportsPage() {
         return (
           <div
             className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 animate-in fade-in duration-200"
-            onClick={() => setSelectedAudit(null)}
+            onClick={closeAuditModal}
           >
             <div
               className="bg-[#0F1626] border border-[#1E2A42] rounded-3xl w-full max-w-xl max-h-[90vh] overflow-y-auto shadow-2xl flex flex-col p-5 sm:p-6 space-y-5 animate-in zoom-in-95 duration-150"
@@ -539,7 +589,7 @@ export default function ReportsPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setSelectedAudit(null)}
+                  onClick={closeAuditModal}
                   className="w-9 h-9 rounded-xl bg-[#141B2E] border border-[#1E2A42] flex items-center justify-center text-slate-400 hover:text-white hover:border-slate-500 transition-colors shrink-0 cursor-pointer active:scale-95"
                   aria-label="Close modal"
                 >
@@ -611,9 +661,11 @@ export default function ReportsPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      setSelectedAudit(null);
+                      closeAuditModal();
                       if (compId) {
-                        navigate(`/reports/companies/${compId}?view=ledger`);
+                        navigate(`/reports/companies/${compId}?view=ledger`, {
+                          state: { from: `/reports?audit=${encodeURIComponent(selectedAudit.company_name)}` }
+                        });
                       } else {
                         navigate('/companies');
                       }
@@ -638,9 +690,11 @@ export default function ReportsPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      setSelectedAudit(null);
+                      closeAuditModal();
                       if (compId) {
-                        navigate(`/reports/companies/${compId}?view=invoice`);
+                        navigate(`/reports/companies/${compId}?view=invoice`, {
+                          state: { from: `/reports?audit=${encodeURIComponent(selectedAudit.company_name)}` }
+                        });
                       } else {
                         navigate('/companies');
                       }
@@ -665,8 +719,10 @@ export default function ReportsPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      setSelectedAudit(null);
-                      navigate(`/shipments?search=${encodeURIComponent(selectedAudit.company_name)}`);
+                      closeAuditModal();
+                      navigate(`/shipments?search=${encodeURIComponent(selectedAudit.company_name)}`, {
+                        state: { from: `/reports?audit=${encodeURIComponent(selectedAudit.company_name)}` }
+                      });
                     }}
                     className="flex items-center gap-3 p-3 rounded-2xl bg-[#141B2E] border border-[#1E2A42] hover:border-purple-500/60 hover:bg-[#19233C] text-left transition-all group active:scale-[0.98] cursor-pointer"
                   >
@@ -688,8 +744,12 @@ export default function ReportsPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      setSelectedAudit(null);
-                      navigate('/payments?tab=outflow&mode=credit');
+                      closeAuditModal();
+                      if (compId) {
+                        navigate(`/payments?tab=pending&companyId=${compId}`);
+                      } else {
+                        navigate('/payments?tab=pending');
+                      }
                     }}
                     className="flex items-center gap-3 p-3 rounded-2xl bg-[#141B2E] border border-[#1E2A42] hover:border-amber-500/60 hover:bg-[#19233C] text-left transition-all group active:scale-[0.98] cursor-pointer"
                   >
@@ -721,8 +781,10 @@ export default function ReportsPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      setSelectedAudit(null);
-                      navigate(`/shipments?search=${encodeURIComponent(selectedAudit.company_name)}`);
+                      closeAuditModal();
+                      navigate(`/shipments?search=${encodeURIComponent(selectedAudit.company_name)}`, {
+                        state: { from: `/reports?audit=${encodeURIComponent(selectedAudit.company_name)}` }
+                      });
                     }}
                     className="text-[11px] font-bold text-[#22D3EE] hover:underline flex items-center gap-1 cursor-pointer"
                   >
@@ -741,8 +803,15 @@ export default function ReportsPage() {
                         <div
                           key={wb.waybill_number || wb.id || wIdx}
                           onClick={() => {
-                            setSelectedAudit(null);
-                            navigate(`/waybills/${wb.waybill_number}`);
+                            const auditName = selectedAudit.company_name;
+                            const auditId = selectedAudit.company_id || compId;
+                            navigate(`/waybills/${wb.waybill_number || wb.id}`, {
+                              state: {
+                                from: `/reports?audit=${encodeURIComponent(auditName)}`,
+                                auditCompany: auditName,
+                                auditCompanyId: auditId,
+                              },
+                            });
                           }}
                           className="p-3 hover:bg-[#162238] transition-colors flex items-center justify-between gap-3 cursor-pointer group"
                         >
@@ -792,8 +861,10 @@ export default function ReportsPage() {
                     <button
                       type="button"
                       onClick={() => {
-                        setSelectedAudit(null);
-                        navigate(`/shipments?search=${encodeURIComponent(selectedAudit.company_name)}`);
+                        closeAuditModal();
+                        navigate(`/shipments?search=${encodeURIComponent(selectedAudit.company_name)}`, {
+                          state: { from: `/reports?audit=${encodeURIComponent(selectedAudit.company_name)}` }
+                        });
                       }}
                       className="px-3 py-1.5 bg-[#141B2E] hover:bg-[#1E2A42] border border-[#1E2A42] text-[#22D3EE] rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                     >

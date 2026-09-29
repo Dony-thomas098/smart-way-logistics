@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { getWaybill } from '../api/waybillApi';
 import BookingWizard from '../components/booking/BookingWizard';
 import { Skeleton } from '../components/ui/Skeleton';
@@ -9,11 +9,14 @@ import { AlertCircle } from 'lucide-react';
 export default function EditBookingPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [initialData, setInitialData] = useState(null);
   const [waybillNumber, setWaybillNumber] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const returnFrom = location.state?.from;
 
   useEffect(() => {
     async function load() {
@@ -79,8 +82,12 @@ export default function EditBookingPage() {
         icon={AlertCircle}
         title="Unable to load waybill"
         message={error || 'Waybill not found'}
-        actionLabel="Back to Shipments"
-        onAction={() => navigate('/shipments')}
+        actionLabel={returnFrom ? "Go Back" : "Back to Shipments"}
+        onAction={() => {
+          if (returnFrom) navigate(returnFrom);
+          else if (window.history.length > 1) navigate(-1);
+          else navigate('/shipments');
+        }}
       />
     );
   }
@@ -91,7 +98,11 @@ export default function EditBookingPage() {
       waybillId={id}
       waybillNumber={waybillNumber}
       initialData={initialData}
-      onSuccess={() => navigate(`/waybills/${id}`)}
+      onSuccess={() => {
+        navigate(`/waybills/${waybillNumber || id}`, {
+          state: { from: returnFrom }
+        });
+      }}
     />
   );
 }

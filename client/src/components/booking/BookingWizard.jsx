@@ -95,10 +95,14 @@ export default function BookingWizard({
   const handleCancel = () => {
     // Check if form is dirty
     const isDirty = form.from_location || form.to_location || form.consignor_name || form.freight;
-    if (isDirty) {
+    if (isDirty && mode !== 'edit') {
       setShowExitConfirm(true);
     } else {
-      navigate('/shipments');
+      if (window.history.length > 1) {
+        navigate(-1);
+      } else {
+        navigate(mode === 'edit' && waybillId ? `/waybills/${waybillId}` : '/shipments');
+      }
     }
   };
 
@@ -282,7 +286,11 @@ export default function BookingWizard({
         danger
         onConfirm={() => {
           setShowExitConfirm(false);
-          navigate('/shipments');
+          if (window.history.length > 1) {
+            navigate(-1);
+          } else {
+            navigate(mode === 'edit' && waybillId ? `/waybills/${waybillId}` : '/shipments');
+          }
         }}
         onCancel={() => setShowExitConfirm(false)}
       />

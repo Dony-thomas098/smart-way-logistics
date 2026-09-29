@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import {
   getWaybill,
   updateWaybill,
@@ -49,7 +49,10 @@ const TABS = [
 export default function WaybillDetailsPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
+
+  const returnUrl = location.state?.from || '/shipments';
 
   const [activeTab, setActiveTab] = useState('details');
   const [waybill, setWaybill] = useState(null);
@@ -204,8 +207,12 @@ export default function WaybillDetailsPage() {
         icon={AlertCircle}
         title="Waybill not found"
         message={error || 'Unable to retrieve this waybill'}
-        actionLabel="Back to Shipments"
-        onAction={() => navigate('/shipments')}
+        actionLabel={location.state?.from ? "Go Back" : "Back to Shipments"}
+        onAction={() => {
+          if (location.state?.from) navigate(location.state.from);
+          else if (window.history.length > 1) navigate(-1);
+          else navigate('/shipments');
+        }}
       />
     );
   }
@@ -222,7 +229,16 @@ export default function WaybillDetailsPage() {
 
       {/* Header */}
       <PageHeader
-        backTo="/shipments"
+        backTo={returnUrl}
+        onBack={() => {
+          if (location.state?.from) {
+            navigate(location.state.from);
+          } else if (window.history.length > 1) {
+            navigate(-1);
+          } else {
+            navigate(returnUrl);
+          }
+        }}
         title={waybill.waybill_number}
         subtitle={`${formatDate(waybill.booking_date)} • ${waybill.from_location} → ${waybill.to_location}`}
         rightAction={
@@ -246,7 +262,12 @@ export default function WaybillDetailsPage() {
               {canEdit && (
                 <button
                   type="button"
-                  onClick={() => navigate(`/bookings/edit/${waybill.id}`)}
+                  onClick={() => navigate(`/bookings/edit/${waybill.id}`, {
+                    state: {
+                      from: returnUrl,
+                      waybillNumber: waybill.waybill_number,
+                    }
+                  })}
                   title="Edit Waybill"
                   className="p-2 rounded-xl bg-[#141B2E] border border-[#1E2A42] text-[#8A99B3] hover:text-[#22D3EE] hover:border-[#22D3EE]/40 transition-colors cursor-pointer"
                 >
@@ -709,7 +730,12 @@ export default function WaybillDetailsPage() {
               type="button"
               onClick={() => {
                 setShowActionMenu(false);
-                navigate(`/bookings/edit/${waybill.id}`);
+                navigate(`/bookings/edit/${waybill.id}`, {
+                  state: {
+                    from: returnUrl,
+                    waybillNumber: waybill.waybill_number,
+                  }
+                });
               }}
               className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-[#0F1626] border border-[#1E2A42] text-xs font-semibold text-[#EEF2F7] hover:border-[#22D3EE]/40 transition-colors cursor-pointer"
             >
