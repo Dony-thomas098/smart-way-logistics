@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { getSalariesSummary } from '../api/salariesApi';
 import GenerateSalariesModal from '../components/salaries/GenerateSalariesModal';
+import { formatINR } from '../utils/formatters';
 
 export default function SalariesPage() {
   const [staffList, setStaffList] = useState([]);
@@ -38,7 +39,7 @@ export default function SalariesPage() {
           <div>
             <h1 className="text-2xl font-bold text-white">Salaries Overview</h1>
             <p className="text-slate-400 text-sm mt-0.5">
-              Total Outstanding Balance: <strong className="text-emerald-400 text-lg">₹{totalOwed.toFixed(2)}</strong>
+              Total Outstanding Balance: <strong className="text-emerald-400 text-lg font-mono">{formatINR(totalOwed)}</strong>
             </p>
           </div>
 
@@ -103,8 +104,8 @@ export default function SalariesPage() {
                       </td>
                       <td className="px-6 py-4 text-slate-300">{st.phone}</td>
                       <td className="px-6 py-4 text-right">
-                        <span className={`font-semibold ${st.total_balance > 0 ? 'text-red-400' : 'text-slate-300'}`}>
-                          ₹{st.total_balance.toFixed(2)}
+                        <span className={`font-semibold font-mono ${st.total_balance > 0 ? 'text-red-400' : 'text-slate-300'}`}>
+                          {formatINR(st.total_balance)}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-right">

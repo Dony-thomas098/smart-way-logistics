@@ -273,8 +273,8 @@ export default function PendingPaymentsPage({ embedded = false }) {
                 }`}
               >
                 <div>
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <div className="flex items-center gap-2">
+                  <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
+                    <div className="flex items-center gap-2 min-w-0 flex-1 pr-1">
                       {canSettle && (
                         <input
                           type="checkbox"
@@ -285,14 +285,14 @@ export default function PendingPaymentsPage({ embedded = false }) {
                       )}
                       <Link
                         to={`/waybills/${p.waybill_id}`}
-                        className="font-mono font-bold text-sm text-[#22D3EE] hover:underline"
+                        className="font-mono font-bold text-sm text-[#22D3EE] hover:underline truncate"
                       >
                         {wb.waybill_number}
                       </Link>
                     </div>
 
-                    <div className="text-right">
-                      <div className="font-mono font-bold text-sm text-[#EEF2F7]">
+                    <div className="text-right shrink-0 whitespace-nowrap pl-2">
+                      <div className="font-mono font-bold text-sm text-[#EEF2F7] whitespace-nowrap">
                         {formatINR(p.amount)}
                       </div>
                       <Badge variant={wb.payment_mode === 'topay' ? 'amber' : 'cyan'} className="mt-0.5">

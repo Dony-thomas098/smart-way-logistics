@@ -678,16 +678,16 @@ export default function DailyCollectionsPage({ embedded = false }) {
                     className="p-4 hover:border-[#22D3EE]/40 transition-all flex flex-col justify-between"
                   >
                     <div>
-                      <div className="flex items-start justify-between gap-2 mb-2">
-                        <div>
-                          <span className="font-bold text-sm text-[#EEF2F7]">
+                      <div className="flex items-start justify-between gap-2 mb-2 min-w-0">
+                        <div className="min-w-0 flex-1 pr-1">
+                          <span className="font-bold text-sm text-[#EEF2F7] truncate block">
                             {formatDate(c.date)}
                           </span>
-                          <div className="text-xs font-semibold text-[#22D3EE] font-mono mt-0.5">
+                          <div className="text-xs font-semibold text-[#22D3EE] font-mono mt-0.5 truncate">
                             {c.vehicle?.vehicle_number}
                           </div>
                         </div>
-                        <Badge variant={isPositive ? 'emerald' : 'red'}>
+                        <Badge variant={isPositive ? 'emerald' : 'red'} className="shrink-0 whitespace-nowrap">
                           {formatINR(c.balance)}
                         </Badge>
                       </div>

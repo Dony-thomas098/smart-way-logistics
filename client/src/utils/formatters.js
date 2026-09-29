@@ -7,10 +7,10 @@
 export function formatINR(amount, showDecimals = false) {
   const num = Number(amount || 0);
   if (isNaN(num)) return '₹0';
-  return num.toLocaleString('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    minimumFractionDigits: showDecimals ? 2 : 0,
+  // Only show decimals if explicitly requested AND there is a fractional amount, or if force requested
+  const hasDecimals = showDecimals && (num % 1 !== 0);
+  return '₹' + num.toLocaleString('en-IN', {
+    minimumFractionDigits: hasDecimals ? 2 : 0,
     maximumFractionDigits: showDecimals ? 2 : 0,
   });
 }

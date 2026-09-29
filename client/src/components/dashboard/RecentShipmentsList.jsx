@@ -46,19 +46,19 @@ export default function RecentShipmentsList({ waybills = [], hasFilters = false,
             <Link
               key={wb.id}
               to={`/waybills/${wb.id}`}
-              className="flex items-center justify-between p-3.5 hover:bg-[#1E2A42]/30 active:bg-[#1E2A42]/50 transition-colors gap-3"
+              className="flex items-center justify-between p-3.5 hover:bg-[#1E2A42]/30 active:bg-[#1E2A42]/50 transition-colors gap-3 min-w-0"
             >
               {/* Icon & Waybill Details */}
-              <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center gap-3 min-w-0 flex-1 pr-1">
                 <div className="w-9 h-9 rounded-xl bg-[#0F1626] border border-[#1E2A42] flex items-center justify-center text-[#22D3EE] shrink-0">
                   <Package className="w-4 h-4" />
                 </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-sm text-[#EEF2F7] tracking-tight">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-mono font-bold text-sm text-[#EEF2F7] tracking-tight truncate">
                       {wb.waybill_number}
                     </span>
-                    <span className="text-[10px] text-[#5C6B87] font-mono">
+                    <span className="text-[10px] text-[#5C6B87] font-mono shrink-0 whitespace-nowrap">
                       {formatDate(wb.booking_date)}
                     </span>
                   </div>
@@ -69,11 +69,11 @@ export default function RecentShipmentsList({ waybills = [], hasFilters = false,
               </div>
 
               {/* Amount & Status Badge */}
-              <div className="text-right shrink-0 flex flex-col items-end gap-1">
-                <span className="font-mono font-bold text-sm text-[#EEF2F7]">
+              <div className="text-right shrink-0 whitespace-nowrap flex flex-col items-end gap-1 pl-1">
+                <span className="font-mono font-bold text-sm text-[#EEF2F7] whitespace-nowrap">
                   {formatINR(wb.grand_total)}
                 </span>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <span className={`text-[9px] font-bold tracking-wider ${tagColor}`}>
                     {paymentTag}
                   </span>

@@ -24,43 +24,45 @@ export default function ShipmentCard({ waybill }) {
       to={`/waybills/${waybill.id}`}
       id={`waybill-item-${waybill.id}`}
       onClick={handleClick}
-      className="bg-[#141B2E] border border-[#1E2A42] rounded-2xl p-4 flex flex-col justify-between hover:border-[#22D3EE]/40 active:bg-[#141B2E]/80 transition-all select-none block"
+      className="bg-[#141B2E] border border-[#1E2A42] rounded-2xl p-4 flex flex-col justify-between hover:border-[#22D3EE]/40 active:bg-[#141B2E]/80 transition-all select-none block overflow-hidden"
     >
       {/* Top Line: Waybill Number + Booking Date & Amount + Payment Tag */}
-      <div className="flex items-start justify-between gap-3 mb-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="font-mono font-bold text-sm text-[#EEF2F7] tracking-tight hover:text-[#22D3EE] transition-colors">
+      <div className="flex items-start justify-between gap-2 mb-3 min-w-0">
+        <div className="min-w-0 flex-1 pr-1">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="font-mono font-bold text-sm text-[#EEF2F7] tracking-tight hover:text-[#22D3EE] transition-colors truncate">
               {waybill.waybill_number}
             </span>
-            <span className="text-[10px] text-[#5C6B87] font-mono">
+            <span className="text-[10px] text-[#5C6B87] font-mono shrink-0 whitespace-nowrap">
               {formatDate(waybill.booking_date)}
             </span>
           </div>
           <div className="text-xs text-[#8A99B3] mt-0.5 font-medium truncate">
-            {waybill.consignor_name || 'Consignor'} → <span className="text-[#EEF2F7]">{waybill.consignee_name}</span>
+            <span>{waybill.consignor_name || 'Consignor'}</span>
+            <span className="mx-1 text-[#5C6B87]">→</span>
+            <span className="text-[#EEF2F7]">{waybill.consignee_name}</span>
           </div>
         </div>
 
-        <div className="text-right shrink-0">
-          <div className="font-mono font-bold text-sm text-[#EEF2F7]">
-            {formatINR(waybill.grand_total, true)}
+        <div className="text-right shrink-0 whitespace-nowrap pl-2">
+          <div className="font-mono font-bold text-sm text-[#EEF2F7] whitespace-nowrap">
+            {formatINR(waybill.grand_total)}
           </div>
-          <div className={`text-[9px] font-bold tracking-wider uppercase mt-0.5 ${tagColor}`}>
+          <div className={`text-[9px] font-bold tracking-wider uppercase mt-0.5 whitespace-nowrap ${tagColor}`}>
             {paymentTag}
           </div>
         </div>
       </div>
 
       {/* Dotted Route Connector */}
-      <div className="flex items-center justify-between gap-2 py-2 border-t border-b border-[#1E2A42]/60 my-1 text-xs">
-        <span className="font-semibold text-[#EEF2F7] truncate">{waybill.from_location}</span>
-        <div className="flex-1 flex items-center justify-center gap-1 px-2">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#22D3EE]" />
-          <span className="flex-1 h-px border-t border-dashed border-[#1E2A42]" />
-          <span className="w-1.5 h-1.5 rounded-full bg-[#22D3EE]" />
+      <div className="flex items-center justify-between gap-2 py-2 border-t border-b border-[#1E2A42]/60 my-1 text-xs min-w-0">
+        <span className="font-semibold text-[#EEF2F7] truncate max-w-[42%]">{waybill.from_location}</span>
+        <div className="flex-1 flex items-center justify-center gap-1 px-1 shrink-0">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#22D3EE] shrink-0" />
+          <span className="flex-1 h-px border-t border-dashed border-[#1E2A42] min-w-[12px]" />
+          <span className="w-1.5 h-1.5 rounded-full bg-[#22D3EE] shrink-0" />
         </div>
-        <span className="font-semibold text-[#EEF2F7] truncate">{waybill.to_location}</span>
+        <span className="font-semibold text-[#EEF2F7] truncate max-w-[42%] text-right">{waybill.to_location}</span>
       </div>
 
       {/* Bottom Row: Packages, Trip/EWay tags & Status Badge */}
