@@ -307,6 +307,9 @@ model Payment {
   settled_by       String?
   settlement_batch String?
 
+  @@index([status])
+  @@index([paid_date])
+  @@index([due_date])
   @@map("payments")
 }
 

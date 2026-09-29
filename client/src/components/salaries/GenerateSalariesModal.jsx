@@ -5,13 +5,13 @@ export default function GenerateSalariesModal({ isOpen, onClose, onComplete }) {
   const [loading, setLoading] = useState(false);
   const [drafts, setDrafts] = useState([]);
   const [error, setError] = useState('');
-  
+
   // Start date defaults to current week's Monday
   const today = new Date();
   const day = today.getDay(); // 0 = Sunday, 1 = Monday...
   const diff = today.getDate() - day + (day === 0 ? -6 : 1);
   const monday = new Date(today.setDate(diff));
-  
+
   const [startDate, setStartDate] = useState(monday.toISOString().split('T')[0]);
   const [endDate, setEndDate] = useState('');
 
@@ -75,7 +75,7 @@ export default function GenerateSalariesModal({ isOpen, onClose, onComplete }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
       <div className="w-full max-w-3xl bg-slate-900 border border-slate-700/50 rounded-2xl shadow-2xl flex flex-col max-h-[90vh]">
-        
+
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-5 border-b border-slate-800">
           <div>
@@ -183,7 +183,7 @@ export default function GenerateSalariesModal({ isOpen, onClose, onComplete }) {
             <button
               onClick={handleConfirm}
               disabled={loading}
-              className="flex-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-xl py-2.5 text-sm font-semibold transition-all shadow-lg shadow-emerald-500/20"
+              className="flex-1 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl py-2.5 text-sm font-semibold transition-all shadow-lg shadow-blue-500/25"
             >
               {loading ? 'Saving...' : 'Confirm & Create'}
             </button>

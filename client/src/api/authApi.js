@@ -1,18 +1,76 @@
 import axios from 'axios';
+
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 const api = axios.create({
   baseURL: API_BASE,
   headers: { 'Content-Type': 'application/json' },
 });
 
-// Automatically attach JWT token to every request if present
+// Light in-memory response cache for GET requests
+const getCache = new Map();
+const CACHE_TTL_MS = 15000; // 15 seconds TTL for instant module switching
+
+export function clearApiCache() {
+  getCache.clear();
+}
+
+// Automatically attach JWT token to every request if present & clear cache on write operations
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('swl_token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+
+  // Clear GET cache whenever data is created/modified/deleted
+  if (['post', 'put', 'delete', 'patch'].includes(config.method?.toLowerCase())) {
+    getCache.clear();
+  }
+
   return config;
 });
+
+// Serve cached GET requests instantly
+api.interceptors.request.use((config) => {
+  if (
+    config.method?.toLowerCase() === 'get' &&
+    !config.bypassCache &&
+    (!config.responseType || config.responseType === 'json')
+  ) {
+    const key = `${config.url}?${JSON.stringify(config.params || {})}`;
+    const cached = getCache.get(key);
+    if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
+      config.adapter = () =>
+        Promise.resolve({
+          data: cached.data,
+          status: 200,
+          statusText: 'OK',
+          headers: cached.headers,
+          config,
+        });
+    }
+  }
+  return config;
+});
+
+// Cache successful GET responses
+api.interceptors.response.use(
+  (response) => {
+    if (
+      response.config.method?.toLowerCase() === 'get' &&
+      response.status === 200 &&
+      (!response.config.responseType || response.config.responseType === 'json')
+    ) {
+      const key = `${response.config.url}?${JSON.stringify(response.config.params || {})}`;
+      getCache.set(key, {
+        data: response.data,
+        headers: response.headers,
+        timestamp: Date.now(),
+      });
+    }
+    return response;
+  },
+  (error) => Promise.reject(error)
+);
 
 // ─── Auth API ────────────────────────────────────────────────────────────────
 

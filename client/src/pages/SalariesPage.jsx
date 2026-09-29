@@ -44,9 +44,9 @@ export default function SalariesPage() {
 
           <button
             onClick={() => setGenerateModalOpen(true)}
-            className="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white
-              rounded-xl px-5 py-2.5 text-sm font-semibold transition-all shadow-lg shadow-emerald-500/20
-              hover:shadow-emerald-500/30 active:scale-[0.98]"
+            className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white
+              rounded-xl px-5 py-2.5 text-sm font-semibold transition-all shadow-lg shadow-blue-500/20
+              hover:shadow-blue-500/30 active:scale-[0.98]"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
@@ -86,7 +86,16 @@ export default function SalariesPage() {
                 <tbody className="divide-y divide-slate-800/80">
                   {staffList.map(st => (
                     <tr key={st.id} className="hover:bg-slate-800/30 transition-colors group">
-                      <td className="px-6 py-4 text-white font-medium">{st.name}</td>
+                      <td className="px-6 py-4 text-white font-medium">
+                        <Link
+                          to={`/staff/${st.id}`}
+                          className="hover:text-cyan-400 hover:underline transition-colors inline-flex items-center gap-1.5"
+                          title="View Staff Salary & Payments"
+                        >
+                          <span>{st.name}</span>
+                          <span className="text-xs text-cyan-400 opacity-70">↗</span>
+                        </Link>
+                      </td>
                       <td className="px-6 py-4">
                         <span className="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 capitalize">
                           {st.role.replace('_', ' ')}

@@ -124,22 +124,64 @@ router.get('/summary', async (req, res) => {
     const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
     
-    // 1. Waybills count
-    const waybillsCurrent = await prisma.waybill.count({ where: { booking_date: { gte: currentMonthStart } } });
-    const waybillsLast = await prisma.waybill.count({ where: { booking_date: { gte: lastMonthStart, lte: lastMonthEnd } } });
-    
-    // 2. Collections & Expenses using single source of truth (counted once by arrival date)
-    const collectionsCurrent = await getCollectionsMetrics({
-      startDate: currentMonthStart,
-      endDate: currentMonthEnd,
-      prismaClient: prisma,
+    const weekStart = new Date(now);
+    weekStart.setDate(now.getDate() - now.getDay()); // Sunday
+    weekStart.setHours(0,0,0,0);
+
+    const todayStart = new Date();
+    todayStart.setHours(0,0,0,0);
+
+    const trendRanges = Array.from({ length: 6 }, (_, idx) => {
+      const i = 5 - idx;
+      const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59, 999);
+      return { start, end };
     });
 
-    const collectionsLast = await getCollectionsMetrics({
-      startDate: lastMonthStart,
-      endDate: lastMonthEnd,
-      prismaClient: prisma,
-    });
+    // Run ALL independent DB queries in parallel for maximum speed
+    const [
+      waybillsCurrent,
+      waybillsLast,
+      collectionsCurrent,
+      collectionsLast,
+      pendingCurrent,
+      recentWaybills,
+      dailyCollectionsList,
+      deliveriesWeek,
+      activeTrips,
+      topRoutes,
+      trendMetricsList
+    ] = await Promise.all([
+      prisma.waybill.count({ where: { booking_date: { gte: currentMonthStart } } }),
+      prisma.waybill.count({ where: { booking_date: { gte: lastMonthStart, lte: lastMonthEnd } } }),
+      getCollectionsMetrics({ startDate: currentMonthStart, endDate: currentMonthEnd, prismaClient: prisma }),
+      getCollectionsMetrics({ startDate: lastMonthStart, endDate: lastMonthEnd, prismaClient: prisma }),
+      prisma.waybill.count({ where: { status: { not: 'delivered' } } }),
+      prisma.waybill.findMany({
+        take: 100,
+        orderBy: { booking_date: 'desc' },
+        include: {
+          payment: true,
+          assigned_staff: true,
+          billed_company: { select: { id: true, name: true } }
+        }
+      }),
+      prisma.dailyCollection.findMany({
+        where: { date: { gte: currentMonthStart } },
+        orderBy: { date: 'desc' },
+        include: { staff: true, helper: true, vehicle: true }
+      }),
+      prisma.waybill.count({ where: { status: 'delivered', booking_date: { gte: weekStart } } }),
+      prisma.dailyCollection.count({ where: { date: { gte: todayStart } } }),
+      prisma.waybill.groupBy({
+        by: ['from_location', 'to_location'],
+        _count: { waybill_number: true },
+        where: { booking_date: { gte: currentMonthStart } },
+        orderBy: { _count: { waybill_number: 'desc' } },
+        take: 5
+      }),
+      Promise.all(trendRanges.map(r => getCollectionsMetrics({ startDate: r.start, endDate: r.end, prismaClient: prisma })))
+    ]);
 
     const collectedCurrent = collectionsCurrent.moneyCollected;
     const spentCurrent = collectionsCurrent.registerSpent;
@@ -148,45 +190,12 @@ router.get('/summary', async (req, res) => {
     
     const netCurrent = Number((collectedCurrent - spentCurrent).toFixed(2));
     const netLast = Number((collectedLast - spentLast).toFixed(2));
-    
-    // 3. Pending Deliveries
-    const pendingCurrent = await prisma.waybill.count({ where: { status: { not: 'delivered' } } });
-    
-    // 4. Trends (Last 6 months) using single collection rule
-    const trends = [];
-    for (let i = 5; i >= 0; i--) {
-      const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59, 999);
-      
-      const mMetrics = await getCollectionsMetrics({
-        startDate: start,
-        endDate: end,
-        prismaClient: prisma,
-      });
 
-      trends.push({
-        name: start.toLocaleString('default', { month: 'short' }),
-        collected: mMetrics.moneyCollected,
-        spent: mMetrics.registerSpent,
-      });
-    }
-    
-    // 5. Recent Waybills & Collections Details
-    const recentWaybills = await prisma.waybill.findMany({
-      take: 100,
-      orderBy: { booking_date: 'desc' },
-      include: {
-        payment: true,
-        assigned_staff: true,
-        billed_company: { select: { id: true, name: true } }
-      }
-    });
-
-    const dailyCollectionsList = await prisma.dailyCollection.findMany({
-      where: { date: { gte: currentMonthStart } },
-      orderBy: { date: 'desc' },
-      include: { staff: true, helper: true, vehicle: true }
-    });
+    const trends = trendRanges.map((r, idx) => ({
+      name: r.start.toLocaleString('default', { month: 'short' }),
+      collected: trendMetricsList[idx].moneyCollected,
+      spent: trendMetricsList[idx].registerSpent,
+    }));
 
     const collectionsFormatted = dailyCollectionsList.map(c => ({
       id: c.id,
@@ -219,28 +228,6 @@ router.get('/summary', async (req, res) => {
       payment_method: p.payment_method || 'PAID',
       status: p.waybill?.status || 'delivered',
     }));
-    
-    // 6. Right Sidebar Stats
-    const weekStart = new Date(now);
-    weekStart.setDate(now.getDate() - now.getDay()); // Sunday
-    weekStart.setHours(0,0,0,0);
-    const deliveriesWeek = await prisma.waybill.count({
-      where: { status: 'delivered', booking_date: { gte: weekStart } }
-    });
-    
-    const todayStart = new Date();
-    todayStart.setHours(0,0,0,0);
-    const activeTrips = await prisma.dailyCollection.count({
-      where: { date: { gte: todayStart } }
-    });
-    
-    const topRoutes = await prisma.waybill.groupBy({
-      by: ['from_location', 'to_location'],
-      _count: { waybill_number: true },
-      where: { booking_date: { gte: currentMonthStart } },
-      orderBy: { _count: { waybill_number: 'desc' } },
-      take: 5
-    });
     
     res.json({
       stats: {

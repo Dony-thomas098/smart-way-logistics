@@ -131,7 +131,7 @@ router.post(
         });
         if (exists) continue;
 
-        await prisma.salaryWeek.create({
+        const week = await prisma.salaryWeek.create({
           data: {
             staff_id: row.staff_id,
             week_start_date,
@@ -139,6 +139,30 @@ router.post(
             base_amount: row.base_amount
           }
         });
+
+        if (Number(row.incentive) > 0) {
+          await prisma.salaryAdjustment.create({
+            data: {
+              salary_week_id: week.id,
+              type: 'ADDITION',
+              amount: Number(row.incentive),
+              reason: 'Weekly Incentive',
+              created_by: req.user?.id
+            }
+          });
+        }
+
+        if (Number(row.advance_deduction) > 0) {
+          await prisma.salaryAdjustment.create({
+            data: {
+              salary_week_id: week.id,
+              type: 'DEDUCTION',
+              amount: Number(row.advance_deduction),
+              reason: 'Advance Deduction',
+              created_by: req.user?.id
+            }
+          });
+        }
         created++;
       }
       res.json({ message: `Created ${created} salary weeks.` });

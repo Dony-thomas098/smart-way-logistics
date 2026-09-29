@@ -13,43 +13,41 @@ router.get('/summary', async (req, res) => {
     const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const currentMonthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
 
-    // 1. Current Month Collection Metrics & Cards
-    const currentMetrics = await getCollectionsMetrics({
-      startDate: currentMonthStart,
-      endDate: currentMonthEnd,
-      prismaClient: prisma,
-    });
-
-    // 2. Monthly Collections Trend (Last 6 months) using single collection rule
-    const monthlyCollections = [];
-    for (let i = 5; i >= 0; i--) {
+    const monthRanges = Array.from({ length: 6 }, (_, idx) => {
+      const i = 5 - idx;
       const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59, 999);
       const label = start.toLocaleString('en-US', { month: 'short', year: 'numeric' });
-
-      const monthMetrics = await getCollectionsMetrics({
-        startDate: start,
-        endDate: end,
-        prismaClient: prisma,
-      });
-
-      monthlyCollections.push({
-        month: label,
-        total: monthMetrics.moneyCollected,
-        register: monthMetrics.registerCollected,
-        directSettled: monthMetrics.directSettledTotal,
-      });
-    }
-
-    // 3. Popular Routes (This month)
-    const popularRoutesRaw = await prisma.waybill.groupBy({
-      by: ['from_location', 'to_location'],
-      _count: { id: true },
-      _avg: { freight: true },
-      where: { booking_date: { gte: currentMonthStart } },
-      orderBy: { _count: { id: 'desc' } },
-      take: 6,
+      return { start, end, label };
     });
+
+    const [currentMetrics, monthMetricsList, popularRoutesRaw] = await Promise.all([
+      getCollectionsMetrics({
+        startDate: currentMonthStart,
+        endDate: currentMonthEnd,
+        prismaClient: prisma,
+      }),
+      Promise.all(monthRanges.map(r => getCollectionsMetrics({
+        startDate: r.start,
+        endDate: r.end,
+        prismaClient: prisma,
+      }))),
+      prisma.waybill.groupBy({
+        by: ['from_location', 'to_location'],
+        _count: { id: true },
+        _avg: { freight: true },
+        where: { booking_date: { gte: currentMonthStart } },
+        orderBy: { _count: { id: 'desc' } },
+        take: 6,
+      })
+    ]);
+
+    const monthlyCollections = monthRanges.map((r, idx) => ({
+      month: r.label,
+      total: monthMetricsList[idx].moneyCollected,
+      register: monthMetricsList[idx].registerCollected,
+      directSettled: monthMetricsList[idx].directSettledTotal,
+    }));
 
     const popularRoutes = popularRoutesRaw.map((row) => ({
       from: row.from_location,

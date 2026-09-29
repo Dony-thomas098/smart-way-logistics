@@ -172,11 +172,11 @@ export default function VehiclesPage({ embedded = false }) {
                 </thead>
                 <tbody className="divide-y divide-slate-800/80">
                   {vehicles.map(v => (
-                    <tr key={v.id} className="hover:bg-slate-800/30 transition-colors group">
+                    <tr key={v.id} className="hover:bg-slate-800/30 transition-colors group cursor-pointer" onClick={() => openEdit(v)}>
                       <td className="px-6 py-4 text-white font-medium">
-                        <span className="font-mono">{v.vehicle_number}</span>
+                        <span className="font-mono text-cyan-400 group-hover:underline">{v.vehicle_number}</span>
                       </td>
-                      <td className="px-6 py-4 text-slate-300">{v.vehicle_name}</td>
+                      <td className="px-6 py-4 text-slate-300 group-hover:text-white transition-colors">{v.vehicle_name}</td>
                       <td className="px-6 py-4">
                         {v.is_expiring ? (
                           <div className="flex flex-col gap-1">
