@@ -75,6 +75,7 @@ export default function WaybillDetailsPage() {
   const [invoiceNumberInput, setInvoiceNumberInput] = useState('');
 
   // Payment update form state
+  const [paymentModeInput, setPaymentModeInput] = useState('paid');
   const [paymentStatusInput, setPaymentStatusInput] = useState('pending');
   const [paymentMethodInput, setPaymentMethodInput] = useState('Cash');
   const [paymentPaidDateInput, setPaymentPaidDateInput] = useState('');
@@ -98,7 +99,8 @@ export default function WaybillDetailsPage() {
       setEwayNumberInput(wb.eway_bill_number || '');
       setEwayValidUntilInput(wb.eway_bill_valid_until ? wb.eway_bill_valid_until.slice(0, 10) : '');
       setInvoiceNumberInput(wb.invoice_number || '');
-      setPaymentStatusInput(wb.payment?.status || 'pending');
+      setPaymentModeInput(wb.payment_mode || 'paid');
+      setPaymentStatusInput(wb.payment?.status || (wb.payment_mode === 'paid' ? 'paid' : wb.payment_mode === 'credit' ? 'credit' : 'pending'));
       setPaymentMethodInput(wb.payment?.payment_method || 'Cash');
       setPaymentPaidDateInput(wb.payment?.paid_date ? wb.payment.paid_date.slice(0, 10) : '');
       setPaymentDueDateInput(wb.payment?.due_date ? wb.payment.due_date.slice(0, 10) : '');
@@ -152,10 +154,11 @@ export default function WaybillDetailsPage() {
     e.preventDefault();
     try {
       const updated = await updateWaybill(id, {
+        payment_mode: paymentModeInput,
         payment_status: paymentStatusInput,
-        payment_method: paymentStatusInput === 'paid' ? paymentMethodInput : null,
+        payment_method: (paymentModeInput === 'paid' || paymentStatusInput === 'paid') ? paymentMethodInput : null,
         payment_paid_date: paymentStatusInput === 'paid' ? (paymentPaidDateInput || new Date().toISOString().slice(0, 10)) : null,
-        payment_due_date: paymentStatusInput === 'credit' ? (paymentDueDateInput || null) : null,
+        payment_due_date: (paymentModeInput === 'credit' || paymentStatusInput === 'credit') ? (paymentDueDateInput || null) : null,
       });
       setWaybill(updated);
       setShowPaymentModal(false);
@@ -625,9 +628,43 @@ export default function WaybillDetailsPage() {
       <BottomSheet
         isOpen={showPaymentModal}
         onClose={() => setShowPaymentModal(false)}
-        title="Update Payment Details"
+        title="Update Billing & Payment Details"
       >
         <form onSubmit={handleSavePayment} className="space-y-4">
+          {/* Payment Mode Selection */}
+          <Field label="Payment Mode" required>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { id: 'paid', label: 'Paid', desc: 'Cash / UPI / Direct' },
+                { id: 'topay', label: 'To-Pay', desc: 'Collect on Delivery' },
+                { id: 'credit', label: 'Credit', desc: 'Billed to Account' },
+              ].map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    setPaymentModeInput(m.id);
+                    if (m.id === 'paid') {
+                      setPaymentStatusInput('paid');
+                    } else if (m.id === 'topay') {
+                      setPaymentStatusInput('pending');
+                    } else if (m.id === 'credit') {
+                      setPaymentStatusInput('credit');
+                    }
+                  }}
+                  className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
+                    paymentModeInput === m.id
+                      ? 'bg-[#22D3EE]/15 border-[#22D3EE] text-[#22D3EE] font-bold shadow-[0_0_12px_rgba(34,211,238,0.2)]'
+                      : 'bg-[#0F1626] border-[#1E2A42] text-[#8A99B3] hover:text-[#EEF2F7] hover:border-[#5C6B87]'
+                  }`}
+                >
+                  <div className="text-xs uppercase font-extrabold">{m.label}</div>
+                  <div className="text-[9px] opacity-75 mt-0.5 truncate">{m.desc}</div>
+                </button>
+              ))}
+            </div>
+          </Field>
+
           <Field label="Payment Status" required>
             <select
               value={paymentStatusInput}
@@ -635,12 +672,12 @@ export default function WaybillDetailsPage() {
               className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-4 py-2.5 text-sm text-[#EEF2F7] focus:outline-none focus:border-[#22D3EE]/50 capitalize"
             >
               <option value="pending">Pending</option>
-              <option value="paid">Paid</option>
-              <option value="credit">Credit</option>
+              <option value="paid">Paid / Settled</option>
+              <option value="credit">Credit / Billed</option>
             </select>
           </Field>
 
-          {paymentStatusInput === 'paid' && (
+          {(paymentStatusInput === 'paid' || paymentModeInput === 'paid') && (
             <>
               <Field label="Payment Method">
                 <select
@@ -655,19 +692,21 @@ export default function WaybillDetailsPage() {
                 </select>
               </Field>
 
-              <Field label="Paid Date">
-                <input
-                  type="date"
-                  value={paymentPaidDateInput}
-                  onChange={(e) => setPaymentPaidDateInput(e.target.value)}
-                  className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-4 py-2.5 text-sm text-[#EEF2F7] focus:outline-none focus:border-[#22D3EE]/50 [color-scheme:dark]"
-                />
-              </Field>
+              {paymentStatusInput === 'paid' && (
+                <Field label="Paid Date">
+                  <input
+                    type="date"
+                    value={paymentPaidDateInput}
+                    onChange={(e) => setPaymentPaidDateInput(e.target.value)}
+                    className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-4 py-2.5 text-sm text-[#EEF2F7] focus:outline-none focus:border-[#22D3EE]/50 [color-scheme:dark]"
+                  />
+                </Field>
+              )}
             </>
           )}
 
-          {paymentStatusInput === 'credit' && (
-            <Field label="Due Date">
+          {(paymentStatusInput === 'credit' || paymentModeInput === 'credit') && (
+            <Field label="Payment Due Date (Optional)">
               <input
                 type="date"
                 value={paymentDueDateInput}
@@ -681,13 +720,13 @@ export default function WaybillDetailsPage() {
             <button
               type="button"
               onClick={() => setShowPaymentModal(false)}
-              className="flex-1 py-2.5 rounded-xl bg-[#0F1626] border border-[#1E2A42] text-xs font-bold text-[#8A99B3]"
+              className="flex-1 py-2.5 rounded-xl bg-[#0F1626] border border-[#1E2A42] text-xs font-bold text-[#8A99B3] cursor-pointer hover:text-white transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="flex-1 py-2.5 rounded-xl bg-gradient-to-br from-[#22D3EE] to-[#0891b2] text-[#062028] text-xs font-bold shadow-md"
+              className="flex-1 py-2.5 rounded-xl bg-gradient-to-br from-[#22D3EE] to-[#0891b2] text-[#062028] text-xs font-bold shadow-md cursor-pointer hover:scale-[1.02] transition-transform"
             >
               Save Payment
             </button>
