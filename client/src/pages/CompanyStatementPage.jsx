@@ -74,6 +74,7 @@ const prepareInvoiceData = (company, summary, rows, from, to) => {
     return {
       s_no: idx + 1,
       consignment_no: row.consignment_no || consignment_no,
+      date: row.date || from,
       from: row.from || routeFrom,
       to: row.to || routeTo,
       description: desc,

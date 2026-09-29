@@ -116,6 +116,7 @@ export default function GstTaxInvoice({ invoiceData }) {
       {
         s_no: 1,
         consignment_no: 'SWL530',
+        date: '2026-09-29',
         description: 'Automobile Spare Parts',
         package_text: '2 Cardboard boxes',
         weight: 12.5,
@@ -124,6 +125,7 @@ export default function GstTaxInvoice({ invoiceData }) {
       {
         s_no: 2,
         consignment_no: 'SWL527',
+        date: '2026-09-28',
         description: 'Engine Components & Filters',
         package_text: '3 Boxes',
         weight: 20.0,
@@ -132,6 +134,7 @@ export default function GstTaxInvoice({ invoiceData }) {
       {
         s_no: 3,
         consignment_no: 'SWL526',
+        date: '2026-09-27',
         description: 'Lube Oil & Accessories',
         package_text: '1 Box',
         weight: 8.5,
@@ -140,6 +143,7 @@ export default function GstTaxInvoice({ invoiceData }) {
       {
         s_no: 4,
         consignment_no: 'SWL522',
+        date: '2026-09-25',
         description: 'Commercial Vehicle Gaskets',
         package_text: '2 Boxes',
         weight: 15.0,
@@ -152,6 +156,7 @@ export default function GstTaxInvoice({ invoiceData }) {
 
   const processedItems = items.map((item, idx) => {
     const s_no = item.s_no || idx + 1;
+    const date = item.date || item.booking_date || data.date;
     const weight = Number(item.weight || 0);
     const charges = Number(item.charges || 0);
     const pkg = item.package_text || formatPackageText(item.no_of_packages, item.package_type);
@@ -159,6 +164,7 @@ export default function GstTaxInvoice({ invoiceData }) {
     return {
       ...item,
       s_no,
+      date,
       weight,
       charges: Number(charges.toFixed(2)),
       total: Number(charges.toFixed(2)),
@@ -749,8 +755,8 @@ export default function GstTaxInvoice({ invoiceData }) {
               <tr>
                 <th style={{ width: '40px' }} className="text-center">S.No</th>
                 <th style={{ width: '130px' }}>Consignment No</th>
+                <th style={{ width: '100px' }}>Date</th>
                 <th>Description of Services</th>
-                <th style={{ width: '90px' }} className="text-right">Weight (kg)</th>
                 <th style={{ width: '110px' }} className="text-right">Charges (₹)</th>
                 <th style={{ width: '110px' }} className="text-right">Total (₹)</th>
               </tr>
@@ -760,6 +766,7 @@ export default function GstTaxInvoice({ invoiceData }) {
                 <tr key={item.s_no}>
                   <td className="text-center mono">{item.s_no}</td>
                   <td style={{ fontWeight: 800 }} className="mono">{item.consignment_no}</td>
+                  <td className="mono" style={{ whiteSpace: 'nowrap' }}>{formatDate(item.date)}</td>
                   <td>
                     <div>{item.description}</div>
                     {item.package_text && (
@@ -768,7 +775,6 @@ export default function GstTaxInvoice({ invoiceData }) {
                       </div>
                     )}
                   </td>
-                  <td className="text-right mono">{item.weight.toFixed(2)}</td>
                   <td className="text-right mono">{INR(item.charges)}</td>
                   <td className="text-right mono" style={{ fontWeight: 800 }}>{INR(item.total)}</td>
                 </tr>
