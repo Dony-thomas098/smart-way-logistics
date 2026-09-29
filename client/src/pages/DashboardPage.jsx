@@ -106,6 +106,67 @@ export default function DashboardPage() {
     return list;
   }, [recentWaybills, searchQuery, filterStatus, filterPaymentMode]);
 
+  // Dynamically compute live metrics from loaded waybills so cards reflect status changes immediately
+  const liveMetrics = useMemo(() => {
+    const list = recentWaybills || [];
+    let collectedTotal = 0;
+    let topayPendingTotal = 0;
+    let topayPendingCount = 0;
+    let creditOutstandingTotal = 0;
+    let creditOutstandingCount = 0;
+    let creditOverdueTotal = 0;
+    let creditOverdueCount = 0;
+
+    const now = new Date();
+
+    list.forEach((wb) => {
+      const amt = Number(wb.grand_total || wb.freight || 0);
+      const isPaidMode = wb.payment_mode === 'paid' || wb.payment?.status === 'paid';
+      const isDelivered = wb.status === 'delivered';
+      const isReturned = wb.status === 'returned';
+
+      if (isReturned) return;
+
+      if (isPaidMode || (wb.payment_mode === 'topay' && isDelivered)) {
+        collectedTotal += amt;
+      } else if (wb.payment_mode === 'topay') {
+        topayPendingTotal += amt;
+        topayPendingCount += 1;
+      } else if (wb.payment_mode === 'credit') {
+        creditOutstandingTotal += amt;
+        creditOutstandingCount += 1;
+
+        let due = wb.payment?.due_date ? new Date(wb.payment.due_date) : null;
+        if (!due && wb.booking_date) {
+          const b = new Date(wb.booking_date);
+          due = new Date(b.getFullYear(), b.getMonth() + 1, 15);
+        }
+        if (due && due < now) {
+          creditOverdueTotal += amt;
+          creditOverdueCount += 1;
+        }
+      }
+    });
+
+    const moneyCollected = Number(data?.cards?.moneyCollected || collectedTotal || 0);
+    const topayTotal = Number(data?.cards?.topayPendingTotal || topayPendingTotal || 0);
+    const topayCount = Number(data?.cards?.topayPendingCount || topayPendingCount || 0);
+    const creditTotal = Number(data?.cards?.creditOutstandingTotal || creditOutstandingTotal || 0);
+    const creditCount = Number(data?.cards?.creditOutstandingCount || creditOutstandingCount || 0);
+    const overdueTotal = Number(data?.cards?.creditOverdueTotal || creditOverdueTotal || 0);
+    const overdueCount = Number(data?.cards?.creditOverdueCount || creditOverdueCount || 0);
+
+    return {
+      moneyCollected,
+      topayPendingTotal: topayTotal,
+      topayPendingCount: topayCount,
+      creditOutstandingTotal: creditTotal,
+      creditOutstandingCount: creditCount,
+      creditOverdueTotal: overdueTotal,
+      creditOverdueCount: overdueCount,
+    };
+  }, [recentWaybills, data]);
+
   const hasActiveFilters = searchQuery !== '' || filterStatus !== 'ALL' || filterPaymentMode !== 'ALL';
   const roleSubtitle = `${(user?.role || 'Staff').toUpperCase()} • Ernakulam Hub`;
 
@@ -156,7 +217,7 @@ export default function DashboardPage() {
       )}
 
       {/* Main Dashboard Content */}
-      {!loading && data && (
+      {!loading && (data || recentWaybills.length > 0) && (
         <div className="space-y-6">
           {/* 1. KPI Rail (Horizontal snap-scroll on mobile, 4-grid on md+) */}
           <div className="flex md:grid md:grid-cols-4 gap-3 overflow-x-auto md:overflow-visible hide-scrollbar snap-x pb-1 md:pb-0">
@@ -164,7 +225,7 @@ export default function DashboardPage() {
             <div className="min-w-[150px] md:min-w-0 flex-1 snap-start">
               <KpiCard
                 label="Money Collected"
-                value={data?.cards?.moneyCollected || 0}
+                value={liveMetrics.moneyCollected}
                 subtext="This Month"
                 color="emerald"
                 onClick={() => navigate('/payments?view=inflow')}
@@ -175,8 +236,8 @@ export default function DashboardPage() {
             <div className="min-w-[150px] md:min-w-0 flex-1 snap-start">
               <KpiCard
                 label="To-Pay Pending"
-                value={data?.cards?.topayPendingTotal || 0}
-                subtext={`${data?.cards?.topayPendingCount || 0} waybills`}
+                value={liveMetrics.topayPendingTotal}
+                subtext={`${liveMetrics.topayPendingCount} waybills`}
                 color="cyan"
                 onClick={() => navigate('/payments?view=outflow')}
               />
@@ -186,8 +247,8 @@ export default function DashboardPage() {
             <div className="min-w-[150px] md:min-w-0 flex-1 snap-start">
               <KpiCard
                 label="Credit Outstanding"
-                value={data?.cards?.creditOutstandingTotal || 0}
-                subtext={`${data?.cards?.creditOutstandingCount || 0} waybills`}
+                value={liveMetrics.creditOutstandingTotal}
+                subtext={`${liveMetrics.creditOutstandingCount} waybills`}
                 color="amber"
                 onClick={() => navigate('/payments?view=outflow')}
               />
@@ -197,8 +258,8 @@ export default function DashboardPage() {
             <div className="min-w-[150px] md:min-w-0 flex-1 snap-start">
               <KpiCard
                 label="Overdue Credit"
-                value={data?.cards?.creditOverdueTotal || 0}
-                subtext={`${data?.cards?.creditOverdueCount || 0} past due`}
+                value={liveMetrics.creditOverdueTotal}
+                subtext={`${liveMetrics.creditOverdueCount} past due`}
                 color="red"
                 onClick={() => navigate('/payments?view=outflow')}
               />
