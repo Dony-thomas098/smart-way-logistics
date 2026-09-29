@@ -14,115 +14,12 @@ function extractGst(explicitGst, addressText) {
 }
 
 // ─── GET /api/companies ───────────────────────────────────────────────────────
-// Return registered Company records, auto-syncing any missing waybill parties. Prefer is_account=true, with an ?accounts=1 filter.
+// Return registered Company records. Prefer is_account=true, with an ?accounts=1 filter.
 router.get('/', authenticateToken, requireRole('admin', 'staff', 'accountant', 'viewer'), async (req, res) => {
   try {
     const { search, accounts } = req.query;
     const q = typeof search === 'string' ? search.trim() : '';
     const onlyAccounts = accounts === '1' || accounts === 'true';
-
-    // Auto-sync any waybill consignors/consignees into Company table so all created parties appear
-    try {
-      const waybills = await prisma.waybill.findMany({
-        where: {
-          OR: [
-            { consignor_name: { not: null } },
-            { consignee_name: { not: '' } }
-          ]
-        },
-        select: {
-          id: true,
-          consignor_name: true,
-          consignor_contact: true,
-          consignor_address: true,
-          consignor_gst: true,
-          from_location: true,
-          consignee_name: true,
-          consignee_mobile: true,
-          consignee_address: true,
-          consignee_gst: true,
-          to_location: true,
-          payment_mode: true,
-          sender_company_id: true,
-          receiver_company_id: true,
-        },
-        take: 1000,
-      });
-
-      const existingCompanies = await prisma.company.findMany({
-        select: { id: true, name: true }
-      });
-      const nameToCompanyMap = new Map();
-      for (const comp of existingCompanies) {
-        if (comp.name) {
-          nameToCompanyMap.set(comp.name.trim().toLowerCase(), comp);
-        }
-      }
-
-      for (const wb of waybills) {
-        // Handle Consignor (Sender)
-        if (wb.consignor_name && wb.consignor_name.trim()) {
-          const cName = wb.consignor_name.trim();
-          const lowerName = cName.toLowerCase();
-          let comp = nameToCompanyMap.get(lowerName);
-          if (!comp) {
-            try {
-              comp = await prisma.company.create({
-                data: {
-                  name: cName,
-                  district: wb.from_location?.trim() || null,
-                  phone: wb.consignor_contact?.trim() || null,
-                  address: wb.consignor_address?.trim() || null,
-                  is_account: wb.payment_mode === 'credit',
-                }
-              });
-              nameToCompanyMap.set(lowerName, comp);
-            } catch (e) {
-              comp = await prisma.company.findUnique({ where: { name: cName } });
-              if (comp) nameToCompanyMap.set(lowerName, comp);
-            }
-          }
-          if (comp && !wb.sender_company_id) {
-            await prisma.waybill.update({
-              where: { id: wb.id },
-              data: { sender_company_id: comp.id }
-            }).catch(() => {});
-          }
-        }
-
-        // Handle Consignee (Receiver)
-        if (wb.consignee_name && wb.consignee_name.trim()) {
-          const cName = wb.consignee_name.trim();
-          const lowerName = cName.toLowerCase();
-          let comp = nameToCompanyMap.get(lowerName);
-          if (!comp) {
-            try {
-              comp = await prisma.company.create({
-                data: {
-                  name: cName,
-                  district: wb.to_location?.trim() || null,
-                  phone: wb.consignee_mobile?.trim() || null,
-                  address: wb.consignee_address?.trim() || null,
-                  is_account: false,
-                }
-              });
-              nameToCompanyMap.set(lowerName, comp);
-            } catch (e) {
-              comp = await prisma.company.findUnique({ where: { name: cName } });
-              if (comp) nameToCompanyMap.set(lowerName, comp);
-            }
-          }
-          if (comp && !wb.receiver_company_id) {
-            await prisma.waybill.update({
-              where: { id: wb.id },
-              data: { receiver_company_id: comp.id }
-            }).catch(() => {});
-          }
-        }
-      }
-    } catch (syncErr) {
-      console.warn('[companies:auto-sync]', syncErr.message);
-    }
 
     const where = {};
     if (q) {
