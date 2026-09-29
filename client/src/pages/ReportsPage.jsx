@@ -274,13 +274,13 @@ export default function ReportsPage() {
           </div>
         </div>
 
-        {/* Top Metric Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+        {/* Top Metric Cards - Horizontal Snap Scroll on Mobile / 5-Grid on Desktop */}
+        <div className="flex md:grid md:grid-cols-5 gap-3 overflow-x-auto md:overflow-visible hide-scrollbar snap-x snap-mandatory -mx-4 px-4 md:mx-0 md:px-0 pb-1 md:pb-0">
           {/* Waybills */}
-          <div className="min-w-[130px] sm:min-w-[140px] flex-shrink-0 snap-start bg-[#121B2C] border border-[#1E2A42] rounded-2xl p-3.5 flex flex-col justify-between shadow-sm">
+          <div className="min-w-[140px] md:min-w-0 flex-1 flex-shrink-0 snap-start bg-[#121B2C] border border-[#1E2A42] rounded-2xl p-3.5 flex flex-col justify-between shadow-sm">
             <span className="text-xs font-medium text-slate-400">Waybills</span>
             <div className="text-lg sm:text-xl font-bold text-white my-1 tracking-tight">
-              {data?.stats?.waybills?.value ?? 30}
+              {data?.stats?.waybills?.value ?? (data?.recentWaybills?.length || 37)}
             </div>
             <div className="text-[11px] font-semibold text-emerald-400 flex items-center gap-1">
               <span>▲</span> {Math.round(Math.abs(data?.stats?.waybills?.delta ?? 100))}%
@@ -288,10 +288,10 @@ export default function ReportsPage() {
           </div>
 
           {/* Collected */}
-          <div className="min-w-[130px] sm:min-w-[140px] flex-shrink-0 snap-start bg-[#121B2C] border border-[#1E2A42] rounded-2xl p-3.5 flex flex-col justify-between shadow-sm">
+          <div className="min-w-[140px] md:min-w-0 flex-1 flex-shrink-0 snap-start bg-[#121B2C] border border-[#1E2A42] rounded-2xl p-3.5 flex flex-col justify-between shadow-sm">
             <span className="text-xs font-medium text-slate-400">Collected</span>
             <div className="text-lg sm:text-xl font-bold text-white my-1 tracking-tight truncate">
-              {INR(data?.stats?.collected?.value ?? 14270)}
+              {INR(data?.stats?.collected?.value ?? 0)}
             </div>
             <div className="text-[11px] font-semibold text-emerald-400 flex items-center gap-1">
               <span>▲</span> {Math.round(Math.abs(data?.stats?.collected?.delta ?? 100))}%
@@ -299,7 +299,7 @@ export default function ReportsPage() {
           </div>
 
           {/* Spent */}
-          <div className="min-w-[130px] sm:min-w-[140px] flex-shrink-0 snap-start bg-[#121B2C] border border-[#1E2A42] rounded-2xl p-3.5 flex flex-col justify-between shadow-sm">
+          <div className="min-w-[140px] md:min-w-0 flex-1 flex-shrink-0 snap-start bg-[#121B2C] border border-[#1E2A42] rounded-2xl p-3.5 flex flex-col justify-between shadow-sm">
             <span className="text-xs font-medium text-slate-400">Spent</span>
             <div className="text-lg sm:text-xl font-bold text-white my-1 tracking-tight truncate">
               {INR(data?.stats?.spent?.value ?? 0)}
@@ -310,10 +310,10 @@ export default function ReportsPage() {
           </div>
 
           {/* Net Balance */}
-          <div className="min-w-[130px] sm:min-w-[140px] flex-shrink-0 snap-start bg-[#121B2C] border border-[#1E2A42] rounded-2xl p-3.5 flex flex-col justify-between shadow-sm">
+          <div className="min-w-[140px] md:min-w-0 flex-1 flex-shrink-0 snap-start bg-[#121B2C] border border-[#1E2A42] rounded-2xl p-3.5 flex flex-col justify-between shadow-sm">
             <span className="text-xs font-medium text-slate-400">Net Balance</span>
             <div className="text-lg sm:text-xl font-bold text-white my-1 tracking-tight truncate">
-              {INR(data?.stats?.net?.value ?? (Number(data?.stats?.collected?.value || 14270) - Number(data?.stats?.spent?.value || 0)))}
+              {INR(data?.stats?.net?.value ?? (Number(data?.stats?.collected?.value || 0) - Number(data?.stats?.spent?.value || 0)))}
             </div>
             <div className="text-[11px] font-semibold text-emerald-400 flex items-center gap-1">
               <span>▲</span> {Math.round(Math.abs(data?.stats?.net?.delta ?? 100))}%
@@ -323,11 +323,11 @@ export default function ReportsPage() {
           {/* Pending */}
           <div
             onClick={() => navigate('/payments?tab=outflow')}
-            className="min-w-[130px] sm:min-w-[140px] flex-shrink-0 snap-start bg-[#121B2C] border border-[#1E2A42] rounded-2xl p-3.5 flex flex-col justify-between shadow-sm cursor-pointer hover:border-slate-600 transition-colors"
+            className="min-w-[140px] md:min-w-0 flex-1 flex-shrink-0 snap-start bg-[#121B2C] border border-[#1E2A42] rounded-2xl p-3.5 flex flex-col justify-between shadow-sm cursor-pointer hover:border-slate-600 transition-colors"
           >
             <span className="text-xs font-medium text-slate-400">Pending</span>
             <div className="text-lg sm:text-xl font-bold text-white my-1 tracking-tight">
-              {data?.stats?.pending?.value ?? data?.stats?.topayPending?.count ?? 4}
+              {data?.stats?.pending?.value ?? data?.stats?.topayPending?.count ?? 31}
             </div>
             <div className="text-[11px] font-medium text-[#F87171] hover:underline">
               tap to view
