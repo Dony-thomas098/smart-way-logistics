@@ -120,63 +120,67 @@ router.post('/', requireRole('admin', 'staff'), [
       
       const bDate = booking_date ? new Date(booking_date) : new Date();
       
-      // Auto-resolve or register sender company only for paid and credit
+      // Auto-resolve or register sender company for all waybills
       let resolvedSenderCompanyId = sender_company_id || null;
       let resolvedBilledCompanyId = billed_company_id || null;
 
-      if (['paid', 'credit'].includes(payment_mode)) {
-        if (!resolvedSenderCompanyId && consignor_name && consignor_name.trim()) {
-          try {
-            const comp = await tx.company.upsert({
-              where: { name: consignor_name.trim() },
-              update: {
-                ...(consignor_address ? { address: consignor_address.trim() } : {}),
-                ...(consignor_contact ? { phone: consignor_contact.trim() } : {}),
-                ...(payment_mode === 'credit' ? { is_account: true } : {}),
-              },
-              create: {
-                name: consignor_name.trim(),
-                address: consignor_address ? consignor_address.trim() : null,
-                phone: consignor_contact ? consignor_contact.trim() : null,
-                is_account: payment_mode === 'credit',
-              },
-            });
-            resolvedSenderCompanyId = comp.id;
-          } catch (e) {
-            console.warn('Failed to upsert sender company:', e.message);
-          }
-        }
-
-        if (!resolvedBilledCompanyId) {
-          resolvedBilledCompanyId = resolvedSenderCompanyId;
-        }
-
-        // If credit, ensure an account company is assigned and flagged as is_account
-        if (payment_mode === 'credit') {
-          if (!resolvedBilledCompanyId) {
-            throw Object.assign(new Error('An account company is required for credit waybills'), { code: 'ACCOUNT_REQUIRED' });
-          }
-          await tx.company.update({
-            where: { id: resolvedBilledCompanyId },
-            data: { is_account: true }
+      if (consignor_name && consignor_name.trim()) {
+        const trimmedConsignor = consignor_name.trim();
+        try {
+          const comp = await tx.company.upsert({
+            where: { name: trimmedConsignor },
+            update: {
+              ...(consignor_address ? { address: consignor_address.trim() } : {}),
+              ...(consignor_contact ? { phone: consignor_contact.trim() } : {}),
+              ...(from_location ? { district: from_location.trim() } : {}),
+              ...(payment_mode === 'credit' ? { is_account: true } : {}),
+            },
+            create: {
+              name: trimmedConsignor,
+              address: consignor_address ? consignor_address.trim() : null,
+              phone: consignor_contact ? consignor_contact.trim() : null,
+              district: from_location ? from_location.trim() : null,
+              is_account: payment_mode === 'credit',
+            },
           });
+          resolvedSenderCompanyId = comp.id;
+        } catch (e) {
+          console.warn('Failed to upsert sender company:', e.message);
         }
       }
 
-      // DO NOT auto-create a receiver Company for topay consignees
+      if (!resolvedBilledCompanyId && payment_mode === 'credit') {
+        resolvedBilledCompanyId = resolvedSenderCompanyId;
+      }
+
+      // If credit, ensure an account company is assigned and flagged as is_account
+      if (payment_mode === 'credit') {
+        if (!resolvedBilledCompanyId) {
+          throw Object.assign(new Error('An account company is required for credit waybills'), { code: 'ACCOUNT_REQUIRED' });
+        }
+        await tx.company.update({
+          where: { id: resolvedBilledCompanyId },
+          data: { is_account: true }
+        });
+      }
+
+      // Auto-resolve or register receiver Company for all waybills
       let resolvedReceiverCompanyId = receiver_company_id || null;
-      if (['paid', 'credit'].includes(payment_mode) && !resolvedReceiverCompanyId && consignee_name && consignee_name.trim()) {
+      if (consignee_name && consignee_name.trim()) {
+        const trimmedConsignee = consignee_name.trim();
         try {
           const comp = await tx.company.upsert({
-            where: { name: consignee_name.trim() },
+            where: { name: trimmedConsignee },
             update: {
               ...(consignee_address ? { address: consignee_address.trim() } : {}),
               ...(consignee_mobile ? { phone: consignee_mobile.trim() } : {}),
+              ...(to_location ? { district: to_location.trim() } : {}),
             },
             create: {
-              name: consignee_name.trim(),
+              name: trimmedConsignee,
               address: consignee_address ? consignee_address.trim() : null,
               phone: consignee_mobile ? consignee_mobile.trim() : null,
+              district: to_location ? to_location.trim() : null,
               is_account: false,
             },
           });
@@ -456,21 +460,75 @@ router.put('/:id', requireRole('admin', 'staff'), async (req, res) => {
     // Determine target payment mode
     const targetMode = payment_mode || existing.payment_mode;
 
-    // Resolve company for credit billing if changing to credit
-    let resolvedBilledCompanyId = billed_company_id !== undefined ? billed_company_id : existing.billed_company_id;
-    if (targetMode === 'credit' && !resolvedBilledCompanyId) {
-      resolvedBilledCompanyId = sender_company_id || existing.sender_company_id;
-      if (!resolvedBilledCompanyId && (consignor_name || existing.consignor_name)) {
-        const cName = (consignor_name || existing.consignor_name).trim();
+    // Resolve sender company
+    let resolvedSenderCompanyId = sender_company_id !== undefined ? sender_company_id : existing.sender_company_id;
+    if (!resolvedSenderCompanyId && (consignor_name || existing.consignor_name)) {
+      const cName = (consignor_name || existing.consignor_name).trim();
+      if (cName) {
         try {
           const comp = await prisma.company.upsert({
             where: { name: cName },
-            update: { is_account: true },
-            create: { name: cName, is_account: true }
+            update: {
+              ...(consignor_address ? { address: consignor_address.trim() } : {}),
+              ...(consignor_contact ? { phone: consignor_contact.trim() } : {}),
+              ...(from_location ? { district: from_location.trim() } : {}),
+              ...(targetMode === 'credit' ? { is_account: true } : {}),
+            },
+            create: {
+              name: cName,
+              address: consignor_address ? consignor_address.trim() : null,
+              phone: consignor_contact ? consignor_contact.trim() : null,
+              district: from_location ? from_location.trim() : null,
+              is_account: targetMode === 'credit',
+            },
           });
-          resolvedBilledCompanyId = comp.id;
+          resolvedSenderCompanyId = comp.id;
         } catch (e) {
-          console.warn('Failed to resolve company for credit update:', e);
+          console.warn('Failed to upsert sender company on PUT:', e.message);
+        }
+      }
+    }
+
+    // Resolve receiver company
+    let resolvedReceiverCompanyId = receiver_company_id !== undefined ? receiver_company_id : existing.receiver_company_id;
+    if (!resolvedReceiverCompanyId && (consignee_name || existing.consignee_name)) {
+      const cName = (consignee_name || existing.consignee_name).trim();
+      if (cName) {
+        try {
+          const comp = await prisma.company.upsert({
+            where: { name: cName },
+            update: {
+              ...(consignee_address ? { address: consignee_address.trim() } : {}),
+              ...(consignee_mobile ? { phone: consignee_mobile.trim() } : {}),
+              ...(to_location ? { district: to_location.trim() } : {}),
+            },
+            create: {
+              name: cName,
+              address: consignee_address ? consignee_address.trim() : null,
+              phone: consignee_mobile ? consignee_mobile.trim() : null,
+              district: to_location ? to_location.trim() : null,
+              is_account: false,
+            },
+          });
+          resolvedReceiverCompanyId = comp.id;
+        } catch (e) {
+          console.warn('Failed to upsert receiver company on PUT:', e.message);
+        }
+      }
+    }
+
+    // Resolve company for credit billing if changing to credit
+    let resolvedBilledCompanyId = billed_company_id !== undefined ? billed_company_id : existing.billed_company_id;
+    if (targetMode === 'credit' && !resolvedBilledCompanyId) {
+      resolvedBilledCompanyId = resolvedSenderCompanyId;
+      if (resolvedBilledCompanyId) {
+        try {
+          await prisma.company.update({
+            where: { id: resolvedBilledCompanyId },
+            data: { is_account: true }
+          });
+        } catch (e) {
+          console.warn('Failed to update company as is_account on PUT:', e.message);
         }
       }
     }
@@ -520,8 +578,8 @@ router.put('/:id', requireRole('admin', 'staff'), async (req, res) => {
         ...(consignor_name && { consignor_name }), ...(consignor_contact && { consignor_contact }),
         ...(consignor_address && { consignor_address }),
         ...(consignor_gst !== undefined && { consignor_gst: consignor_gst || null }),
-        ...(sender_company_id !== undefined && { sender_company_id: sender_company_id || null }),
-        ...(receiver_company_id !== undefined && { receiver_company_id: receiver_company_id || null }),
+        sender_company_id: resolvedSenderCompanyId || null,
+        receiver_company_id: resolvedReceiverCompanyId || null,
         billed_company_id: targetMode === 'topay' ? null : resolvedBilledCompanyId,
         ...(assigned_staff_ids && {
           assigned_staff: {
