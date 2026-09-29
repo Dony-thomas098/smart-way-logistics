@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ChevronLeft,
@@ -82,19 +82,64 @@ export default function ReportsPage() {
     );
   }
 
-  // Calculate 6-month chart trends and total revenue
-  const trends = data?.trends || [
-    { name: 'May', collected: 12000, spent: 2000 },
-    { name: 'Jun', collected: 24000, spent: 4000 },
-    { name: 'Jul', collected: 45000, spent: 6000 },
-    { name: 'Aug', collected: 82000, spent: 10000 },
-    { name: 'Sep', collected: 135000, spent: 15000 },
-    { name: 'Oct', collected: 184200, spent: 22000 }
-  ];
+  // Calculate 6-month chart trends dynamically based on current date & live data
+  const trends = useMemo(() => {
+    const now = new Date();
+    const months = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const endD = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59, 999);
+      const monthLabel = d.toLocaleString('en-IN', { month: 'short' });
+      months.push({
+        name: monthLabel,
+        start: d,
+        end: endD,
+        collected: 0,
+        spent: 0,
+      });
+    }
+
+    if (data?.trends && Array.isArray(data.trends)) {
+      data.trends.forEach(tr => {
+        const found = months.find(m => m.name.toLowerCase() === (tr.name || tr.month || '').toLowerCase().slice(0, 3));
+        if (found) {
+          found.collected = Number(tr.collected || 0);
+          found.spent = Number(tr.spent || 0);
+        }
+      });
+    }
+
+    // Dynamic waybill calculation
+    (data?.recentWaybills || []).forEach(wb => {
+      const amt = Number(wb.grand_total || wb.freight || 0);
+      const isPaidMode = wb.payment_mode === 'paid' || wb.payment?.status === 'paid';
+      const isDelivered = wb.status === 'delivered';
+      if (isPaidMode || (wb.payment_mode === 'topay' && isDelivered)) {
+        const dateStr = wb.booking_date || wb.date;
+        if (dateStr) {
+          const wDate = new Date(dateStr);
+          const mBucket = months.find(m => wDate >= m.start && wDate <= m.end);
+          if (mBucket) {
+            mBucket.wbAmt = (mBucket.wbAmt || 0) + amt;
+          }
+        }
+      }
+    });
+
+    months.forEach(m => {
+      if (m.wbAmt !== undefined) {
+        m.collected = Math.max(m.collected, m.wbAmt);
+      }
+    });
+
+    return months;
+  }, [data]);
 
   // Total collected over 6 months or latest month
-  const totalSixMonthsRevenue = trends.reduce((sum, item) => sum + (Number(item.collected) || 0), 0) ||
-    data?.stats?.collected?.value || 184200;
+  const totalSixMonthsRevenue = useMemo(() => {
+    const sum = trends.reduce((sum, item) => sum + (Number(item.collected) || 0), 0);
+    return sum || (Number(data?.stats?.collected?.value) || 0);
+  }, [trends, data]);
 
   // Top routes list
   const topRoutesList = (data?.sidebar?.topRoutes && data.sidebar.topRoutes.length > 0)

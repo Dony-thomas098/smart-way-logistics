@@ -5,6 +5,7 @@ import { hasRole } from '../utils/rbac';
 import { getDashboardSummary } from '../api/dashboardApi';
 import { getWaybills } from '../api/waybillsApi';
 import { Plus, AlertCircle, Search, SlidersHorizontal, X } from 'lucide-react';
+import { AreaChart, Area, Tooltip, ResponsiveContainer } from 'recharts';
 import PageHeader from '../components/ui/PageHeader';
 import Card from '../components/ui/Card';
 import KpiCard from '../components/ui/KpiCard';
@@ -167,6 +168,79 @@ export default function DashboardPage() {
     };
   }, [recentWaybills, data]);
 
+  // Compute 6-month trends dynamically from waybills & backend monthlyCollections
+  const chartTrends = useMemo(() => {
+    const now = new Date();
+    const months = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const endD = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59, 999);
+      const monthLabel = d.toLocaleString('en-IN', { month: 'short' });
+      months.push({
+        name: monthLabel,
+        start: d,
+        end: endD,
+        collected: 0,
+        spent: 0,
+      });
+    }
+
+    // Populate from data.monthlyCollections if available
+    if (data?.monthlyCollections && Array.isArray(data.monthlyCollections)) {
+      data.monthlyCollections.forEach((mc) => {
+        const found = months.find((m) => m.name.toLowerCase() === (mc.month || '').toLowerCase().slice(0, 3));
+        if (found) {
+          found.collected = Number(mc.total || mc.collected || 0);
+          found.spent = Number(mc.spent || 0);
+        }
+      });
+    }
+
+    // Also populate from data.trends if available
+    if (data?.trends && Array.isArray(data.trends)) {
+      data.trends.forEach((tr) => {
+        const found = months.find((m) => m.name.toLowerCase() === (tr.name || tr.month || '').toLowerCase().slice(0, 3));
+        if (found) {
+          found.collected = Math.max(found.collected, Number(tr.collected || tr.total || 0));
+          found.spent = Math.max(found.spent, Number(tr.spent || 0));
+        }
+      });
+    }
+
+    // Compute dynamically from loaded waybills
+    (recentWaybills || []).forEach((wb) => {
+      const amt = Number(wb.grand_total || wb.freight || 0);
+      const isPaidMode = wb.payment_mode === 'paid' || wb.payment?.status === 'paid';
+      const isDelivered = wb.status === 'delivered';
+      const isReturned = wb.status === 'returned';
+
+      if (isReturned) return;
+
+      if (isPaidMode || (wb.payment_mode === 'topay' && isDelivered)) {
+        const dateStr = wb.payment?.paid_date || wb.booking_date || wb.created_at;
+        if (dateStr) {
+          const wDate = new Date(dateStr);
+          const mBucket = months.find((m) => wDate >= m.start && wDate <= m.end);
+          if (mBucket) {
+            mBucket.wbCollected = (mBucket.wbCollected || 0) + amt;
+          }
+        }
+      }
+    });
+
+    months.forEach((m) => {
+      if (m.wbCollected !== undefined) {
+        m.collected = Math.max(m.collected, m.wbCollected);
+      }
+    });
+
+    return months;
+  }, [recentWaybills, data]);
+
+  const totalSixMonthsRevenue = useMemo(() => {
+    return chartTrends.reduce((sum, item) => sum + (Number(item.collected) || 0), 0);
+  }, [chartTrends]);
+
   const hasActiveFilters = searchQuery !== '' || filterStatus !== 'ALL' || filterPaymentMode !== 'ALL';
   const roleSubtitle = `${(user?.role || 'Staff').toUpperCase()} • Ernakulam Hub`;
 
@@ -267,66 +341,75 @@ export default function DashboardPage() {
           </div>
 
           {/* 2. Collections Trend Card (Collected vs Spent · Last 6 Months) */}
-          {(() => {
-            const sixMonthTotal = (data?.monthlyCollections || []).reduce((sum, item) => sum + (item.total || 0), 0);
-            const displayTotal = sixMonthTotal > 0 ? formatINR(sixMonthTotal) : '₹1,84,200';
-
-            return (
-              <Card className="p-4 md:p-5">
-                <div className="flex items-start justify-between mb-3">
-                  <div>
-                    <div className="text-xl md:text-2xl font-bold font-mono text-[#EEF2F7] tracking-tight">
-                      {displayTotal}
-                    </div>
-                    <div className="text-xs text-[#8A99B3] mt-0.5 font-medium">
-                      Collected vs spent · last 6 months
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3 text-xs text-[#8A99B3] pt-1">
-                    <span className="flex items-center gap-1.5 font-medium">
-                      <span className="text-[#22D3EE] text-sm leading-none">●</span> Collected
-                    </span>
-                    <span className="flex items-center gap-1.5 font-medium">
-                      <span className="text-[#5C6B87] text-sm leading-none">●</span> Spent
-                    </span>
-                  </div>
+          <Card className="p-4 md:p-5">
+            <div className="flex items-start justify-between mb-3">
+              <div>
+                <div className="text-xl md:text-2xl font-bold font-mono text-[#EEF2F7] tracking-tight">
+                  {formatINR(totalSixMonthsRevenue)}
                 </div>
-
-                <div className="w-full pt-1">
-                  <svg
-                    viewBox="0 0 300 70"
-                    className="w-full h-16 md:h-20 overflow-visible"
-                    preserveAspectRatio="none"
-                  >
-                    <defs>
-                      <linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#22D3EE" stopOpacity="0.35" />
-                        <stop offset="100%" stopColor="#22D3EE" stopOpacity="0" />
-                      </linearGradient>
-                    </defs>
-                    <path
-                      d="M0,55 L50,52 100,48 150,40 200,30 250,12 300,4 V70 H0 Z"
-                      fill="url(#trendGrad)"
-                    />
-                    <path
-                      d="M0,55 L50,52 100,48 150,40 200,30 250,12 300,4"
-                      fill="none"
-                      stroke="#22D3EE"
-                      strokeWidth="2.4"
-                      strokeLinecap="round"
-                    />
-                    <path
-                      d="M0,62 L50,60 100,58 150,56 200,53 250,50 300,46"
-                      fill="none"
-                      stroke="#3B4A66"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                    />
-                  </svg>
+                <div className="text-xs text-[#8A99B3] mt-0.5 font-medium">
+                  Collected vs spent · last 6 months
                 </div>
-              </Card>
-            );
-          })()}
+              </div>
+              <div className="flex items-center gap-3 text-xs text-[#8A99B3] pt-1">
+                <span className="flex items-center gap-1.5 font-medium">
+                  <span className="w-2 h-2 rounded-full bg-[#22D3EE] inline-block shadow-[0_0_8px_#22D3EE]"></span>
+                  Collected
+                </span>
+                <span className="flex items-center gap-1.5 font-medium">
+                  <span className="w-2 h-2 rounded-full bg-[#64748B] inline-block"></span>
+                  Spent
+                </span>
+              </div>
+            </div>
+
+            {/* Dynamic Area Chart */}
+            <div className="h-32 sm:h-44 w-full mt-2 -mx-2">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={chartTrends} margin={{ top: 8, right: 12, left: 12, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="glowCollectedDash" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#22D3EE" stopOpacity={0.4} />
+                      <stop offset="60%" stopColor="#22D3EE" stopOpacity={0.12} />
+                      <stop offset="100%" stopColor="#22D3EE" stopOpacity={0.0} />
+                    </linearGradient>
+                    <linearGradient id="glowSpentDash" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#64748B" stopOpacity={0.2} />
+                      <stop offset="100%" stopColor="#64748B" stopOpacity={0.0} />
+                    </linearGradient>
+                  </defs>
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#0F1626',
+                      borderColor: '#1E2A42',
+                      borderRadius: '0.75rem',
+                      boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.6)',
+                      fontSize: '12px',
+                      color: '#EEF2F7',
+                    }}
+                    formatter={(value, name) => [formatINR(value), name === 'collected' ? 'Collected' : 'Spent']}
+                    labelStyle={{ color: '#8A99B3', fontWeight: 600, marginBottom: '4px' }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="spent"
+                    stroke="#475569"
+                    strokeWidth={1.5}
+                    fillOpacity={1}
+                    fill="url(#glowSpentDash)"
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="collected"
+                    stroke="#22D3EE"
+                    strokeWidth={2.5}
+                    fillOpacity={1}
+                    fill="url(#glowCollectedDash)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </Card>
 
           {/* 3. Search Bar & Filter Button (Replaces Quick Trip Planner) */}
           <div className="flex items-center gap-2">
