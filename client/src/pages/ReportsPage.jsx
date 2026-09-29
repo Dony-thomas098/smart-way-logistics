@@ -252,8 +252,14 @@ export default function ReportsPage() {
         <div className="flex items-center gap-3.5 mb-2">
           <button
             type="button"
-            onClick={() => navigate(-1)}
-            className="w-10 h-10 rounded-xl bg-[#121B2C] border border-[#1E2A42] flex items-center justify-center text-slate-300 hover:text-white hover:border-slate-600 transition-colors shadow-sm active:scale-95"
+            onClick={() => {
+              if (window.history.length > 1) {
+                navigate(-1);
+              } else {
+                navigate('/dashboard');
+              }
+            }}
+            className="w-10 h-10 rounded-xl bg-[#121B2C] border border-[#1E2A42] flex items-center justify-center text-slate-300 hover:text-white hover:border-slate-600 transition-colors shadow-sm active:scale-95 cursor-pointer"
             aria-label="Go back"
           >
             <ChevronLeft className="w-5 h-5" />

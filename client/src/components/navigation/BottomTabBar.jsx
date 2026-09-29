@@ -56,14 +56,14 @@ export default function BottomTabBar({ user, badges = {} }) {
           type="button"
           onClick={() => navigate('/shipments?tab=create')}
           aria-label="Create New Booking"
-          className="fixed right-4 bottom-20 md:!hidden w-12 h-12 rounded-2xl bg-gradient-to-br from-[#22D3EE] to-[#0891b2] text-[#062028] shadow-[0_8px_20px_rgba(34,211,238,0.35)] flex items-center justify-center font-bold z-40 active:scale-95 transition-transform"
+          className="fixed right-4 bottom-20 md:hidden w-12 h-12 rounded-2xl bg-gradient-to-br from-[#22D3EE] to-[#0891b2] text-[#062028] shadow-[0_8px_20px_rgba(34,211,238,0.35)] flex items-center justify-center font-bold z-40 active:scale-95 transition-transform"
         >
           <Plus className="w-6 h-6 stroke-[2.5]" />
         </button>
       )}
 
       {/* Bottom Bar Container */}
-      <nav className="fixed bottom-0 left-0 right-0 md:!hidden bg-[#0F1626]/95 backdrop-blur-lg border-t border-[#1E2A42] z-30 px-2 py-1.5 safe-pb flex items-center justify-around print:hidden">
+      <nav className="fixed bottom-0 left-0 right-0 md:hidden bg-[#0F1626]/95 backdrop-blur-lg border-t border-[#1E2A42] z-30 px-2 py-1.5 safe-pb flex items-center justify-around print:hidden">
         {tabs.map(tab => {
           const Icon = tab.icon;
           const isActive = tab.id === 'more' ? isMoreActive : activeNavId === tab.id;

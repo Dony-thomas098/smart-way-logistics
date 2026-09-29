@@ -29,7 +29,7 @@ export default function Sidebar({ user, badges = {}, onSignOut }) {
   const userInitial = (user?.name || user?.username || 'U').charAt(0).toUpperCase();
 
   return (
-    <aside className="max-md:!hidden md:flex flex-col w-16 bg-[#09101b] border-r border-[#1E2A42] items-center py-3 z-30 shrink-0 select-none h-screen sticky top-0 print:hidden">
+    <aside className="hidden md:flex flex-col w-16 bg-[#09101b] border-r border-[#1E2A42] items-center py-3 z-30 shrink-0 select-none h-screen sticky top-0 print:hidden">
       {/* Top Brand Logo */}
       <Link
         to="/dashboard"
