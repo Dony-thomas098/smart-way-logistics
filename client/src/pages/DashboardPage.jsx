@@ -228,7 +228,7 @@ export default function DashboardPage() {
                 value={liveMetrics.moneyCollected}
                 subtext="This Month"
                 color="emerald"
-                onClick={() => navigate('/payments?view=inflow')}
+                onClick={() => navigate('/payments?tab=inflow')}
               />
             </div>
 
@@ -239,7 +239,7 @@ export default function DashboardPage() {
                 value={liveMetrics.topayPendingTotal}
                 subtext={`${liveMetrics.topayPendingCount} waybills`}
                 color="cyan"
-                onClick={() => navigate('/payments?view=outflow')}
+                onClick={() => navigate('/payments?tab=outflow&mode=topay')}
               />
             </div>
 
@@ -250,7 +250,7 @@ export default function DashboardPage() {
                 value={liveMetrics.creditOutstandingTotal}
                 subtext={`${liveMetrics.creditOutstandingCount} waybills`}
                 color="amber"
-                onClick={() => navigate('/payments?view=outflow')}
+                onClick={() => navigate('/payments?tab=outflow&mode=credit')}
               />
             </div>
 
@@ -261,7 +261,7 @@ export default function DashboardPage() {
                 value={liveMetrics.creditOverdueTotal}
                 subtext={`${liveMetrics.creditOverdueCount} past due`}
                 color="red"
-                onClick={() => navigate('/payments?view=outflow')}
+                onClick={() => navigate('/payments?tab=outflow&mode=overdue')}
               />
             </div>
           </div>

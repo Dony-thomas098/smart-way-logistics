@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { getPendingPayments } from '../api/paymentsApi';
 import SettlePaymentModal from '../components/payments/SettlePaymentModal';
 import { useAuth } from '../context/AuthContext';
@@ -22,11 +22,20 @@ const MODE_CHIPS = [
 
 export default function PendingPaymentsPage({ embedded = false }) {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialMode = searchParams.get('mode') || searchParams.get('filter') || 'all';
   const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
-  const [selectedFilter, setSelectedFilter] = useState('all');
+  const [selectedFilter, setSelectedFilter] = useState(initialMode);
+
+  useEffect(() => {
+    const mode = searchParams.get('mode') || searchParams.get('filter');
+    if (mode && ['topay', 'credit', 'overdue', 'all'].includes(mode)) {
+      setSelectedFilter(mode);
+    }
+  }, [searchParams]);
 
   const viewKey = `swl_view_pending_pay_${user?.id || 'default'}`;
   const [view, setView] = useState(() => localStorage.getItem(viewKey) || 'cards');

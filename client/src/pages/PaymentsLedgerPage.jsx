@@ -18,7 +18,8 @@ const SEGMENT_OPTIONS = [
 
 export default function PaymentsLedgerPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const currentTab = searchParams.get('tab') === 'outflow' ? 'outflow' : 'inflow';
+  const tabParam = searchParams.get('tab') || searchParams.get('view');
+  const currentTab = tabParam === 'outflow' ? 'outflow' : 'inflow';
   const [activeTab, setActiveTab] = useState(currentTab);
   const [, startTransition] = useTransition();
 
