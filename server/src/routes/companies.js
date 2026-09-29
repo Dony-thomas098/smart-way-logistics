@@ -54,7 +54,7 @@ router.get('/', authenticateToken, requireRole('admin', 'staff', 'accountant', '
     return res.json(result);
   } catch (error) {
     console.error('[companies:list]', error);
-    return res.status(500).json({ error: 'Failed to fetch companies' });
+    return res.status(500).json({ error: 'Failed to fetch companies', details: error?.message || String(error) });
   }
 });
 
