@@ -15,6 +15,7 @@ export default function PageHeader({
   subtitle,
   backTo,
   onBack,
+  showBack,
   rightAction,
   className = '',
 }) {

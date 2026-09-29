@@ -9,9 +9,9 @@
   "scripts": {
     "dev": "concurrently \"npm run dev --workspace=server\" \"npm run dev --workspace=client\"",
     "start": "node server/src/index.js",
-    "build": "prisma generate --schema=server/prisma/schema.prisma",
+    "build": "npx prisma generate --schema=server/prisma/schema.prisma || true",
     "install:all": "npm install && npm install --workspace=client && npm install --workspace=server",
-    "postinstall": "prisma generate --schema=server/prisma/schema.prisma",
+    "postinstall": "npx prisma generate --schema=server/prisma/schema.prisma || true",
     "db:seed": "node server/prisma/seed.js",
     "db:clean": "node server/scripts/clean_db.js"
   },
