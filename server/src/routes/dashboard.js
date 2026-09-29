@@ -21,18 +21,14 @@ router.get('/summary', async (req, res) => {
       return { start, end, label };
     });
 
-    const [currentMetrics, monthMetricsList, popularRoutesRaw] = await Promise.all([
+    const sixMonthsStart = monthRanges[0].start;
+
+    const [currentMetrics, popularRoutesRaw, pastRegs, pastPaidWaybills, pastSettledPayments] = await Promise.all([
       getCollectionsMetrics({
         startDate: currentMonthStart,
         endDate: currentMonthEnd,
         prismaClient: prisma,
       }),
-      Promise.all(monthRanges.map(r => getCollectionsMetrics({
-        startDate: r.start,
-        endDate: r.end,
-        historicalOnly: true,
-        prismaClient: prisma,
-      }))),
       prisma.waybill.groupBy({
         by: ['from_location', 'to_location'],
         _count: { id: true },
@@ -40,15 +36,84 @@ router.get('/summary', async (req, res) => {
         where: { booking_date: { gte: currentMonthStart } },
         orderBy: { _count: { id: 'desc' } },
         take: 6,
-      })
+      }),
+      prisma.dailyCollection.findMany({
+        where: { date: { gte: sixMonthsStart } },
+        select: {
+          date: true,
+          cash_collection: true,
+          upi_collection: true,
+        },
+      }),
+      prisma.waybill.findMany({
+        where: {
+          payment_mode: 'paid',
+          status: { not: 'returned' },
+          booking_date: { gte: sixMonthsStart },
+        },
+        select: {
+          id: true,
+          grand_total: true,
+          booking_date: true,
+          payment: { select: { paid_date: true } },
+        },
+      }),
+      prisma.payment.findMany({
+        where: {
+          status: 'paid',
+          paid_date: { gte: sixMonthsStart },
+          waybill: {
+            payment_mode: { in: ['credit', 'topay'] },
+            daily_collection_id: null,
+          },
+        },
+        select: {
+          id: true,
+          amount: true,
+          paid_date: true,
+          waybill_id: true,
+        },
+      }),
     ]);
 
-    const monthlyCollections = monthRanges.map((r, idx) => ({
-      month: r.label,
-      total: monthMetricsList[idx].moneyCollected,
-      register: monthMetricsList[idx].registerCollected,
-      directSettled: monthMetricsList[idx].directSettledTotal,
-    }));
+    const monthlyCollections = monthRanges.map((r) => {
+      const regTotal = pastRegs
+        .filter((d) => {
+          const dt = new Date(d.date);
+          return dt >= r.start && dt <= r.end;
+        })
+        .reduce((sum, d) => sum + Number(d.cash_collection || 0) + Number(d.upi_collection || 0), 0);
+
+      const seenWbIds = new Set();
+      let directPaidTotal = 0;
+
+      pastPaidWaybills.forEach((w) => {
+        const pDate = w.payment?.paid_date ? new Date(w.payment.paid_date) : new Date(w.booking_date);
+        if (pDate >= r.start && pDate <= r.end) {
+          seenWbIds.add(w.id);
+          directPaidTotal += Number(w.grand_total || 0);
+        }
+      });
+
+      pastSettledPayments.forEach((p) => {
+        if (!seenWbIds.has(p.waybill_id)) {
+          const pDate = new Date(p.paid_date);
+          if (pDate >= r.start && pDate <= r.end) {
+            seenWbIds.add(p.waybill_id);
+            directPaidTotal += Number(p.amount || 0);
+          }
+        }
+      });
+
+      const total = Number((regTotal + directPaidTotal).toFixed(2));
+
+      return {
+        month: r.label,
+        total,
+        register: Number(regTotal.toFixed(2)),
+        directSettled: Number(directPaidTotal.toFixed(2)),
+      };
+    });
 
     const popularRoutes = popularRoutesRaw.map((row) => ({
       from: row.from_location,

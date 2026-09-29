@@ -41,77 +41,39 @@ async function getCollectionsMetrics({ startDate, endDate, historicalOnly = fals
   const registerCollected = registerCash + registerUpi;
   const registerSpent = Number(dailyReg._sum.total_expense || 0);
 
-  // 2. Fetch all waybills by payment mode to compute live totals reliably
-  const [creditWaybills, topayWaybills, paidWaybills] = await Promise.all([
-    prisma.waybill.findMany({
-      where: {
-        payment_mode: 'credit',
-        status: { not: 'returned' },
-      },
-      select: {
-        id: true,
-        waybill_number: true,
-        grand_total: true,
-        booking_date: true,
-        payment: {
-          select: {
-            id: true,
-            status: true,
-            due_date: true,
-            paid_date: true,
-            amount: true,
-          },
+  // 2. Fetch all active waybills in a single query
+  const allWaybills = await prisma.waybill.findMany({
+    where: {
+      status: { not: 'returned' },
+    },
+    select: {
+      id: true,
+      waybill_number: true,
+      grand_total: true,
+      booking_date: true,
+      payment_mode: true,
+      from_location: true,
+      to_location: true,
+      consignor_name: true,
+      consignee_name: true,
+      daily_collection_id: true,
+      status: true,
+      payment: {
+        select: {
+          id: true,
+          status: true,
+          due_date: true,
+          paid_date: true,
+          payment_method: true,
+          amount: true,
         },
       },
-    }),
-    prisma.waybill.findMany({
-      where: {
-        payment_mode: 'topay',
-        status: { not: 'returned' },
-      },
-      select: {
-        id: true,
-        waybill_number: true,
-        grand_total: true,
-        booking_date: true,
-        daily_collection_id: true,
-        payment: {
-          select: {
-            id: true,
-            status: true,
-            paid_date: true,
-            amount: true,
-          },
-        },
-      },
-    }),
-    prisma.waybill.findMany({
-      where: {
-        payment_mode: 'paid',
-        status: { not: 'returned' },
-      },
-      select: {
-        id: true,
-        waybill_number: true,
-        grand_total: true,
-        booking_date: true,
-        consignor_name: true,
-        consignee_name: true,
-        from_location: true,
-        to_location: true,
-        status: true,
-        payment: {
-          select: {
-            id: true,
-            status: true,
-            paid_date: true,
-            payment_method: true,
-            amount: true,
-          },
-        },
-      },
-    }),
-  ]);
+    },
+  });
+
+  const creditWaybills = allWaybills.filter(w => w.payment_mode === 'credit');
+  const topayWaybills = allWaybills.filter(w => w.payment_mode === 'topay');
+  const paidWaybills = allWaybills.filter(w => w.payment_mode === 'paid');
 
   // Direct Paid Waybills within the requested date range
   const directPaidInDate = [];
