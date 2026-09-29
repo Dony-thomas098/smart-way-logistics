@@ -25,6 +25,7 @@ export default function WaybillsPage({ embedded = false }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
+  const urlSearch = searchParams.get('search') || searchParams.get('q') || '';
   const initialStatus = searchParams.get('status') || '';
   const initialEwayMissing = searchParams.get('eway_missing') === 'true';
 
@@ -42,13 +43,22 @@ export default function WaybillsPage({ embedded = false }) {
 
   const [waybills, setWaybills] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(urlSearch);
   const [status, setStatus] = useState(initialStatus);
   const [dateRangePreset, setDateRangePreset] = useState('all'); // 'today' | 'yesterday' | 'week' | 'custom' | 'all'
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [ewayMissing, setEwayMissing] = useState(initialEwayMissing);
   const [showCustomDate, setShowCustomDate] = useState(false);
+
+  useEffect(() => {
+    const q = searchParams.get('search') || searchParams.get('q') || '';
+    setSearch(q);
+    const st = searchParams.get('status') || '';
+    setStatus(st);
+    const ew = searchParams.get('eway_missing') === 'true';
+    setEwayMissing(ew);
+  }, [searchParams]);
 
   // Quick Date Preset helper
   const handleDatePreset = (preset) => {

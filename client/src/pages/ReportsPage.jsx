@@ -17,6 +17,7 @@ import {
 import { AreaChart, Area, Tooltip, ResponsiveContainer } from 'recharts';
 import { getReportsSummary, getCompanyBillingReport } from '../api/reportsApi';
 import { getCompanies } from '../api/companiesApi';
+import { getWaybills } from '../api/waybillsApi';
 
 const INR = (amount) => '₹' + Number(amount || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 
@@ -25,6 +26,7 @@ export default function ReportsPage() {
   const [data, setData] = useState(null);
   const [billingData, setBillingData] = useState(null);
   const [companies, setCompanies] = useState([]);
+  const [allWaybills, setAllWaybills] = useState([]);
   const [selectedAudit, setSelectedAudit] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -33,7 +35,7 @@ export default function ReportsPage() {
     async function loadData() {
       try {
         setLoading(true);
-        const [summaryRes, billingRes, companiesRes] = await Promise.all([
+        const [summaryRes, billingRes, companiesRes, waybillsRes] = await Promise.all([
           getReportsSummary().catch(err => {
             console.error('Failed to load summary:', err);
             return null;
@@ -48,6 +50,10 @@ export default function ReportsPage() {
           getCompanies().catch(err => {
             console.error('Failed to load companies:', err);
             return [];
+          }),
+          getWaybills().catch(err => {
+            console.error('Failed to load waybills:', err);
+            return [];
           })
         ]);
 
@@ -59,6 +65,9 @@ export default function ReportsPage() {
         }
         if (Array.isArray(companiesRes)) {
           setCompanies(companiesRes);
+        }
+        if (Array.isArray(waybillsRes)) {
+          setAllWaybills(waybillsRes);
         }
       } catch (err) {
         console.error('Reports load error:', err);
@@ -471,12 +480,24 @@ export default function ReportsPage() {
         const variance = billed - received;
         const isClean = variance <= 0;
 
-        // Matching waybills from recentWaybills
-        const cName = selectedAudit.company_name?.toLowerCase() || '';
-        const matchedWaybills = (data?.recentWaybills || []).filter(wb => {
-          const consignor = (wb.consignor_name || wb.consignor || '').toLowerCase();
-          const consignee = (wb.consignee_name || wb.consignee || '').toLowerCase();
-          return consignor.includes(cName) || consignee.includes(cName) || cName.includes(consignor) || cName.includes(consignee);
+        // Matching waybills from allWaybills (or recentWaybills fallback)
+        const cName = (selectedAudit.company_name || '').toLowerCase().trim();
+        const sourceWaybills = (allWaybills && allWaybills.length > 0) ? allWaybills : (data?.recentWaybills || []);
+        const matchedWaybills = sourceWaybills.filter(wb => {
+          const consignor = (wb.consignor_name || wb.consignor || '').toLowerCase().trim();
+          const consignee = (wb.consignee_name || wb.consignee || '').toLowerCase().trim();
+          const billedComp = (wb.billed_company?.name || '').toLowerCase().trim();
+          const matchesName = (
+            (consignor && (consignor.includes(cName) || cName.includes(consignor))) ||
+            (consignee && (consignee.includes(cName) || cName.includes(consignee))) ||
+            (billedComp && (billedComp.includes(cName) || cName.includes(billedComp)))
+          );
+          const matchesId = matchedComp?.id && (
+            wb.sender_company_id === matchedComp.id ||
+            wb.receiver_company_id === matchedComp.id ||
+            wb.billed_company_id === matchedComp.id
+          );
+          return matchesName || matchesId;
         });
 
         return (
@@ -688,11 +709,14 @@ export default function ReportsPage() {
                 </div>
               </div>
 
-              {/* Corresponding Data: Recent Waybills for this company */}
+              {/* Corresponding Data: Waybills for this company */}
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider">
-                    Recent Consignments ({matchedWaybills.length})
+                  <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                    <span>Corresponding Waybills</span>
+                    <span className="px-2 py-0.5 rounded-full bg-[#22D3EE]/15 text-[#22D3EE] font-extrabold text-[10px]">
+                      {matchedWaybills.length}
+                    </span>
                   </h3>
                   <button
                     type="button"
@@ -702,51 +726,69 @@ export default function ReportsPage() {
                     }}
                     className="text-[11px] font-bold text-[#22D3EE] hover:underline flex items-center gap-1 cursor-pointer"
                   >
-                    <span>All Waybills</span>
-                    <ArrowUpRight className="w-3 h-3" />
+                    <span>Open in Shipments</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
 
                 {matchedWaybills.length > 0 ? (
-                  <div className="bg-[#121B2C] border border-[#1E2A42] rounded-2xl divide-y divide-[#1E2A42]/60 overflow-hidden">
-                    {matchedWaybills.slice(0, 5).map((wb, wIdx) => (
-                      <div
-                        key={wb.waybill_number || wIdx}
-                        onClick={() => {
-                          setSelectedAudit(null);
-                          navigate(`/waybills/${wb.waybill_number}`);
-                        }}
-                        className="p-3 hover:bg-[#162238] transition-colors flex items-center justify-between gap-3 cursor-pointer group"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-black text-white group-hover:text-[#22D3EE] transition-colors">
-                              #{wb.waybill_number}
-                            </span>
-                            <span className="text-[10px] text-slate-400">
-                              {wb.booking_date ? new Date(wb.booking_date).toLocaleDateString('en-IN') : ''}
-                            </span>
+                  <div className="bg-[#121B2C] border border-[#1E2A42] rounded-2xl divide-y divide-[#1E2A42]/60 max-h-72 overflow-y-auto">
+                    {matchedWaybills.map((wb, wIdx) => {
+                      const isPaid = wb.payment_mode === 'paid' || wb.payment?.status === 'paid';
+                      const isCredit = wb.payment_mode === 'credit';
+
+                      return (
+                        <div
+                          key={wb.waybill_number || wb.id || wIdx}
+                          onClick={() => {
+                            setSelectedAudit(null);
+                            navigate(`/waybills/${wb.waybill_number}`);
+                          }}
+                          className="p-3 hover:bg-[#162238] transition-colors flex items-center justify-between gap-3 cursor-pointer group"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-xs font-black text-white group-hover:text-[#22D3EE] transition-colors">
+                                #{wb.waybill_number}
+                              </span>
+                              <span className="text-[10px] text-slate-400 font-medium">
+                                {wb.booking_date ? new Date(wb.booking_date).toLocaleDateString('en-IN') : (wb.date || '')}
+                              </span>
+                              <span className={`text-[9px] font-bold uppercase px-1.5 py-0.2 rounded border ${
+                                isPaid
+                                  ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                                  : isCredit
+                                  ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                                  : 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20'
+                              }`}>
+                                {wb.payment_mode || (isPaid ? 'PAID' : 'PENDING')}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-300 truncate mt-0.5">
+                              {wb.from_location || 'Origin'} → {wb.to_location || 'Destination'}
+                            </div>
                           </div>
-                          <div className="text-[11px] text-slate-300 truncate mt-0.5">
-                            {wb.from_location || 'Origin'} → {wb.to_location || 'Destination'}
+                          <div className="text-right shrink-0">
+                            <div className="text-xs font-bold text-white">
+                              {INR(wb.grand_total || wb.freight || 0)}
+                            </div>
+                            <span className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded ${
+                              wb.status === 'delivered'
+                                ? 'bg-emerald-500/15 text-emerald-400'
+                                : wb.status === 'in_transit'
+                                ? 'bg-amber-500/15 text-amber-400'
+                                : 'bg-blue-500/15 text-blue-400'
+                            }`}>
+                              {wb.status || 'Booked'}
+                            </span>
                           </div>
                         </div>
-                        <div className="text-right shrink-0">
-                          <div className="text-xs font-bold text-white">
-                            {INR(wb.grand_total || wb.freight || 0)}
-                          </div>
-                          <span className={`text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded ${
-                            wb.status === 'delivered' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-blue-500/15 text-blue-400'
-                          }`}>
-                            {wb.status || 'Booked'}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ) : (
                   <div className="bg-[#121B2C] border border-[#1E2A42] rounded-2xl p-4 text-center">
-                    <p className="text-xs text-slate-400 mb-2">No recent bookings cached for this company.</p>
+                    <p className="text-xs text-slate-400 mb-2">No bookings found for this company.</p>
                     <button
                       type="button"
                       onClick={() => {
