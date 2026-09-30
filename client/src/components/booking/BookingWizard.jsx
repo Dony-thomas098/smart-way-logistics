@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Check, AlertCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, AlertCircle, RotateCcw, Save } from 'lucide-react';
 import Stepper from '../ui/Stepper';
 import ConfirmModal from '../common/ConfirmModal';
 import Toast from '../ui/Toast';
@@ -17,6 +17,32 @@ import {
 } from './bookingPayload';
 import { createWaybill, updateWaybill } from '../../api/waybillApi';
 
+const DRAFT_KEY = 'swl_draft_booking_v1';
+const DRAFT_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24 hours
+
+function loadSavedDraft(initialData, mode) {
+  if (mode !== 'create' || initialData) return null;
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.form) return null;
+    if (parsed.timestamp && Date.now() - parsed.timestamp > DRAFT_EXPIRY_MS) {
+      localStorage.removeItem(DRAFT_KEY);
+      return null;
+    }
+    const f = parsed.form;
+    const hasData = Boolean(
+      f.from_location || f.to_location || f.consignor_name || f.consignee_name || f.package_type || f.freight
+    );
+    if (!hasData) return null;
+    return parsed;
+  } catch (e) {
+    console.warn('Failed to load booking draft:', e);
+    return null;
+  }
+}
+
 export default function BookingWizard({
   mode = 'create', // 'create' | 'edit'
   initialData = null,
@@ -26,9 +52,24 @@ export default function BookingWizard({
 }) {
   const navigate = useNavigate();
 
-  const [step, setStep] = useState(1);
-  const [maxReachedStep, setMaxReachedStep] = useState(1);
-  const [form, setForm] = useState(initialData || EMPTY_BOOKING_FORM);
+  const savedDraft = useMemo(() => loadSavedDraft(initialData, mode), [initialData, mode]);
+
+  const [form, setForm] = useState(() => {
+    if (savedDraft?.form) return { ...EMPTY_BOOKING_FORM, ...savedDraft.form };
+    return initialData || EMPTY_BOOKING_FORM;
+  });
+
+  const [step, setStep] = useState(() => {
+    if (savedDraft?.step && savedDraft.step >= 1 && savedDraft.step <= 4) return savedDraft.step;
+    return 1;
+  });
+
+  const [maxReachedStep, setMaxReachedStep] = useState(() => {
+    if (savedDraft?.maxReachedStep && savedDraft.maxReachedStep >= 1) return savedDraft.maxReachedStep;
+    return 1;
+  });
+
+  const [draftRestoredNotice, setDraftRestoredNotice] = useState(Boolean(savedDraft));
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -43,6 +84,49 @@ export default function BookingWizard({
       setForm(initialData);
     }
   }, [initialData]);
+
+  // Save draft to localStorage on form or step changes (only in create mode)
+  useEffect(() => {
+    if (mode === 'create' && !createdWaybill) {
+      const isDirty = Boolean(
+        form.from_location || form.to_location || form.consignor_name || form.consignee_name || form.package_type || form.freight
+      );
+      if (isDirty) {
+        try {
+          localStorage.setItem(
+            DRAFT_KEY,
+            JSON.stringify({
+              form,
+              step,
+              maxReachedStep,
+              timestamp: Date.now(),
+            })
+          );
+        } catch (e) {
+          // ignore quota error
+        }
+      }
+    }
+  }, [form, step, maxReachedStep, mode, createdWaybill]);
+
+  const clearSavedDraft = () => {
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+    } catch (e) {
+      // ignore
+    }
+  };
+
+  const handleStartFresh = () => {
+    clearSavedDraft();
+    setForm(EMPTY_BOOKING_FORM);
+    setStep(1);
+    setMaxReachedStep(1);
+    setErrors({});
+    setServerError('');
+    setDraftRestoredNotice(false);
+    setToastMessage('Cleared draft. Started fresh booking.');
+  };
 
   const handleChange = (name, value) => {
     setForm((prev) => ({ ...prev, [name]: value }));
@@ -93,7 +177,6 @@ export default function BookingWizard({
   };
 
   const handleCancel = () => {
-    // Check if form is dirty
     const isDirty = form.from_location || form.to_location || form.consignor_name || form.freight;
     if (isDirty && mode !== 'edit') {
       setShowExitConfirm(true);
@@ -119,6 +202,7 @@ export default function BookingWizard({
         }
       } else {
         const created = await createWaybill(payload);
+        clearSavedDraft();
         setCreatedWaybill(created);
         setToastMessage('Waybill created successfully!');
       }
@@ -151,12 +235,14 @@ export default function BookingWizard({
       <BookingSuccessScreen
         waybill={createdWaybill}
         onNewBooking={() => {
+          clearSavedDraft();
           setCreatedWaybill(null);
           setForm(EMPTY_BOOKING_FORM);
           setStep(1);
           setMaxReachedStep(1);
           setErrors({});
           setServerError('');
+          setDraftRestoredNotice(false);
         }}
       />
     );
@@ -170,7 +256,7 @@ export default function BookingWizard({
       {toastMessage && <Toast message={toastMessage} onClose={() => setToastMessage('')} />}
 
       {/* Top Bar with Back, Title, Step counter & Stepper (Fixed/Sticky on Scroll) */}
-      <div className="sticky top-0 z-30 bg-[#0B1220]/95 backdrop-blur-md pt-3 pb-3 mb-6 -mx-4 px-4 border-b border-[#1E2A42]/60 shadow-lg transition-all">
+      <div className="sticky top-0 z-30 bg-[#0B1220]/95 backdrop-blur-md pt-3 pb-3 mb-4 -mx-4 px-4 border-b border-[#1E2A42]/60 shadow-lg transition-all">
         <div className="flex items-center justify-between gap-4 mb-3">
           <div className="flex items-center gap-3">
             <button
@@ -199,6 +285,24 @@ export default function BookingWizard({
           onStepClick={handleStepClick}
         />
       </div>
+
+      {/* Draft Restored Banner */}
+      {draftRestoredNotice && mode === 'create' && (
+        <div className="mb-4 p-3 rounded-xl bg-[#22D3EE]/10 border border-[#22D3EE]/30 flex items-center justify-between gap-2 text-xs text-[#22D3EE]">
+          <div className="flex items-center gap-2">
+            <Save className="w-4 h-4 shrink-0 text-[#22D3EE]" />
+            <span className="font-semibold">Draft restored from your last session</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleStartFresh}
+            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#22D3EE]/20 hover:bg-[#22D3EE]/30 text-[#22D3EE] font-bold transition-colors cursor-pointer shrink-0"
+          >
+            <RotateCcw className="w-3 h-3" />
+            <span>Start Fresh</span>
+          </button>
+        </div>
+      )}
 
       {/* Server error alert banner */}
       {serverError && (
@@ -285,6 +389,7 @@ export default function BookingWizard({
         cancelText="Keep Editing"
         danger
         onConfirm={() => {
+          clearSavedDraft();
           setShowExitConfirm(false);
           if (window.history.length > 1) {
             navigate(-1);
