@@ -3,10 +3,15 @@ import Card from '../ui/Card';
 import Field from '../ui/Field';
 import CompanyAutocomplete from '../CompanyAutocomplete';
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function isUuid(id) {
+  return Boolean(id && typeof id === 'string' && UUID_REGEX.test(id.trim()));
+}
+
 export default function BookingStepParties({ form, onChange, onBatchUpdate, errors = {} }) {
   const handleConsignorCompanySelect = (company) => {
     if (company) {
-      const isRealId = company.id && !String(company.id).startsWith('hist-');
+      const isRealId = isUuid(company.id);
       onBatchUpdate({
         consignor_name: company.name,
         consignor_contact: company.contact_person || company.phone || form.consignor_contact,
@@ -22,7 +27,7 @@ export default function BookingStepParties({ form, onChange, onBatchUpdate, erro
 
   const handleConsigneeCompanySelect = (company) => {
     if (company) {
-      const isRealId = company.id && !String(company.id).startsWith('hist-');
+      const isRealId = isUuid(company.id);
       onBatchUpdate({
         consignee_name: company.name,
         consignee_mobile: company.phone || company.contact_person || form.consignee_mobile,

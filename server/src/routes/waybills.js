@@ -69,6 +69,8 @@ async function nextWaybillNumber(tx) {
   throw new Error('Unable to allocate a unique waybill number after 20 attempts');
 }
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * Resolves or creates a location-specific company branch record based on name and district/location.
  */
@@ -77,10 +79,12 @@ async function resolveCompanyBranch(db, { explicitId, name, district, address, p
   const trimmedName = name.trim();
   const trimmedDistrict = district ? district.trim() : null;
 
-  // 1. If explicit ID provided, check if it matches name and district
-  if (explicitId) {
+  // 1. If explicit ID provided and valid UUID, check if it matches name and district
+  const validExplicitId = (explicitId && typeof explicitId === 'string' && UUID_REGEX.test(explicitId.trim())) ? explicitId.trim() : null;
+
+  if (validExplicitId) {
     try {
-      const existing = await db.company.findUnique({ where: { id: explicitId } });
+      const existing = await db.company.findUnique({ where: { id: validExplicitId } });
       if (existing) {
         const sameName = existing.name.trim().toLowerCase() === trimmedName.toLowerCase();
         const sameDistrict = (!trimmedDistrict && !existing.district) ||
@@ -334,7 +338,7 @@ router.post('/', requireRole('admin', 'staff'), [
       return res.status(400).json({ error: err.message });
     }
     console.error('[waybills:create]', err);
-    return res.status(500).json({ error: 'Failed to create waybill' });
+    return res.status(500).json({ error: err?.message || 'Failed to create waybill' });
   }
 });
 
