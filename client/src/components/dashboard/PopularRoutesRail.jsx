@@ -4,13 +4,11 @@ import { formatINR } from '../../utils/formatters';
 export default function PopularRoutesRail({ routes = [] }) {
   const navigate = useNavigate();
 
-  const fallbackRoutes = [
-    { from: 'Ernakulam', to: 'Trivandrum', avgFreight: 560, waybills: 21 },
-    { from: 'Ernakulam', to: 'Kollam', avgFreight: 356, waybills: 10 },
-    { from: 'Ernakulam', to: 'Alapuzha', avgFreight: 83, waybills: 3 }
-  ];
+  if (!routes || routes.length === 0) {
+    return null;
+  }
 
-  const displayRoutes = routes && routes.length > 0 ? routes : fallbackRoutes;
+  const displayRoutes = routes;
 
   return (
     <div className="space-y-2.5">

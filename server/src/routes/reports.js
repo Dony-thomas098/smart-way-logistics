@@ -119,6 +119,9 @@ async function streamExcelResponse(res, filename, columns, rows) {
 let reportsSummaryCache = { data: null, expiresAt: 0 };
 
 router.get('/summary', async (req, res) => {
+  if (req.query.bypassCache === 'true') {
+    reportsSummaryCache = { data: null, expiresAt: 0 };
+  }
   if (reportsSummaryCache.data && Date.now() < reportsSummaryCache.expiresAt) {
     return res.json(reportsSummaryCache.data);
   }

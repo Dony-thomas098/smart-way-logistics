@@ -163,15 +163,7 @@ export default function ReportsPage() {
       });
       return Array.from(map.values()).slice(0, 5);
     }
-    return [
-      {
-        company_id: 1,
-        company_name: 'Speed A Way Pvt Ltd',
-        billed: 11780,
-        received: 11780,
-        outstanding: 0
-      }
-    ];
+    return [];
   }, [billingData, data]);
 
   // Auto-restore open audit modal when navigating back
@@ -236,14 +228,7 @@ export default function ReportsPage() {
   }
 
   // Top routes list
-  const topRoutesList = (data?.sidebar?.topRoutes && data.sidebar.topRoutes.length > 0)
-    ? data.sidebar.topRoutes
-    : [
-        { route: 'Ernakulam → Trivandrum', count: 19 },
-        { route: 'Ernakulam → Kollam', count: 8 },
-        { route: 'Ernakulam → Alapuzha', count: 2 },
-        { route: 'Ernakulam → Pathanamthitta', count: 1 }
-      ];
+  const topRoutesList = data?.sidebar?.topRoutes || [];
 
   return (
     <div className="min-h-screen bg-[#0A0E1A] text-slate-100 pb-28 pt-4 px-4 sm:px-6 lg:px-8">
@@ -259,7 +244,7 @@ export default function ReportsPage() {
                 navigate('/dashboard');
               }
             }}
-            className="w-10 h-10 rounded-xl bg-[#121B2C] border border-[#1E2A42] flex items-center justify-center text-slate-300 hover:text-white hover:border-slate-600 transition-colors shadow-sm active:scale-95 cursor-pointer"
+            className="w-10 h-10 rounded-xl bg-[#121B2C] border border-[#1E2A42] flex items-center justify-center text-[#EEF2F7] hover:text-white hover:border-slate-600 transition-colors shadow-sm active:scale-95 cursor-pointer"
             aria-label="Back to More"
           >
             <ChevronLeft className="w-5 h-5" />
@@ -268,7 +253,7 @@ export default function ReportsPage() {
             <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
               Reports & Audit
             </h1>
-            <p className="text-xs text-slate-400 mt-0.5">
+            <p className="text-xs text-[#8A99B3] mt-0.5">
               Key metrics and reconciliation
             </p>
           </div>
@@ -278,9 +263,9 @@ export default function ReportsPage() {
         <div className="flex md:grid md:grid-cols-5 gap-3 overflow-x-auto md:overflow-visible hide-scrollbar snap-x snap-mandatory -mx-4 px-4 md:mx-0 md:px-0 pb-1 md:pb-0">
           {/* Waybills */}
           <div className="min-w-[140px] md:min-w-0 flex-1 flex-shrink-0 snap-start bg-[#121B2C] border border-[#1E2A42] rounded-2xl p-3.5 flex flex-col justify-between shadow-sm">
-            <span className="text-xs font-medium text-slate-400">Waybills</span>
+            <span className="text-xs font-medium text-[#8A99B3]">Waybills</span>
             <div className="text-lg sm:text-xl font-bold text-white my-1 tracking-tight">
-              {data?.stats?.waybills?.value ?? (data?.recentWaybills?.length || 37)}
+              {data?.stats?.waybills?.value ?? (data?.recentWaybills?.length || 0)}
             </div>
             <div className="text-[11px] font-semibold text-emerald-400 flex items-center gap-1">
               <span>▲</span> {Math.round(Math.abs(data?.stats?.waybills?.delta ?? 100))}%
