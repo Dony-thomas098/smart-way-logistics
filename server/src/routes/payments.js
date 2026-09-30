@@ -31,7 +31,8 @@ router.get('/pending', async (req, res) => {
         ...(where.waybill || {}),
         OR: [
           { billed_company_id: companyId },
-          { sender_company_id: companyId }
+          { sender_company_id: companyId },
+          { receiver_company_id: companyId }
         ]
       };
     }

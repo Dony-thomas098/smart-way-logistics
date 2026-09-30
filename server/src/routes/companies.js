@@ -415,59 +415,83 @@ router.get('/:id/statement', authenticateToken, requireRole('admin', 'accountant
     const toDateEnd = new Date(to);
     toDateEnd.setHours(23, 59, 59, 999);
 
-    // Fetch all waybills billed to this company prior to toDateEnd (or whose payment arrived before toDateEnd)
+    // Fetch all waybills linked to this company as sender, receiver, billed party, or matching consignor/consignee name
+    const compName = company.name.trim();
+
     const waybills = await prisma.waybill.findMany({
       where: {
         OR: [
           { billed_company_id: companyId },
           { sender_company_id: companyId },
-          { consignor_name: { equals: company.name, mode: 'insensitive' } },
+          { receiver_company_id: companyId },
+          { consignor_name: { equals: compName, mode: 'insensitive' } },
+          { consignee_name: { equals: compName, mode: 'insensitive' } },
         ],
-        payment_mode: { in: ['credit', 'paid'] },
       },
       include: {
         payment: true,
-        receiver_company: { select: { name: true } },
-        sender_company: { select: { name: true } }
+        receiver_company: { select: { name: true, district: true } },
+        sender_company: { select: { name: true, district: true } },
+        billed_company: { select: { name: true, district: true } }
       },
       orderBy: { booking_date: 'asc' }
     });
 
     // Helper: Build ledger events for a waybill
     function ledgerEntries(wb) {
-      const isLinked = wb.billed_company_id === companyId ||
-        wb.sender_company_id === companyId ||
-        (wb.consignor_name && wb.consignor_name.trim().toLowerCase() === company.name.trim().toLowerCase());
+      const isSender = wb.sender_company_id === companyId ||
+        (wb.consignor_name && wb.consignor_name.trim().toLowerCase() === compName.toLowerCase());
+      const isReceiver = wb.receiver_company_id === companyId ||
+        (wb.consignee_name && wb.consignee_name.trim().toLowerCase() === compName.toLowerCase());
+      const isBilled = wb.billed_company_id === companyId;
 
-      if (wb.payment_mode === 'topay' || !isLinked) {
-        return [];
-      }
+      const isLinked = isBilled || isSender || isReceiver;
+      if (!isLinked) return [];
 
       const amount = Number(wb.grand_total) || 0;
       const weight = Number(wb.weight) || 0;
       const destLabel = wb.receiver_company?.name || wb.consignee_name || wb.to_location || 'Consignee';
+      const senderLabel = wb.sender_company?.name || wb.consignor_name || wb.from_location || 'Consignor';
       const events = [];
 
-      // 1. Debit Row: Billed freight at booking date
-      const modeLabel = wb.payment_mode === 'credit' ? 'Freight (credit)' : 'Freight (paid)';
+      // Determine if company is responsible for financial balance (debit/credit) on this waybill
+      let isFinancialParty = false;
+      if (wb.payment_mode === 'credit' || wb.payment_mode === 'paid') {
+        // Consignor/Sender or explicit Billed Company is financially responsible
+        isFinancialParty = isBilled || isSender || (!wb.billed_company_id && !wb.sender_company_id);
+      } else if (wb.payment_mode === 'topay') {
+        // Consignee/Receiver or explicit Billed Company is financially responsible
+        isFinancialParty = isBilled || isReceiver || (!wb.billed_company_id && !wb.receiver_company_id);
+      }
+
+      // 1. Booking / Shipment Debit Row
+      let modeLabel = 'Freight';
+      if (wb.payment_mode === 'credit') modeLabel = 'Freight (credit)';
+      else if (wb.payment_mode === 'paid') modeLabel = 'Freight (paid)';
+      else if (wb.payment_mode === 'topay') modeLabel = 'Freight (topay)';
+
+      const desc = isSender
+        ? `${modeLabel} - ${wb.waybill_number} to ${destLabel}`
+        : `${modeLabel} - ${wb.waybill_number} from ${senderLabel}`;
+
       events.push({
         id: `deb-${wb.id}`,
         waybillId: wb.id,
         date: new Date(wb.booking_date),
         type: 'booking',
         waybillNumber: wb.waybill_number,
-        description: `${modeLabel} - ${wb.waybill_number} to ${destLabel}`,
+        description: desc,
         weight,
         no_of_packages: wb.no_of_packages,
         package_type: wb.package_type,
-        debit: amount,
+        debit: isFinancialParty ? amount : 0,
         credit: 0,
         paymentStatus: wb.payment?.status || 'pending',
         isCredit: false,
       });
 
       // 2. Credit Row: ONLY when payment is actually paid, dated payment.paid_date
-      if (wb.payment?.status === 'paid' && wb.payment.paid_date) {
+      if (isFinancialParty && wb.payment?.status === 'paid' && wb.payment.paid_date) {
         const payDate = new Date(wb.payment.paid_date);
         const method = wb.payment.payment_method || 'Settled';
         const refStr = wb.payment.reference ? ` [Ref: ${wb.payment.reference}]` : '';
