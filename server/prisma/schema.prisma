@@ -446,7 +446,7 @@ model Company {
   received_waybills Waybill[] @relation("ReceiverCompany")
   billed_waybills   Waybill[] @relation("BilledCompany")
 
-  @@unique([name])
+  @@index([name])
   @@map("companies")
 }
 

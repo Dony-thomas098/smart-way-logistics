@@ -532,12 +532,13 @@ export default function CompanyStatementPage() {
           </div>
         </header>
 
-        {/* Top Controls Bar: View Mode Toggle, Search Bar, Entry Filters & Date Presets */}
-        <div className="space-y-3 bg-[#141B2E] p-3.5 rounded-2xl border border-[#1E2A42] shadow-xl mb-5 print:hidden">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* Top Controls Bar: View Mode Toggle, Search Bar & Date Presets */}
+        <div className="space-y-3 bg-[#141B2E] p-3 sm:p-4 rounded-2xl border border-[#1E2A42] shadow-xl mb-5 print:hidden overflow-hidden max-w-full">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             {/* View Mode Switcher */}
             <div className="flex bg-[#0F1626] p-1 rounded-xl border border-[#1E2A42] w-full sm:w-auto shrink-0">
               <button
+                type="button"
                 onClick={() => setViewMode('invoice')}
                 className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   viewMode === 'invoice'
@@ -548,6 +549,7 @@ export default function CompanyStatementPage() {
                 Invoice View
               </button>
               <button
+                type="button"
                 onClick={() => setViewMode('ledger')}
                 className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   viewMode === 'ledger'
@@ -559,58 +561,8 @@ export default function CompanyStatementPage() {
               </button>
             </div>
 
-            {/* Entry Filter Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar scroll-smooth">
-              <button
-                type="button"
-                onClick={() => setEntryFilter('ALL')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  entryFilter === 'ALL'
-                    ? 'bg-[#22D3EE] text-[#08131c] shadow-sm'
-                    : 'bg-[#0F1626] border border-[#1E2A42] text-[#8A99B3] hover:text-[#EEF2F7]'
-                }`}
-              >
-                All Entries
-              </button>
-              <button
-                type="button"
-                onClick={() => setEntryFilter('DEBIT')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  entryFilter === 'DEBIT'
-                    ? 'bg-cyan-500 text-slate-950 shadow-sm'
-                    : 'bg-[#0F1626] border border-[#1E2A42] text-[#8A99B3] hover:text-[#EEF2F7]'
-                }`}
-              >
-                Debits (Billed)
-              </button>
-              <button
-                type="button"
-                onClick={() => setEntryFilter('CREDIT')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  entryFilter === 'CREDIT'
-                    ? 'bg-emerald-500 text-slate-950 shadow-sm'
-                    : 'bg-[#0F1626] border border-[#1E2A42] text-[#8A99B3] hover:text-[#EEF2F7]'
-                }`}
-              >
-                Credits (Paid)
-              </button>
-              <button
-                type="button"
-                onClick={() => setEntryFilter('UNSETTLED')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  entryFilter === 'UNSETTLED'
-                    ? 'bg-amber-500 text-slate-950 shadow-sm'
-                    : 'bg-[#0F1626] border border-[#1E2A42] text-[#8A99B3] hover:text-[#EEF2F7]'
-                }`}
-              >
-                Unsettled Only
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-[#1E2A42]/60">
             {/* Search Bar */}
-            <div className="relative flex-1 min-w-[200px] max-w-md">
+            <div className="relative flex-1 w-full sm:max-w-md">
               <svg className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#8A99B3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
@@ -631,55 +583,55 @@ export default function CompanyStatementPage() {
                 </button>
               )}
             </div>
+          </div>
 
-            {/* Date Range Selector & Presets */}
-            <div className="flex items-center gap-2 flex-wrap shrink-0">
-              <div className="flex items-center gap-1 bg-[#0F1626] p-1 rounded-xl border border-[#1E2A42] text-[11px]">
-                <button
-                  type="button"
-                  onClick={() => applyDatePreset('this_month')}
-                  className="px-2 py-0.5 rounded text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42]"
-                >
-                  This Month
-                </button>
-                <button
-                  type="button"
-                  onClick={() => applyDatePreset('last_month')}
-                  className="px-2 py-0.5 rounded text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42]"
-                >
-                  Last Month
-                </button>
-                <button
-                  type="button"
-                  onClick={() => applyDatePreset('90_days')}
-                  className="px-2 py-0.5 rounded text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42]"
-                >
-                  90 Days
-                </button>
-                <button
-                  type="button"
-                  onClick={() => applyDatePreset('all')}
-                  className="px-2 py-0.5 rounded text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42]"
-                >
-                  All
-                </button>
-              </div>
+          {/* Date Range Selector & Presets */}
+          <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5 pt-2.5 border-t border-[#1E2A42]/60 w-full max-w-full">
+            <div className="flex items-center gap-1 bg-[#0F1626] p-1 rounded-xl border border-[#1E2A42] text-[11px] overflow-x-auto hide-scrollbar w-full md:w-auto justify-between shrink-0">
+              <button
+                type="button"
+                onClick={() => applyDatePreset('this_month')}
+                className="px-2 py-1 rounded text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42] flex-1 md:flex-initial text-center cursor-pointer whitespace-nowrap"
+              >
+                This Month
+              </button>
+              <button
+                type="button"
+                onClick={() => applyDatePreset('last_month')}
+                className="px-2 py-1 rounded text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42] flex-1 md:flex-initial text-center cursor-pointer whitespace-nowrap"
+              >
+                Last Month
+              </button>
+              <button
+                type="button"
+                onClick={() => applyDatePreset('90_days')}
+                className="px-2 py-1 rounded text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42] flex-1 md:flex-initial text-center cursor-pointer whitespace-nowrap"
+              >
+                90 Days
+              </button>
+              <button
+                type="button"
+                onClick={() => applyDatePreset('all')}
+                className="px-2 py-1 rounded text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42] flex-1 md:flex-initial text-center cursor-pointer whitespace-nowrap"
+              >
+                All
+              </button>
+            </div>
 
-              <div className="flex items-center gap-1.5">
-                <input 
-                  type="date" 
-                  value={from} 
-                  onChange={e => setFrom(e.target.value)} 
-                  className="bg-[#0F1626] border border-[#1E2A42] rounded-xl px-2.5 py-1.5 text-xs text-[#EEF2F7] outline-none focus:border-[#22D3EE] transition-colors [color-scheme:dark]" 
-                />
-                <span className="text-[#8A99B3] text-xs">to</span>
-                <input 
-                  type="date" 
-                  value={to} 
-                  onChange={e => setTo(e.target.value)} 
-                  className="bg-[#0F1626] border border-[#1E2A42] rounded-xl px-2.5 py-1.5 text-xs text-[#EEF2F7] outline-none focus:border-[#22D3EE] transition-colors [color-scheme:dark]" 
-                />
-              </div>
+            <div className="flex items-center gap-1.5 w-full md:w-auto min-w-0 max-w-full justify-between">
+              <input 
+                type="date" 
+                value={from} 
+                onChange={e => setFrom(e.target.value)} 
+                className="bg-[#0F1626] border border-[#1E2A42] rounded-xl px-2 py-1.5 text-[11px] sm:text-xs text-[#EEF2F7] outline-none focus:border-[#22D3EE] transition-colors [color-scheme:dark] flex-1 min-w-0" 
+              />
+              <span className="text-[#8A99B3] text-xs shrink-0 px-0.5">to</span>
+              <input 
+                type="date" 
+                value={to} 
+                onChange={e => setTo(e.target.value)} 
+                className="bg-[#0F1626] border border-[#1E2A42] rounded-xl px-2 py-1.5 text-[11px] sm:text-xs text-[#EEF2F7] outline-none focus:border-[#22D3EE] transition-colors [color-scheme:dark] flex-1 min-w-0" 
+              />
             </div>
           </div>
         </div>
