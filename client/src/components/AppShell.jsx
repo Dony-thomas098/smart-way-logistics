@@ -82,7 +82,7 @@ export default function AppShell({ children }) {
       <Sidebar user={user} badges={badges} onSignOut={handleSignOut} />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden print:overflow-visible print:block print:w-full print:p-0 print:m-0">
+      <div className="flex-1 flex flex-col min-w-0 overflow-x-clip print:overflow-visible print:block print:w-full print:p-0 print:m-0">
         {/* Viewer Mode Banner */}
         {isViewer && (
           <aside

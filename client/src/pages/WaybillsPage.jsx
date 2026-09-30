@@ -245,7 +245,7 @@ export default function WaybillsPage({ embedded = false }) {
   return (
     <div className="w-full px-4 md:px-6 lg:px-8 py-4 md:py-6 space-y-4">
       {/* Permanent Sticky Top Header & Filters Panel */}
-      <div className="sticky top-0 z-30 bg-[#0B1220]/95 backdrop-blur-md pt-2 pb-3.5 space-y-3 border-b border-[#1E2A42]/70 -mx-4 md:-mx-6 lg:-mx-8 px-4 md:px-6 lg:px-8 shadow-xl shadow-[#0B1220]/70 transition-all">
+      <div className="sticky top-0 z-30 bg-[#0B1220] pt-2.5 pb-3.5 space-y-3 border-b border-[#1E2A42] -mx-4 md:-mx-6 lg:-mx-8 px-4 md:px-6 lg:px-8 shadow-xl shadow-black/40 transition-all">
         {/* Header */}
         {!embedded && (
           <PageHeader
