@@ -45,8 +45,7 @@ router.get('/', authenticateToken, requireRole('admin', 'staff', 'accountant', '
     const resultMap = new Map();
     companies.forEach((c) => {
       const name = c.name.trim();
-      const key = name.toLowerCase();
-      resultMap.set(key, {
+      resultMap.set(c.id, {
         id: c.id,
         name,
         district: c.district || '',
@@ -89,10 +88,10 @@ router.get('/', authenticateToken, requireRole('admin', 'staff', 'accountant', '
         for (const wb of waybills) {
           if (partyType !== 'consignee' && wb.consignor_name && wb.consignor_name.trim()) {
             const name = wb.consignor_name.trim();
-            const key = name.toLowerCase();
-            if (key.includes(q.toLowerCase()) && !resultMap.has(key)) {
+            const key = wb.sender_company_id || `hist-sr-${name.toLowerCase()}`;
+            if (name.toLowerCase().includes(q.toLowerCase()) && !resultMap.has(key)) {
               resultMap.set(key, {
-                id: wb.sender_company_id || `hist-sr-${key}`,
+                id: wb.sender_company_id || key,
                 name,
                 district: '',
                 phone: wb.consignor_contact || '',
@@ -104,10 +103,10 @@ router.get('/', authenticateToken, requireRole('admin', 'staff', 'accountant', '
           }
           if (partyType !== 'consignor' && wb.consignee_name && wb.consignee_name.trim()) {
             const name = wb.consignee_name.trim();
-            const key = name.toLowerCase();
-            if (key.includes(q.toLowerCase()) && !resultMap.has(key)) {
+            const key = wb.receiver_company_id || `hist-rc-${name.toLowerCase()}`;
+            if (name.toLowerCase().includes(q.toLowerCase()) && !resultMap.has(key)) {
               resultMap.set(key, {
-                id: wb.receiver_company_id || `hist-rc-${key}`,
+                id: wb.receiver_company_id || key,
                 name,
                 district: '',
                 phone: wb.consignee_mobile || '',

@@ -6,12 +6,14 @@ import CompanyAutocomplete from '../CompanyAutocomplete';
 export default function BookingStepParties({ form, onChange, onBatchUpdate, errors = {} }) {
   const handleConsignorCompanySelect = (company) => {
     if (company) {
+      const isRealId = company.id && !String(company.id).startsWith('hist-');
       onBatchUpdate({
         consignor_name: company.name,
         consignor_contact: company.contact_person || company.phone || form.consignor_contact,
         consignor_address: company.address || form.consignor_address,
         consignor_gst: company.gst_number || form.consignor_gst,
-        sender_company_id: company.id || null,
+        sender_company_id: isRealId ? company.id : null,
+        ...(company.district ? { from_location: company.district } : {}),
       });
     } else {
       onChange('sender_company_id', null);
@@ -20,12 +22,14 @@ export default function BookingStepParties({ form, onChange, onBatchUpdate, erro
 
   const handleConsigneeCompanySelect = (company) => {
     if (company) {
+      const isRealId = company.id && !String(company.id).startsWith('hist-');
       onBatchUpdate({
         consignee_name: company.name,
         consignee_mobile: company.phone || company.contact_person || form.consignee_mobile,
         consignee_address: company.address || form.consignee_address,
         consignee_gst: company.gst_number || form.consignee_gst,
-        receiver_company_id: company.id || null,
+        receiver_company_id: isRealId ? company.id : null,
+        ...(company.district ? { to_location: company.district } : {}),
       });
     } else {
       onChange('receiver_company_id', null);

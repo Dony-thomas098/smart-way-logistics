@@ -281,17 +281,24 @@ export default function CompanyAutocomplete({
                   }}
                   className="px-4 py-2.5 hover:bg-[#22D3EE]/10 active:bg-[#22D3EE]/20 cursor-pointer text-sm text-[#EEF2F7] hover:text-[#22D3EE] transition-colors flex flex-col gap-0.5"
                 >
-                  <div className="font-semibold text-sm flex items-center justify-between">
-                    <span>{c.name}</span>
+                  <div className="font-semibold text-sm flex items-center justify-between gap-2">
+                    <span className="truncate">
+                      {c.name}
+                      {c.district && (
+                        <span className="ml-1.5 text-xs font-medium text-cyan-400/90 bg-cyan-950/60 border border-cyan-500/20 px-1.5 py-0.5 rounded">
+                          {c.district}
+                        </span>
+                      )}
+                    </span>
                     {c.is_account && (
-                      <span className="text-[10px] bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 px-1.5 py-0.2 rounded">
+                      <span className="text-[10px] bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 px-1.5 py-0.2 rounded shrink-0">
                         Account
                       </span>
                     )}
                   </div>
-                  {(c.phone || c.address || c.district) && (
+                  {(c.phone || c.address) && (
                     <div className="text-xs text-slate-400 truncate">
-                      {[c.phone, c.address || c.district].filter(Boolean).join(' • ')}
+                      {[c.phone, c.address].filter(Boolean).join(' • ')}
                     </div>
                   )}
                 </div>
