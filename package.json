@@ -9,9 +9,9 @@
   "scripts": {
     "dev": "concurrently \"npm run dev --workspace=server\" \"npm run dev --workspace=client\"",
     "start": "node server/src/index.js",
-    "build": "npx prisma generate --schema=server/prisma/schema.prisma && npm run build --workspace=client",
+    "build": "node -e \"process.env.DIRECT_URL=process.env.DIRECT_URL||process.env.DATABASE_URL||'postgresql://postgres:postgres@localhost:5432/postgres'; process.env.DATABASE_URL=process.env.DATABASE_URL||'postgresql://postgres:postgres@localhost:5432/postgres'\" && npx prisma generate --schema=server/prisma/schema.prisma && npm run build --workspace=client",
     "install:all": "npm install && npm install --workspace=client && npm install --workspace=server",
-    "postinstall": "npx prisma generate --schema=server/prisma/schema.prisma || true",
+    "postinstall": "node -e \"process.env.DIRECT_URL=process.env.DIRECT_URL||process.env.DATABASE_URL||'postgresql://postgres:postgres@localhost:5432/postgres'; process.env.DATABASE_URL=process.env.DATABASE_URL||'postgresql://postgres:postgres@localhost:5432/postgres'\" && npx prisma generate --schema=server/prisma/schema.prisma || true",
     "db:seed": "node server/prisma/seed.js",
     "db:clean": "node server/scripts/clean_db.js"
   },
