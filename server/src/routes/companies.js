@@ -198,15 +198,35 @@ router.get('/parties-autocomplete', authenticateToken, async (req, res) => {
 });
 
 // ─── POST /api/companies ──────────────────────────────────────────────────────
-router.post('/', authenticateToken, requireRole('admin', 'staff'), async (req, res) => {
+router.post('/', authenticateToken, requireRole('admin', 'staff', 'accountant', 'viewer'), async (req, res) => {
   try {
     const { name, district, phone, address, is_account } = req.body;
     if (!name || !name.trim()) {
       return res.status(400).json({ error: 'Company name is required' });
     }
+    const trimmedName = name.trim();
+
+    // Check if company already exists (case-insensitive)
+    const existing = await prisma.company.findFirst({
+      where: { name: { equals: trimmedName, mode: 'insensitive' } },
+    });
+
+    if (existing) {
+      const updated = await prisma.company.update({
+        where: { id: existing.id },
+        data: {
+          ...(district !== undefined && { district: district?.trim() || null }),
+          ...(phone !== undefined && { phone: phone?.trim() || null }),
+          ...(address !== undefined && { address: address?.trim() || null }),
+          ...(is_account !== undefined && { is_account: Boolean(is_account) }),
+        },
+      });
+      return res.status(200).json(updated);
+    }
+
     const company = await prisma.company.create({
       data: {
-        name: name.trim(),
+        name: trimmedName,
         district: district?.trim() || null,
         phone: phone?.trim() || null,
         address: address?.trim() || null,
@@ -215,11 +235,8 @@ router.post('/', authenticateToken, requireRole('admin', 'staff'), async (req, r
     });
     return res.status(201).json(company);
   } catch (error) {
-    if (error.code === 'P2002') {
-      return res.status(400).json({ error: 'Company with this name already exists' });
-    }
-    console.error(error);
-    return res.status(500).json({ error: 'Failed to create company' });
+    console.error('[companies:create]', error);
+    return res.status(500).json({ error: 'Failed to create company', details: error?.message });
   }
 });
 
@@ -240,7 +257,7 @@ router.get('/:id', authenticateToken, requireRole('admin', 'staff', 'accountant'
 });
 
 // ─── PUT /api/companies/:id ───────────────────────────────────────────────────
-router.put('/:id', authenticateToken, requireRole('admin', 'staff'), async (req, res) => {
+router.put('/:id', authenticateToken, requireRole('admin', 'staff', 'accountant'), async (req, res) => {
   try {
     const { name, district, phone, address, is_account } = req.body;
     const company = await prisma.company.update({
