@@ -212,8 +212,9 @@ export default function WaybillDetailsPage() {
         message={error || 'Unable to retrieve this waybill'}
         actionLabel={location.state?.from ? "Go Back" : "Back to Shipments"}
         onAction={() => {
+          const canGoBackInApp = Boolean(window.history.state && window.history.state.idx > 0);
           if (location.state?.from) navigate(location.state.from);
-          else if (window.history.length > 1) navigate(-1);
+          else if (canGoBackInApp) navigate(-1);
           else navigate('/shipments');
         }}
       />
@@ -234,9 +235,10 @@ export default function WaybillDetailsPage() {
       <PageHeader
         backTo={returnUrl}
         onBack={() => {
+          const canGoBackInApp = Boolean(window.history.state && window.history.state.idx > 0);
           if (location.state?.from) {
             navigate(location.state.from);
-          } else if (window.history.length > 1) {
+          } else if (canGoBackInApp) {
             navigate(-1);
           } else {
             navigate(returnUrl);

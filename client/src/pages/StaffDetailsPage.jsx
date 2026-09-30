@@ -186,15 +186,14 @@ export default function StaffDetailsPage() {
             <button
               type="button"
               onClick={() => {
-                if (window.innerWidth < 768) {
-                  navigate('/more');
-                } else if (window.history.length > 1) {
+                const canGoBackInApp = Boolean(window.history.state && window.history.state.idx > 0);
+                if (canGoBackInApp) {
                   navigate(-1);
                 } else {
                   navigate('/staff');
                 }
               }}
-              className="w-10 h-10 rounded-xl bg-[#141B2E] border border-[#1E2A42] flex items-center justify-center text-[#8A99B3] hover:text-white hover:border-slate-600 transition-colors shadow-sm active:scale-95 cursor-pointer shrink-0"
+              className="w-10 h-10 rounded-xl bg-[#141B2E] border border-[#1E2A42] flex items-center justify-center text-[#8A99B3] hover:text-white hover:border-slate-600 transition-colors shadow-sm active:scale-95 cursor-pointer touch-manipulation select-none shrink-0"
               aria-label="Back"
             >
               <ChevronLeft className="w-5 h-5" />

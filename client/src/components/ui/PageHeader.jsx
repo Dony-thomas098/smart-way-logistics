@@ -25,13 +25,18 @@ export default function PageHeader({
     if (onBack) {
       onBack();
     } else if (typeof backTo === 'function') {
-      navigate(backTo());
+      const target = backTo();
+      if (target) navigate(target);
+      else navigate('/dashboard');
     } else if (backTo) {
       navigate(backTo);
-    } else if (window.history.length > 1) {
-      navigate(-1);
     } else {
-      navigate('/dashboard');
+      const canGoBackInApp = Boolean(window.history.state && window.history.state.idx > 0);
+      if (canGoBackInApp) {
+        navigate(-1);
+      } else {
+        navigate('/dashboard');
+      }
     }
   };
 
@@ -45,7 +50,7 @@ export default function PageHeader({
             type="button"
             onClick={handleBack}
             aria-label="Go back"
-            className="w-9 h-9 rounded-xl bg-[#141B2E] border border-[#1E2A42] flex items-center justify-center text-[#8A99B3] hover:text-[#EEF2F7] hover:border-[#22D3EE]/40 transition-colors shrink-0"
+            className="w-9 h-9 rounded-xl bg-[#141B2E] border border-[#1E2A42] flex items-center justify-center text-[#8A99B3] hover:text-[#EEF2F7] hover:border-[#22D3EE]/40 transition-colors shrink-0 cursor-pointer touch-manipulation select-none active:scale-95"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
