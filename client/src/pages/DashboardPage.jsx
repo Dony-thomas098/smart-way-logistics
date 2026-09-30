@@ -128,7 +128,7 @@ export default function DashboardPage() {
 
       if (isReturned) return;
 
-      if (isPaidMode || (wb.payment_mode === 'topay' && isDelivered)) {
+      if (isPaidMode) {
         collectedTotal += amt;
       } else if (wb.payment_mode === 'topay') {
         topayPendingTotal += amt;
@@ -149,13 +149,13 @@ export default function DashboardPage() {
       }
     });
 
-    const moneyCollected = Number(data?.cards?.moneyCollected || collectedTotal || 0);
-    const topayTotal = Number(data?.cards?.topayPendingTotal || topayPendingTotal || 0);
-    const topayCount = Number(data?.cards?.topayPendingCount || topayPendingCount || 0);
-    const creditTotal = Number(data?.cards?.creditOutstandingTotal || creditOutstandingTotal || 0);
-    const creditCount = Number(data?.cards?.creditOutstandingCount || creditOutstandingCount || 0);
-    const overdueTotal = Number(data?.cards?.creditOverdueTotal || creditOverdueTotal || 0);
-    const overdueCount = Number(data?.cards?.creditOverdueCount || creditOverdueCount || 0);
+    const moneyCollected = Number(data?.cards?.moneyCollected ?? collectedTotal ?? 0);
+    const topayTotal = Number(data?.cards?.topayPendingTotal ?? topayPendingTotal ?? 0);
+    const topayCount = Number(data?.cards?.topayPendingCount ?? topayPendingCount ?? 0);
+    const creditTotal = Number(data?.cards?.creditOutstandingTotal ?? creditOutstandingTotal ?? 0);
+    const creditCount = Number(data?.cards?.creditOutstandingCount ?? creditOutstandingCount ?? 0);
+    const overdueTotal = Number(data?.cards?.creditOverdueTotal ?? creditOverdueTotal ?? 0);
+    const overdueCount = Number(data?.cards?.creditOverdueCount ?? creditOverdueCount ?? 0);
 
     return {
       moneyCollected,
@@ -216,7 +216,7 @@ export default function DashboardPage() {
 
       if (isReturned) return;
 
-      if (isPaidMode || (wb.payment_mode === 'topay' && isDelivered)) {
+      if (isPaidMode) {
         const dateStr = wb.payment?.paid_date || wb.booking_date || wb.created_at;
         if (dateStr) {
           const wDate = new Date(dateStr);
