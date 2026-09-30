@@ -169,8 +169,8 @@ export default function BookingWizard({
       {/* Toast */}
       {toastMessage && <Toast message={toastMessage} onClose={() => setToastMessage('')} />}
 
-      {/* Top Bar with Back, Title, Step counter & Stepper */}
-      <div className="mb-6">
+      {/* Top Bar with Back, Title, Step counter & Stepper (Fixed/Sticky on Scroll) */}
+      <div className="sticky top-0 z-30 bg-[#0B1220]/95 backdrop-blur-md pt-3 pb-3 mb-6 -mx-4 px-4 border-b border-[#1E2A42]/60 shadow-lg transition-all">
         <div className="flex items-center justify-between gap-4 mb-3">
           <div className="flex items-center gap-3">
             <button
