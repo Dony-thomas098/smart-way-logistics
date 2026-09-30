@@ -13,7 +13,7 @@ import { useAuth } from '../context/AuthContext';
 import { hasRole } from '../utils/rbac';
 import ActivityHistory from '../components/common/ActivityHistory';
 import ConfirmModal from '../components/common/ConfirmModal';
-import { Plus, Search, Calendar, Truck, User, ArrowRight, Edit, Trash2, Eye, Printer, AlertCircle, CheckCircle2, DollarSign, Wallet } from 'lucide-react';
+import { Plus, Search, Calendar, Truck, User, ArrowRight, Edit, Trash2, Eye, Printer, AlertCircle, CheckCircle2, DollarSign, Wallet, Filter, X } from 'lucide-react';
 import PageHeader from '../components/ui/PageHeader';
 import Card from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
@@ -76,6 +76,10 @@ export default function DailyCollectionsPage({ embedded = false }) {
   const [filterVehicle, setFilterVehicle] = useState(null);
   const [vehiclesList, setVehiclesList] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Expandable header search & filter toggle states
+  const [showSearchInput, setShowSearchInput] = useState(false);
+  const [showFilterPanel, setShowFilterPanel] = useState(false);
 
   const DATE_PRESETS = [
     { id: 'all', label: 'All Dates' },
@@ -465,15 +469,52 @@ export default function DailyCollectionsPage({ embedded = false }) {
           </div>
 
           <div className={`flex items-center gap-2 ${activeTab === 'list' ? 'flex' : 'hidden'}`}>
+            {/* Search Icon Button */}
+            <button
+              type="button"
+              onClick={() => setShowSearchInput((prev) => !prev)}
+              className={`p-2 rounded-xl border transition-all cursor-pointer relative ${
+                showSearchInput || searchQuery
+                  ? 'bg-[#22D3EE]/15 border-[#22D3EE] text-[#22D3EE] shadow-[0_0_10px_rgba(34,211,238,0.2)]'
+                  : 'bg-[#141B2E] border-[#1E2A42] text-[#8A99B3] hover:text-[#EEF2F7]'
+              }`}
+              title="Search collection sheets"
+              aria-label="Toggle Search"
+            >
+              <Search className="w-4 h-4" />
+              {searchQuery && (
+                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-[#22D3EE] rounded-full ring-2 ring-[#0B1220]" />
+              )}
+            </button>
+
+            {/* Filter Icon Button */}
+            <button
+              type="button"
+              onClick={() => setShowFilterPanel((prev) => !prev)}
+              className={`p-2 rounded-xl border transition-all cursor-pointer relative ${
+                showFilterPanel || filterVehicle || (startDate && endDate && datePreset === 'custom')
+                  ? 'bg-[#22D3EE]/15 border-[#22D3EE] text-[#22D3EE] shadow-[0_0_10px_rgba(34,211,238,0.2)]'
+                  : 'bg-[#141B2E] border-[#1E2A42] text-[#8A99B3] hover:text-[#EEF2F7]'
+              }`}
+              title="Filter by Vehicle or Date"
+              aria-label="Toggle Filters"
+            >
+              <Filter className="w-4 h-4" />
+              {(filterVehicle || (startDate && endDate && datePreset === 'custom')) && (
+                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-[#22D3EE] rounded-full ring-2 ring-[#0B1220]" />
+              )}
+            </button>
+
             <ViewToggle view={view} onChange={handleViewChange} />
+
             {canEdit && embedded && (
               <button
                 type="button"
                 onClick={openCreateModal}
-                className="bg-[#22D3EE] hover:bg-[#22D3EE]/90 text-[#08131c] rounded-xl px-3 py-1.5 text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm active:scale-95 cursor-pointer"
+                className="bg-gradient-to-r from-[#22D3EE] to-[#0891b2] hover:brightness-110 text-[#08131c] rounded-xl px-3.5 py-2 text-xs font-bold transition-all flex items-center gap-1.5 shadow-md active:scale-95 cursor-pointer shrink-0"
               >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Log Collection</span>
+                <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                <span className="hidden sm:inline">Log Collection</span>
               </button>
             )}
           </div>
@@ -547,63 +588,74 @@ export default function DailyCollectionsPage({ embedded = false }) {
             </Card>
           </div>
 
-          {/* Compact Search & Filter Controls */}
+          {/* Compact Search & Filter Controls Panel */}
           <div className="space-y-2.5">
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-              {/* Search Bar (6 cols on sm) */}
-              <div className="sm:col-span-6 relative">
-                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#8A99B3]" />
+            {/* Expandable Search Input Bar */}
+            {(showSearchInput || searchQuery) && (
+              <div className="relative animate-in fade-in slide-in-from-top-2 duration-150">
+                <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#22D3EE]" />
                 <input
                   type="text"
-                  placeholder="Search driver, route, vehicle, waybill..."
+                  placeholder="Search driver, route, vehicle, waybill #..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-[#141B2E] border border-[#1E2A42] rounded-xl pl-8 pr-8 py-2 text-xs text-[#EEF2F7] focus:outline-none focus:border-[#22D3EE]"
+                  autoFocus
+                  className="w-full bg-[#141B2E] border border-[#22D3EE]/50 rounded-2xl pl-10 pr-10 py-2.5 text-xs md:text-sm text-[#EEF2F7] placeholder-[#5C6B87] focus:outline-none focus:border-[#22D3EE] transition-all shadow-lg"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8A99B3] hover:text-[#EEF2F7] text-xs p-0.5 cursor-pointer"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8A99B3] hover:text-[#EEF2F7] p-1 cursor-pointer"
                   >
-                    ✕
+                    <X className="w-4 h-4" />
                   </button>
                 )}
               </div>
+            )}
 
-              {/* Direct Date Picker (3 cols on sm) */}
-              <div className="sm:col-span-3 relative">
-                <input
-                  type="date"
-                  value={startDate && startDate === endDate ? startDate : startDate || ''}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setStartDate(val);
-                    setEndDate(val);
-                    setDatePreset(val ? 'custom' : 'all');
-                  }}
-                  className="w-full bg-[#141B2E] border border-[#1E2A42] rounded-xl px-3 py-2 text-[#EEF2F7] text-xs focus:outline-none focus:border-[#22D3EE] [color-scheme:dark] cursor-pointer"
-                  title="Filter by specific date"
-                />
-              </div>
+            {/* Expandable Filter Panel */}
+            {showFilterPanel && (
+              <div className="bg-[#141B2E] border border-[#1E2A42] rounded-2xl p-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3 animate-in fade-in slide-in-from-top-2 duration-150 shadow-lg">
+                {/* Direct Date Picker */}
+                <div>
+                  <label className="block text-[10px] font-bold text-[#8A99B3] uppercase tracking-wider mb-1">
+                    Specific Date
+                  </label>
+                  <input
+                    type="date"
+                    value={startDate && startDate === endDate ? startDate : startDate || ''}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setStartDate(val);
+                      setEndDate(val);
+                      setDatePreset(val ? 'custom' : 'all');
+                    }}
+                    className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-3 py-2 text-[#EEF2F7] text-xs focus:outline-none focus:border-[#22D3EE] [color-scheme:dark] cursor-pointer"
+                  />
+                </div>
 
-              {/* Vehicle Dropdown (3 cols on sm) */}
-              <div className="sm:col-span-3">
-                <select
-                  value={filterVehicle?.id || ''}
-                  onChange={(e) => {
-                    const selected = vehiclesList.find(v => v.id === e.target.value);
-                    setFilterVehicle(selected || null);
-                  }}
-                  className="w-full bg-[#141B2E] border border-[#1E2A42] rounded-xl px-3 py-2 text-[#EEF2F7] text-xs focus:outline-none focus:border-[#22D3EE] cursor-pointer"
-                >
-                  <option value="">All Vehicles</option>
-                  {vehiclesList.map((v) => (
-                    <option key={v.id} value={v.id}>{v.vehicle_number}</option>
-                  ))}
-                </select>
+                {/* Vehicle Select */}
+                <div>
+                  <label className="block text-[10px] font-bold text-[#8A99B3] uppercase tracking-wider mb-1">
+                    Vehicle Filter
+                  </label>
+                  <select
+                    value={filterVehicle?.id || ''}
+                    onChange={(e) => {
+                      const selected = vehiclesList.find((v) => v.id === e.target.value);
+                      setFilterVehicle(selected || null);
+                    }}
+                    className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-3 py-2 text-[#EEF2F7] text-xs focus:outline-none focus:border-[#22D3EE] cursor-pointer"
+                  >
+                    <option value="">All Vehicles</option>
+                    {vehiclesList.map((v) => (
+                      <option key={v.id} value={v.id}>{v.vehicle_number}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Date Preset Chips Rail */}
             <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1">
