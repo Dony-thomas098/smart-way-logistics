@@ -81,7 +81,7 @@ router.get('/', authenticateToken, requireRole('admin', 'staff', 'accountant', '
             consignee_address: true,
             consignee_gst: true,
           },
-          orderBy: { createdAt: 'desc' },
+          orderBy: { created_at: 'desc' },
           take: 50,
         });
 
