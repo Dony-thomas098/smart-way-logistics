@@ -270,24 +270,64 @@ router.get('/:id', authenticateToken, requireRole('admin', 'staff', 'accountant'
 // ─── PUT /api/companies/:id ───────────────────────────────────────────────────
 router.put('/:id', authenticateToken, requireRole('admin', 'staff', 'accountant'), async (req, res) => {
   try {
+    const companyId = req.params.id;
     const { name, district, phone, address, is_account } = req.body;
-    const company = await prisma.company.update({
-      where: { id: req.params.id },
-      data: {
-        ...(name && { name: name.trim() }),
-        ...(district !== undefined && { district: district?.trim() || null }),
-        ...(phone !== undefined && { phone: phone?.trim() || null }),
-        ...(address !== undefined && { address: address?.trim() || null }),
-        ...(is_account !== undefined && { is_account: Boolean(is_account) }),
-      },
+
+    const existingCompany = await prisma.company.findUnique({
+      where: { id: companyId },
     });
-    return res.json(company);
+    if (!existingCompany) {
+      return res.status(404).json({ error: 'Company not found' });
+    }
+
+    const oldName = existingCompany.name.trim();
+    const newName = name && name.trim() ? name.trim() : oldName;
+    const nameChanged = newName.toLowerCase() !== oldName.toLowerCase();
+
+    const transactions = [
+      prisma.company.update({
+        where: { id: companyId },
+        data: {
+          name: newName,
+          ...(district !== undefined && { district: district?.trim() || null }),
+          ...(phone !== undefined && { phone: phone?.trim() || null }),
+          ...(address !== undefined && { address: address?.trim() || null }),
+          ...(is_account !== undefined && { is_account: Boolean(is_account) }),
+        },
+      }),
+    ];
+
+    if (nameChanged) {
+      transactions.push(
+        prisma.waybill.updateMany({
+          where: {
+            OR: [
+              { sender_company_id: companyId },
+              { consignor_name: { equals: oldName, mode: 'insensitive' } },
+            ],
+          },
+          data: { consignor_name: newName },
+        }),
+        prisma.waybill.updateMany({
+          where: {
+            OR: [
+              { receiver_company_id: companyId },
+              { consignee_name: { equals: oldName, mode: 'insensitive' } },
+            ],
+          },
+          data: { consignee_name: newName },
+        })
+      );
+    }
+
+    const results = await prisma.$transaction(transactions);
+    return res.json(results[0]);
   } catch (error) {
     if (error.code === 'P2002') {
       return res.status(400).json({ error: 'Company with this name already exists' });
     }
-    console.error(error);
-    return res.status(500).json({ error: 'Failed to update company' });
+    console.error('[companies:update]', error);
+    return res.status(500).json({ error: 'Failed to update company', details: error?.message });
   }
 });
 
