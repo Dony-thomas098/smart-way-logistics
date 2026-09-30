@@ -241,9 +241,11 @@ export default function CompanyStatementPage() {
   const [from, setFrom] = useState(firstDay);
   const [to, setTo] = useState(lastDay);
   const [searchQuery, setSearchQuery] = useState('');
+  const [activePreset, setActivePreset] = useState('this_month');
 
   // Date range presets
   const applyDatePreset = (preset) => {
+    setActivePreset(preset);
     const now = new Date();
     if (preset === 'this_month') {
       setFrom(new Date(now.getFullYear(), now.getMonth(), 1).toISOString().substring(0, 10));
@@ -591,28 +593,44 @@ export default function CompanyStatementPage() {
               <button
                 type="button"
                 onClick={() => applyDatePreset('this_month')}
-                className="px-2 py-1 rounded text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42] flex-1 md:flex-initial text-center cursor-pointer whitespace-nowrap"
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap text-center flex-1 md:flex-initial ${
+                  activePreset === 'this_month'
+                    ? 'bg-gradient-to-r from-[#22D3EE] to-[#0891b2] text-[#08131c] shadow-md shadow-[#22D3EE]/20'
+                    : 'text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42]'
+                }`}
               >
                 This Month
               </button>
               <button
                 type="button"
                 onClick={() => applyDatePreset('last_month')}
-                className="px-2 py-1 rounded text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42] flex-1 md:flex-initial text-center cursor-pointer whitespace-nowrap"
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap text-center flex-1 md:flex-initial ${
+                  activePreset === 'last_month'
+                    ? 'bg-gradient-to-r from-[#22D3EE] to-[#0891b2] text-[#08131c] shadow-md shadow-[#22D3EE]/20'
+                    : 'text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42]'
+                }`}
               >
                 Last Month
               </button>
               <button
                 type="button"
                 onClick={() => applyDatePreset('90_days')}
-                className="px-2 py-1 rounded text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42] flex-1 md:flex-initial text-center cursor-pointer whitespace-nowrap"
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap text-center flex-1 md:flex-initial ${
+                  activePreset === '90_days'
+                    ? 'bg-gradient-to-r from-[#22D3EE] to-[#0891b2] text-[#08131c] shadow-md shadow-[#22D3EE]/20'
+                    : 'text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42]'
+                }`}
               >
                 90 Days
               </button>
               <button
                 type="button"
                 onClick={() => applyDatePreset('all')}
-                className="px-2 py-1 rounded text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42] flex-1 md:flex-initial text-center cursor-pointer whitespace-nowrap"
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap text-center flex-1 md:flex-initial ${
+                  activePreset === 'all'
+                    ? 'bg-gradient-to-r from-[#22D3EE] to-[#0891b2] text-[#08131c] shadow-md shadow-[#22D3EE]/20'
+                    : 'text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42]'
+                }`}
               >
                 All
               </button>
@@ -622,14 +640,14 @@ export default function CompanyStatementPage() {
               <input 
                 type="date" 
                 value={from} 
-                onChange={e => setFrom(e.target.value)} 
+                onChange={e => { setFrom(e.target.value); setActivePreset('custom'); }} 
                 className="bg-[#0F1626] border border-[#1E2A42] rounded-xl px-2 py-1.5 text-[11px] sm:text-xs text-[#EEF2F7] outline-none focus:border-[#22D3EE] transition-colors [color-scheme:dark] flex-1 min-w-0" 
               />
               <span className="text-[#8A99B3] text-xs shrink-0 px-0.5">to</span>
               <input 
                 type="date" 
                 value={to} 
-                onChange={e => setTo(e.target.value)} 
+                onChange={e => { setTo(e.target.value); setActivePreset('custom'); }} 
                 className="bg-[#0F1626] border border-[#1E2A42] rounded-xl px-2 py-1.5 text-[11px] sm:text-xs text-[#EEF2F7] outline-none focus:border-[#22D3EE] transition-colors [color-scheme:dark] flex-1 min-w-0" 
               />
             </div>
