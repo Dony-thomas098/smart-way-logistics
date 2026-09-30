@@ -159,7 +159,7 @@ async function resolveCompanyBranch(db, { explicitId, name, district, address, p
 
 // ─── POST /api/waybills ───────────────────────────────────────────────────────
 
-router.post('/', requireRole('admin', 'staff'), [
+router.post('/', requireRole('admin', 'staff', 'accountant'), [
   body('from_location').trim().notEmpty().withMessage('From location is required'),
   body('to_location').trim().notEmpty().withMessage('To location is required'),
   body('consignor_name').trim().notEmpty().withMessage('Consignor name (Business Name) is required'),
@@ -464,7 +464,7 @@ router.get('/:id', async (req, res) => {
 
 // ─── PUT /api/waybills/:id ────────────────────────────────────────────────────
 
-router.put('/:id', requireRole('admin', 'staff'), async (req, res) => {
+router.put('/:id', requireRole('admin', 'staff', 'accountant'), async (req, res) => {
   try {
     const existing = await findWaybillByIdOrNumber(req.params.id, { payment: true });
     if (!existing) return res.status(404).json({ error: 'Waybill not found' });

@@ -205,17 +205,28 @@ router.post('/', authenticateToken, requireRole('admin', 'staff', 'accountant', 
       return res.status(400).json({ error: 'Company name is required' });
     }
     const trimmedName = name.trim();
+    const trimmedDistrict = district ? district.trim() : null;
 
-    // Check if company already exists (case-insensitive)
-    const existing = await prisma.company.findFirst({
+    // Check if company branch already exists (case-insensitive on name & district)
+    const matches = await prisma.company.findMany({
       where: { name: { equals: trimmedName, mode: 'insensitive' } },
     });
+
+    let existing = null;
+    if (trimmedDistrict) {
+      existing = matches.find(c => c.district && c.district.trim().toLowerCase() === trimmedDistrict.toLowerCase());
+      if (!existing) {
+        existing = matches.find(c => !c.district || !c.district.trim());
+      }
+    } else {
+      existing = matches.find(c => !c.district || !c.district.trim()) || matches[0];
+    }
 
     if (existing) {
       const updated = await prisma.company.update({
         where: { id: existing.id },
         data: {
-          ...(district !== undefined && { district: district?.trim() || null }),
+          ...(trimmedDistrict && !existing.district && { district: trimmedDistrict }),
           ...(phone !== undefined && { phone: phone?.trim() || null }),
           ...(address !== undefined && { address: address?.trim() || null }),
           ...(is_account !== undefined && { is_account: Boolean(is_account) }),
