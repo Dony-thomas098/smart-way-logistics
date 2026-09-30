@@ -294,7 +294,7 @@ export default function DashboardPage() {
       {!loading && (data || recentWaybills.length > 0) && (
         <div className="space-y-6">
           {/* 1. KPI Rail (Horizontal snap-scroll on mobile, 4-grid on md+) */}
-          <div className="flex md:grid md:grid-cols-4 gap-3 overflow-x-auto md:overflow-visible hide-scrollbar snap-x pb-1 md:pb-0">
+          <div className="flex md:grid md:grid-cols-4 gap-3 overflow-x-auto md:overflow-visible hide-scrollbar scroll-smooth snap-x pb-1 md:pb-0">
             {/* Money Collected */}
             <div className="min-w-[150px] md:min-w-0 flex-1 snap-start">
               <KpiCard

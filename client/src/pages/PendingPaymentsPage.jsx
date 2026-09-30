@@ -145,7 +145,7 @@ export default function PendingPaymentsPage({ embedded = false }) {
       )}
 
       {/* KPI Cards Rail (Horizontal scroll on mobile, 4-col grid on desktop) */}
-      <div className="flex md:grid md:grid-cols-4 gap-3 overflow-x-auto md:overflow-visible pb-2 md:pb-0 scrollbar-none snap-x">
+      <div className="flex md:grid md:grid-cols-4 gap-3 overflow-x-auto md:overflow-visible pb-2 md:pb-0 scrollbar-none scroll-smooth snap-x">
         
         {/* Total Outstanding */}
         <Card className="min-w-[200px] md:min-w-0 p-4 shrink-0 snap-start">

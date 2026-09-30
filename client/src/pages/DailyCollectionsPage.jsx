@@ -482,7 +482,7 @@ export default function DailyCollectionsPage({ embedded = false }) {
         {/* ── Collection Sheets Panel ── */}
         <div className={activeTab === 'list' ? 'space-y-6' : 'hidden'}>
           {/* KPI Cards Rail (Horizontal scroll on mobile, 4-col grid on desktop) */}
-          <div className="flex md:grid md:grid-cols-4 gap-3 overflow-x-auto md:overflow-visible pb-2 md:pb-0 scrollbar-none snap-x">
+          <div className="flex md:grid md:grid-cols-4 gap-3 overflow-x-auto md:overflow-visible pb-2 md:pb-0 scrollbar-none scroll-smooth snap-x">
             
             {/* Total Collections */}
             <Card className="min-w-[190px] md:min-w-0 p-4 shrink-0 snap-start">

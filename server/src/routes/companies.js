@@ -14,19 +14,20 @@ function extractGst(explicitGst, addressText) {
 }
 
 // ─── GET /api/companies ───────────────────────────────────────────────────────
-// Return registered Company records. Prefer is_account=true, with an ?accounts=1 filter.
+// Return registered Company records & matching historical waybill parties for fast autocomplete.
 router.get('/', authenticateToken, requireRole('admin', 'staff', 'accountant', 'viewer'), async (req, res) => {
   try {
-    const { search, accounts } = req.query;
+    const { search, accounts, partyType } = req.query;
     const q = typeof search === 'string' ? search.trim() : '';
     const onlyAccounts = accounts === '1' || accounts === 'true';
 
     const where = {};
     if (q) {
-      where.name = {
-        contains: q,
-        mode: 'insensitive',
-      };
+      where.OR = [
+        { name: { contains: q, mode: 'insensitive' } },
+        { phone: { contains: q, mode: 'insensitive' } },
+        { address: { contains: q, mode: 'insensitive' } },
+      ];
     }
     if (onlyAccounts) {
       where.is_account = true;
@@ -38,20 +39,90 @@ router.get('/', authenticateToken, requireRole('admin', 'staff', 'accountant', '
         { is_account: 'desc' },
         { name: 'asc' },
       ],
-      take: 200,
+      take: q ? 30 : 200,
     });
 
-    const result = companies.map((c) => ({
-      id: c.id,
-      name: c.name.trim(),
-      district: c.district || '',
-      phone: c.phone || '',
-      address: c.address || '',
-      is_account: Boolean(c.is_account),
-      gst: extractGst(null, c.address),
-    }));
+    const resultMap = new Map();
+    companies.forEach((c) => {
+      const name = c.name.trim();
+      const key = name.toLowerCase();
+      resultMap.set(key, {
+        id: c.id,
+        name,
+        district: c.district || '',
+        phone: c.phone || '',
+        address: c.address || '',
+        is_account: Boolean(c.is_account),
+        gst: extractGst(null, c.address),
+      });
+    });
 
-    return res.json(result);
+    // If searching and not restricted to account-only, also include historical waybill consignors/consignees
+    if (q && !onlyAccounts && resultMap.size < 30) {
+      const waybillWhere = { OR: [] };
+      if (partyType !== 'consignee') {
+        waybillWhere.OR.push({ consignor_name: { contains: q, mode: 'insensitive' } });
+      }
+      if (partyType !== 'consignor') {
+        waybillWhere.OR.push({ consignee_name: { contains: q, mode: 'insensitive' } });
+      }
+
+      if (waybillWhere.OR.length > 0) {
+        const waybills = await prisma.waybill.findMany({
+          where: waybillWhere,
+          select: {
+            sender_company_id: true,
+            consignor_name: true,
+            consignor_contact: true,
+            consignor_address: true,
+            consignor_gst: true,
+            receiver_company_id: true,
+            consignee_name: true,
+            consignee_mobile: true,
+            consignee_address: true,
+            consignee_gst: true,
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 50,
+        });
+
+        for (const wb of waybills) {
+          if (partyType !== 'consignee' && wb.consignor_name && wb.consignor_name.trim()) {
+            const name = wb.consignor_name.trim();
+            const key = name.toLowerCase();
+            if (key.includes(q.toLowerCase()) && !resultMap.has(key)) {
+              resultMap.set(key, {
+                id: wb.sender_company_id || `hist-sr-${key}`,
+                name,
+                district: '',
+                phone: wb.consignor_contact || '',
+                address: wb.consignor_address || '',
+                is_account: false,
+                gst: extractGst(wb.consignor_gst, wb.consignor_address),
+              });
+            }
+          }
+          if (partyType !== 'consignor' && wb.consignee_name && wb.consignee_name.trim()) {
+            const name = wb.consignee_name.trim();
+            const key = name.toLowerCase();
+            if (key.includes(q.toLowerCase()) && !resultMap.has(key)) {
+              resultMap.set(key, {
+                id: wb.receiver_company_id || `hist-rc-${key}`,
+                name,
+                district: '',
+                phone: wb.consignee_mobile || '',
+                address: wb.consignee_address || '',
+                is_account: false,
+                gst: extractGst(wb.consignee_gst, wb.consignee_address),
+              });
+            }
+          }
+          if (resultMap.size >= 30) break;
+        }
+      }
+    }
+
+    return res.json(Array.from(resultMap.values()));
   } catch (error) {
     console.error('[companies:list]', error);
     return res.status(500).json({ error: 'Failed to fetch companies', details: error?.message || String(error) });

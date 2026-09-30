@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+
 /**
  * Filter Chip component
  * @param {boolean} active
@@ -15,6 +17,13 @@ export function Chip({
   count,
 }) {
   const isDate = variant === 'date';
+  const chipRef = useRef(null);
+
+  useEffect(() => {
+    if (active && chipRef.current) {
+      chipRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
+  }, [active]);
 
   let activeCls = 'bg-[#22D3EE]/15 text-[#22D3EE] border-[#22D3EE] font-semibold shadow-[0_0_10px_rgba(34,211,238,0.15)]';
   if (isDate && active) {
@@ -25,9 +34,10 @@ export function Chip({
 
   return (
     <button
+      ref={chipRef}
       type="button"
       onClick={onClick}
-      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs border transition-all duration-150 shrink-0 cursor-pointer select-none ${
+      className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs border transition-all duration-150 shrink-0 cursor-pointer select-none snap-start ${
         active ? activeCls : inactiveCls
       } ${className}`}
     >

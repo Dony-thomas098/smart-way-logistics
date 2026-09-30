@@ -328,7 +328,9 @@ export default function WaybillDetailsPage() {
       )}
 
       {/* Tabs */}
-      <Tabs tabs={TABS} activeTab={activeTab} onChange={setActiveTab} />
+      <div id="waybill-tab-content">
+        <Tabs tabs={TABS} activeTab={activeTab} onChange={setActiveTab} targetCardId="waybill-tab-content" />
+      </div>
 
       {/* Tab 1: Details */}
       {activeTab === 'details' && (

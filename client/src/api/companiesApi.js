@@ -4,14 +4,17 @@ export async function getCompanies(params = {}) {
   try {
     const { data } = await api.get('/companies', { params, bypassCache: true });
     const list = Array.isArray(data) ? data : (data?.companies || data?.data || []);
-    if (list.length > 0) return list;
+    return list;
   } catch (err) {
-    console.warn('GET /companies failed, falling back to waybills roster:', err.message);
+    console.warn('GET /companies failed:', err.message);
+    if (params.search) {
+      return [];
+    }
   }
 
-  // Resilient Fallback: Extract all companies directly from waybills
+  // Resilient Fallback (only for full list load when backend API fails completely)
   try {
-    const { data: wbData } = await api.get('/waybills', { params: { limit: 1000 }, bypassCache: true });
+    const { data: wbData } = await api.get('/waybills', { params: { limit: 200 }, bypassCache: true });
     const waybills = Array.isArray(wbData) ? wbData : (wbData?.waybills || []);
     const companyMap = new Map();
 
