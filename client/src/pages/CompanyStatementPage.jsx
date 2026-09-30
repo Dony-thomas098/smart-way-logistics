@@ -444,13 +444,15 @@ export default function CompanyStatementPage() {
             <div className="relative" ref={downloadMenuRef}>
               <button
                 onClick={() => setShowDownloadMenu(!showDownloadMenu)}
-                className="px-3 sm:px-4 py-2 bg-gradient-to-r from-[#22D3EE] to-[#0891b2] hover:brightness-110 text-[#08131c] font-bold rounded-xl text-xs sm:text-sm flex items-center gap-1.5 shadow-lg shadow-[#22D3EE]/20 active:scale-95 transition-all cursor-pointer"
+                className="p-2.5 sm:px-4 sm:py-2 bg-gradient-to-r from-[#22D3EE] to-[#0891b2] hover:brightness-110 text-[#08131c] font-bold rounded-xl text-xs sm:text-sm flex items-center gap-1.5 shadow-lg shadow-[#22D3EE]/20 active:scale-95 transition-all cursor-pointer shrink-0"
+                title="Download / Print"
+                aria-label="Download or Print"
               >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                 </svg>
-                <span>Download / Print</span>
-                <svg className={`w-3.5 h-3.5 transition-transform ${showDownloadMenu ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <span className="hidden sm:inline">Download / Print</span>
+                <svg className={`w-3.5 h-3.5 transition-transform shrink-0 ${showDownloadMenu ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
                 </svg>
               </button>

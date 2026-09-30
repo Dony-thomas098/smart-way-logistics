@@ -4,6 +4,12 @@ import './index.css'
 import App from './App.jsx'
 import { ErrorBoundary } from './components/ErrorBoundary.jsx'
 
+if (typeof window !== 'undefined') {
+  document.addEventListener('gesturestart', (e) => {
+    e.preventDefault();
+  });
+}
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <ErrorBoundary>
