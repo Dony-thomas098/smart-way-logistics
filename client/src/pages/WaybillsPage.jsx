@@ -25,7 +25,7 @@ export default function WaybillsPage({ embedded = false }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const urlSearch = searchParams.get('search') || searchParams.get('q') || '';
+  const urlSearch = searchParams.get('search') || searchParams.get('q') || searchParams.get('invoice') || '';
   const initialStatus = searchParams.get('status') || '';
   const initialEwayMissing = searchParams.get('eway_missing') === 'true';
 
@@ -108,6 +108,8 @@ export default function WaybillsPage({ embedded = false }) {
         const queryStr = search.trim();
         if (searchMode === 'invoice') {
           queryParams.invoice_number = queryStr;
+        } else if (searchMode === 'waybill') {
+          queryParams.waybill_number = queryStr;
         } else {
           queryParams.search = queryStr;
         }
@@ -128,6 +130,59 @@ export default function WaybillsPage({ embedded = false }) {
     }, 300);
     return () => clearTimeout(delayDebounce);
   }, [search, searchMode, status, startDate, endDate, ewayMissing]);
+
+  // Client-side Strict Filtering Guarantee
+  const filteredWaybills = useMemo(() => {
+    if (!waybills || !Array.isArray(waybills)) return [];
+    
+    let result = waybills;
+    const query = (search || '').trim().toLowerCase();
+
+    if (query) {
+      result = result.filter(wb => {
+        const inv = (wb.invoice_number || '').toLowerCase();
+        const wbNo = (wb.waybill_number || '').toLowerCase();
+        const consignor = (wb.consignor_name || '').toLowerCase();
+        const consignee = (wb.consignee_name || '').toLowerCase();
+        const eway = (wb.eway_bill_number || '').toLowerCase();
+        const fromLoc = (wb.from_location || '').toLowerCase();
+        const toLoc = (wb.to_location || '').toLowerCase();
+
+        if (searchMode === 'invoice') {
+          return inv.includes(query);
+        }
+        if (searchMode === 'waybill') {
+          return wbNo.includes(query);
+        }
+        if (searchMode === 'party') {
+          return consignor.includes(query) || consignee.includes(query);
+        }
+        return inv.includes(query) ||
+          wbNo.includes(query) ||
+          consignor.includes(query) ||
+          consignee.includes(query) ||
+          eway.includes(query) ||
+          fromLoc.includes(query) ||
+          toLoc.includes(query);
+      });
+    }
+
+    if (status) {
+      if (status === 'in_transit') {
+        result = result.filter(wb => ['loaded', 'in_transit', 'arrived', 'out_for_delivery'].includes(wb.status));
+      } else {
+        result = result.filter(wb => wb.status === status);
+      }
+    }
+
+    if (ewayMissing) {
+      result = result.filter(wb => 
+        parseFloat(wb.grand_total) >= 50000 && !wb.eway_bill_number && wb.status !== 'delivered'
+      );
+    }
+
+    return result;
+  }, [waybills, search, searchMode, status, ewayMissing]);
 
   // Scroll Restoration when returning from a Waybill Details page
   useEffect(() => {
@@ -452,7 +507,7 @@ export default function WaybillsPage({ embedded = false }) {
             </table>
           </div>
         )
-      ) : waybills.length === 0 ? (
+      ) : filteredWaybills.length === 0 ? (
         <div className="bg-[#141B2E] border border-[#1E2A42] rounded-3xl p-8 sm:p-12 text-center space-y-4 max-w-lg mx-auto my-6">
           <div className="w-14 h-14 mx-auto rounded-2xl bg-[#1E2A42]/60 flex items-center justify-center text-slate-400">
             <Search className="w-6 h-6 text-slate-400" />
@@ -507,7 +562,7 @@ export default function WaybillsPage({ embedded = false }) {
         </div>
       ) : view === 'cards' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          {waybills.map((wb) => (
+          {filteredWaybills.map((wb) => (
             <ShipmentCard key={wb.id} waybill={wb} />
           ))}
         </div>
@@ -529,7 +584,7 @@ export default function WaybillsPage({ embedded = false }) {
               </tr>
             </thead>
             <tbody>
-              {waybills.map((wb) => (
+              {filteredWaybills.map((wb) => (
                 <ShipmentRow key={wb.id} waybill={wb} />
               ))}
             </tbody>

@@ -291,11 +291,14 @@ router.post('/', requireRole('admin', 'staff'), [
 // ─── GET /api/waybills ────────────────────────────────────────────────────────
 
 router.get('/', async (req, res) => {
-  const { search, status, staffId, startDate, endDate, eway_missing, payment_mode, billed_company_id, invoice_number } = req.query;
+  const { search, status, staffId, startDate, endDate, eway_missing, payment_mode, billed_company_id, invoice_number, waybill_number } = req.query;
   try {
     const where = {};
     if (invoice_number && invoice_number.trim()) {
       where.invoice_number = { contains: invoice_number.trim(), mode: 'insensitive' };
+    }
+    if (waybill_number && waybill_number.trim()) {
+      where.waybill_number = { contains: waybill_number.trim(), mode: 'insensitive' };
     }
     if (search && search.trim()) {
       const s = search.trim();
