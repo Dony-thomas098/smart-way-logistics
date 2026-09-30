@@ -244,268 +244,271 @@ export default function WaybillsPage({ embedded = false }) {
 
   return (
     <div className="w-full px-4 md:px-6 lg:px-8 py-4 md:py-6 space-y-4">
-      {/* Header */}
-      {!embedded && (
-        <PageHeader
-          title="Shipments"
-          subtitle="Manage, track, and monitor all booked waybills"
-          backTo="/dashboard"
-          rightAction={
-            <div className="flex items-center gap-3">
-              <ViewToggle view={view} onChange={handleViewChange} />
-              {canBook && (
-                <button
-                  type="button"
-                  onClick={() => navigate('/shipments?tab=create')}
-                  className="flex items-center gap-2 px-4 py-2 bg-gradient-to-br from-[#22D3EE] to-[#0891b2] text-[#062028] font-bold text-xs rounded-xl shadow-[0_0_12px_rgba(34,211,238,0.25)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
-                >
-                  <Plus className="w-4 h-4 stroke-[2.5]" />
-                  <span className="hidden sm:inline">New Booking</span>
-                </button>
-              )}
-            </div>
-          }
-        />
-      )}
-
-      {/* Date Filter Chips Rail */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <ChipRail>
-          <Chip
-            variant="date"
-            active={dateRangePreset === 'all'}
-            onClick={() => handleDatePreset('all')}
-          >
-            All Time
-          </Chip>
-          <Chip
-            variant="date"
-            active={dateRangePreset === 'today'}
-            onClick={() => handleDatePreset('today')}
-          >
-            Today
-          </Chip>
-          <Chip
-            variant="date"
-            active={dateRangePreset === 'yesterday'}
-            onClick={() => handleDatePreset('yesterday')}
-          >
-            Yesterday
-          </Chip>
-          <Chip
-            variant="date"
-            active={dateRangePreset === 'week'}
-            onClick={() => handleDatePreset('week')}
-          >
-            This Week
-          </Chip>
-          <Chip
-            variant="date"
-            active={dateRangePreset === 'custom'}
-            onClick={() => handleDatePreset('custom')}
-          >
-            Custom
-          </Chip>
-        </ChipRail>
-
-        {embedded && <ViewToggle view={view} onChange={handleViewChange} />}
-      </div>
-
-      {/* Custom Date Range Picker Accordion */}
-      {showCustomDate && (
-        <div className="bg-[#141B2E] border border-[#1E2A42] rounded-2xl p-4 flex items-center gap-3 flex-wrap animate-in fade-in duration-150">
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-[#8A99B3]">From:</span>
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="bg-[#0F1626] border border-[#1E2A42] rounded-xl px-3 py-1.5 text-xs text-[#EEF2F7] focus:outline-none focus:border-[#22D3EE]/50 [color-scheme:dark]"
-            />
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-[#8A99B3]">To:</span>
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="bg-[#0F1626] border border-[#1E2A42] rounded-xl px-3 py-1.5 text-xs text-[#EEF2F7] focus:outline-none focus:border-[#22D3EE]/50 [color-scheme:dark]"
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Search Bar with Mode Filter Tabs */}
-      <div className="space-y-2">
-        {/* Search Mode Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-0.5 text-xs">
-          <span className="text-[11px] font-bold text-[#8A99B3] uppercase tracking-wider mr-1 shrink-0">
-            Search:
-          </span>
-          <button
-            type="button"
-            onClick={() => setSearchMode('all')}
-            className={`px-3 py-1 rounded-xl font-semibold transition-all shrink-0 cursor-pointer ${
-              searchMode === 'all'
-                ? 'bg-[#22D3EE] text-[#062028] shadow-[0_0_10px_rgba(34,211,238,0.2)]'
-                : 'bg-[#141B2E] text-[#8A99B3] hover:text-[#EEF2F7] border border-[#1E2A42]'
-            }`}
-          >
-            All Fields
-          </button>
-          <button
-            type="button"
-            onClick={() => setSearchMode('invoice')}
-            className={`px-3 py-1 rounded-xl font-semibold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
-              searchMode === 'invoice'
-                ? 'bg-[#A78BFA] text-[#1E1145] font-bold shadow-[0_0_10px_rgba(167,139,250,0.3)]'
-                : 'bg-[#141B2E] text-[#A78BFA] hover:bg-[#A78BFA]/10 border border-[#A78BFA]/30'
-            }`}
-          >
-            <span>📄</span>
-            <span>Invoice #</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setSearchMode('waybill')}
-            className={`px-3 py-1 rounded-xl font-semibold transition-all shrink-0 cursor-pointer ${
-              searchMode === 'waybill'
-                ? 'bg-[#22D3EE] text-[#062028]'
-                : 'bg-[#141B2E] text-[#8A99B3] hover:text-[#EEF2F7] border border-[#1E2A42]'
-            }`}
-          >
-            Waybill #
-          </button>
-          <button
-            type="button"
-            onClick={() => setSearchMode('party')}
-            className={`px-3 py-1 rounded-xl font-semibold transition-all shrink-0 cursor-pointer ${
-              searchMode === 'party'
-                ? 'bg-[#22D3EE] text-[#062028]'
-                : 'bg-[#141B2E] text-[#8A99B3] hover:text-[#EEF2F7] border border-[#1E2A42]'
-            }`}
-          >
-            Party Name
-          </button>
-        </div>
-
-        {/* Input Bar */}
-        <div className="relative w-full">
-          <Search className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors ${
-            searchMode === 'invoice' ? 'text-[#A78BFA]' : 'text-[#5C6B87]'
-          }`} />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={getPlaceholder()}
-            className={`w-full bg-[#141B2E] border rounded-2xl pl-10 pr-10 py-3 text-xs md:text-sm text-[#EEF2F7] placeholder-[#5C6B87] focus:outline-none transition-all shadow-inner ${
-              searchMode === 'invoice'
-                ? 'border-[#A78BFA]/50 focus:border-[#A78BFA] focus:ring-1 focus:ring-[#A78BFA]/40'
-                : 'border-[#1E2A42] focus:border-[#22D3EE]/50'
-            }`}
+      {/* Permanent Sticky Top Header & Filters Panel */}
+      <div className="sticky top-0 z-30 bg-[#0B1220]/95 backdrop-blur-md pt-2 pb-3.5 space-y-3 border-b border-[#1E2A42]/70 -mx-4 md:-mx-6 lg:-mx-8 px-4 md:px-6 lg:px-8 shadow-xl shadow-[#0B1220]/70 transition-all">
+        {/* Header */}
+        {!embedded && (
+          <PageHeader
+            title="Shipments"
+            subtitle="Manage, track, and monitor all booked waybills"
+            backTo="/dashboard"
+            rightAction={
+              <div className="flex items-center gap-3">
+                <ViewToggle view={view} onChange={handleViewChange} />
+                {canBook && (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/shipments?tab=create')}
+                    className="flex items-center gap-2 px-4 py-2 bg-gradient-to-br from-[#22D3EE] to-[#0891b2] text-[#062028] font-bold text-xs rounded-xl shadow-[0_0_12px_rgba(34,211,238,0.25)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4 stroke-[2.5]" />
+                    <span className="hidden sm:inline">New Booking</span>
+                  </button>
+                )}
+              </div>
+            }
           />
-          {search && (
+        )}
+
+        {/* Date Filter Chips Rail */}
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <ChipRail>
+            <Chip
+              variant="date"
+              active={dateRangePreset === 'all'}
+              onClick={() => handleDatePreset('all')}
+            >
+              All Time
+            </Chip>
+            <Chip
+              variant="date"
+              active={dateRangePreset === 'today'}
+              onClick={() => handleDatePreset('today')}
+            >
+              Today
+            </Chip>
+            <Chip
+              variant="date"
+              active={dateRangePreset === 'yesterday'}
+              onClick={() => handleDatePreset('yesterday')}
+            >
+              Yesterday
+            </Chip>
+            <Chip
+              variant="date"
+              active={dateRangePreset === 'week'}
+              onClick={() => handleDatePreset('week')}
+            >
+              This Week
+            </Chip>
+            <Chip
+              variant="date"
+              active={dateRangePreset === 'custom'}
+              onClick={() => handleDatePreset('custom')}
+            >
+              Custom
+            </Chip>
+          </ChipRail>
+
+          {embedded && <ViewToggle view={view} onChange={handleViewChange} />}
+        </div>
+
+        {/* Custom Date Range Picker Accordion */}
+        {showCustomDate && (
+          <div className="bg-[#141B2E] border border-[#1E2A42] rounded-2xl p-4 flex items-center gap-3 flex-wrap animate-in fade-in duration-150">
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-[#8A99B3]">From:</span>
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="bg-[#0F1626] border border-[#1E2A42] rounded-xl px-3 py-1.5 text-xs text-[#EEF2F7] focus:outline-none focus:border-[#22D3EE]/50 [color-scheme:dark]"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-[#8A99B3]">To:</span>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="bg-[#0F1626] border border-[#1E2A42] rounded-xl px-3 py-1.5 text-xs text-[#EEF2F7] focus:outline-none focus:border-[#22D3EE]/50 [color-scheme:dark]"
+              />
+            </div>
+          </div>
+        )}
+
+        {/* Search Bar with Mode Filter Tabs */}
+        <div className="space-y-2">
+          {/* Search Mode Tabs */}
+          <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar pb-0.5 text-xs">
+            <span className="text-[11px] font-bold text-[#8A99B3] uppercase tracking-wider mr-1 shrink-0">
+              Search:
+            </span>
             <button
               type="button"
-              onClick={() => setSearch('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8A99B3] hover:text-[#EEF2F7] p-1 cursor-pointer"
-              aria-label="Clear search"
+              onClick={() => setSearchMode('all')}
+              className={`px-3 py-1 rounded-xl font-semibold transition-all shrink-0 cursor-pointer ${
+                searchMode === 'all'
+                  ? 'bg-[#22D3EE] text-[#062028] shadow-[0_0_10px_rgba(34,211,238,0.2)]'
+                  : 'bg-[#141B2E] text-[#8A99B3] hover:text-[#EEF2F7] border border-[#1E2A42]'
+              }`}
             >
-              <X className="w-4 h-4" />
+              All Fields
             </button>
+            <button
+              type="button"
+              onClick={() => setSearchMode('invoice')}
+              className={`px-3 py-1 rounded-xl font-semibold transition-all shrink-0 flex items-center gap-1.5 cursor-pointer ${
+                searchMode === 'invoice'
+                  ? 'bg-[#A78BFA] text-[#1E1145] font-bold shadow-[0_0_10px_rgba(167,139,250,0.3)]'
+                  : 'bg-[#141B2E] text-[#A78BFA] hover:bg-[#A78BFA]/10 border border-[#A78BFA]/30'
+              }`}
+            >
+              <span>📄</span>
+              <span>Invoice #</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSearchMode('waybill')}
+              className={`px-3 py-1 rounded-xl font-semibold transition-all shrink-0 cursor-pointer ${
+                searchMode === 'waybill'
+                  ? 'bg-[#22D3EE] text-[#062028]'
+                  : 'bg-[#141B2E] text-[#8A99B3] hover:text-[#EEF2F7] border border-[#1E2A42]'
+              }`}
+            >
+              Waybill #
+            </button>
+            <button
+              type="button"
+              onClick={() => setSearchMode('party')}
+              className={`px-3 py-1 rounded-xl font-semibold transition-all shrink-0 cursor-pointer ${
+                searchMode === 'party'
+                  ? 'bg-[#22D3EE] text-[#062028]'
+                  : 'bg-[#141B2E] text-[#8A99B3] hover:text-[#EEF2F7] border border-[#1E2A42]'
+              }`}
+            >
+              Party Name
+            </button>
+          </div>
+
+          {/* Input Bar */}
+          <div className="relative w-full">
+            <Search className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors ${
+              searchMode === 'invoice' ? 'text-[#A78BFA]' : 'text-[#5C6B87]'
+            }`} />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={getPlaceholder()}
+              className={`w-full bg-[#141B2E] border rounded-2xl pl-10 pr-10 py-3 text-xs md:text-sm text-[#EEF2F7] placeholder-[#5C6B87] focus:outline-none transition-all shadow-inner ${
+                searchMode === 'invoice'
+                  ? 'border-[#A78BFA]/50 focus:border-[#A78BFA] focus:ring-1 focus:ring-[#A78BFA]/40'
+                  : 'border-[#1E2A42] focus:border-[#22D3EE]/50'
+              }`}
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8A99B3] hover:text-[#EEF2F7] p-1 cursor-pointer"
+                aria-label="Clear search"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Status Chips Rail & Active Filters Indicator */}
+        <div className="space-y-2">
+          <ChipRail>
+            {STATUS_CHIPS.map((chip) => {
+              const isActive = status === chip.id;
+              return (
+                <Chip
+                  key={chip.id}
+                  active={isActive}
+                  onClick={() => {
+                    setStatus(chip.id);
+                    setSearchParams((prev) => {
+                      if (chip.id) prev.set('status', chip.id);
+                      else prev.delete('status');
+                      return prev;
+                    });
+                  }}
+                >
+                  {chip.label}
+                </Chip>
+              );
+            })}
+          </ChipRail>
+
+          {/* Active Filter Indicators */}
+          {(search || searchMode !== 'all' || ewayMissing) && (
+            <div className="flex items-center gap-2 flex-wrap pt-1 text-xs">
+              <span className="text-[#8A99B3] text-[11px]">Active Filters:</span>
+              {search && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#141B2E] border border-[#1E2A42] text-[#EEF2F7] text-[11px]">
+                  <span>{searchMode === 'invoice' ? 'Invoice' : 'Search'}: <strong className="text-[#22D3EE] font-mono">"{search}"</strong></span>
+                  <button
+                    type="button"
+                    onClick={() => setSearch('')}
+                    className="hover:text-red-400 p-0.5"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
+              {searchMode !== 'all' && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#A78BFA]/15 border border-[#A78BFA]/30 text-[#A78BFA] text-[11px]">
+                  <span>Mode: <strong>{searchMode === 'invoice' ? 'Invoice Filter' : searchMode}</strong></span>
+                  <button
+                    type="button"
+                    onClick={() => setSearchMode('all')}
+                    className="hover:text-red-400 p-0.5"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('');
+                  setSearchMode('all');
+                  setStatus('');
+                  setEwayMissing(false);
+                  setSearchParams({});
+                }}
+                className="text-[11px] text-[#8A99B3] hover:text-[#EEF2F7] underline ml-1 cursor-pointer"
+              >
+                Reset all
+              </button>
+            </div>
           )}
         </div>
-      </div>
 
-      {/* Status Chips Rail & Active Filters Indicator */}
-      <div className="space-y-2">
-        <ChipRail>
-          {STATUS_CHIPS.map((chip) => {
-            const isActive = status === chip.id;
-            return (
-              <Chip
-                key={chip.id}
-                active={isActive}
-                onClick={() => {
-                  setStatus(chip.id);
-                  setSearchParams((prev) => {
-                    if (chip.id) prev.set('status', chip.id);
-                    else prev.delete('status');
-                    return prev;
-                  });
-                }}
-              >
-                {chip.label}
-              </Chip>
-            );
-          })}
-        </ChipRail>
-
-        {/* Active Filter Indicators */}
-        {(search || searchMode !== 'all' || ewayMissing) && (
-          <div className="flex items-center gap-2 flex-wrap pt-1 text-xs">
-            <span className="text-[#8A99B3] text-[11px]">Active Filters:</span>
-            {search && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#141B2E] border border-[#1E2A42] text-[#EEF2F7] text-[11px]">
-                <span>{searchMode === 'invoice' ? 'Invoice' : 'Search'}: <strong className="text-[#22D3EE] font-mono">"{search}"</strong></span>
-                <button
-                  type="button"
-                  onClick={() => setSearch('')}
-                  className="hover:text-red-400 p-0.5"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-            {searchMode !== 'all' && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#A78BFA]/15 border border-[#A78BFA]/30 text-[#A78BFA] text-[11px]">
-                <span>Mode: <strong>{searchMode === 'invoice' ? 'Invoice Filter' : searchMode}</strong></span>
-                <button
-                  type="button"
-                  onClick={() => setSearchMode('all')}
-                  className="hover:text-red-400 p-0.5"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
+        {/* Missing E-Way Bill Notice Filter */}
+        {ewayMissing && (
+          <div className="bg-[#22D3EE]/10 border border-[#22D3EE]/30 text-[#22D3EE] text-xs px-4 py-2.5 rounded-2xl flex justify-between items-center">
+            <span>Filtering by <strong>Missing E-Way Bills (Transit compliance risk)</strong></span>
             <button
               type="button"
               onClick={() => {
-                setSearch('');
-                setSearchMode('all');
-                setStatus('');
                 setEwayMissing(false);
-                setSearchParams({});
+                setSearchParams((prev) => {
+                  prev.delete('eway_missing');
+                  return prev;
+                });
               }}
-              className="text-[11px] text-[#8A99B3] hover:text-[#EEF2F7] underline ml-1 cursor-pointer"
+              className="font-bold underline hover:text-cyan-300 cursor-pointer"
             >
-              Reset all
+              Show All
             </button>
           </div>
         )}
       </div>
-
-      {/* Missing E-Way Bill Notice Filter */}
-      {ewayMissing && (
-        <div className="bg-[#22D3EE]/10 border border-[#22D3EE]/30 text-[#22D3EE] text-xs px-4 py-2.5 rounded-2xl flex justify-between items-center">
-          <span>Filtering by <strong>Missing E-Way Bills (Transit compliance risk)</strong></span>
-          <button
-            type="button"
-            onClick={() => {
-              setEwayMissing(false);
-              setSearchParams((prev) => {
-                prev.delete('eway_missing');
-                return prev;
-              });
-            }}
-            className="font-bold underline hover:text-cyan-300 cursor-pointer"
-          >
-            Show All
-          </button>
-        </div>
-      )}
 
       {/* Content Rendering: Loading / Empty / Cards / List */}
       {loading ? (
