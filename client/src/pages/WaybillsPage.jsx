@@ -3,7 +3,7 @@ import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { getWaybills } from '../api/waybillsApi';
 import { useAuth } from '../context/AuthContext';
 import { hasRole } from '../utils/rbac';
-import { Search, Plus, Filter, AlertCircle, Calendar, X } from 'lucide-react';
+import { Search, Plus, Filter, AlertCircle, Calendar, X, ChevronDown } from 'lucide-react';
 import PageHeader from '../components/ui/PageHeader';
 import { Chip, ChipRail } from '../components/ui/Chip';
 import ViewToggle from '../components/ui/ViewToggle';
@@ -19,6 +19,8 @@ const STATUS_CHIPS = [
   { id: 'delivered', label: 'Delivered' },
   { id: 'returned', label: 'Returned' },
 ];
+
+const PAGE_SIZE = 15;
 
 export default function WaybillsPage({ embedded = false }) {
   const { user } = useAuth();
@@ -51,6 +53,12 @@ export default function WaybillsPage({ embedded = false }) {
   const [endDate, setEndDate] = useState('');
   const [ewayMissing, setEwayMissing] = useState(initialEwayMissing);
   const [showCustomDate, setShowCustomDate] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+
+  // Reset pagination when filters change
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [search, searchMode, status, startDate, endDate, ewayMissing, dateRangePreset]);
 
   useEffect(() => {
     const q = searchParams.get('search') || searchParams.get('q') || searchParams.get('invoice') || '';
@@ -184,11 +192,23 @@ export default function WaybillsPage({ embedded = false }) {
     return result;
   }, [waybills, search, searchMode, status, ewayMissing]);
 
+  // Paginated visible waybills (loads 15 at a time)
+  const displayedWaybills = useMemo(() => {
+    return filteredWaybills.slice(0, visibleCount);
+  }, [filteredWaybills, visibleCount]);
+
   // Scroll Restoration when returning from a Waybill Details page
   useEffect(() => {
     if (!loading && waybills.length > 0) {
       const savedPos = sessionStorage.getItem('waybills_scroll_pos');
       const lastId = sessionStorage.getItem('last_viewed_waybill');
+
+      if (lastId) {
+        const idx = filteredWaybills.findIndex((w) => String(w.id) === String(lastId));
+        if (idx >= 0 && idx >= visibleCount) {
+          setVisibleCount(Math.ceil((idx + 1) / PAGE_SIZE) * PAGE_SIZE);
+        }
+      }
 
       if (lastId || savedPos) {
         const timer = setTimeout(() => {
@@ -211,7 +231,7 @@ export default function WaybillsPage({ embedded = false }) {
         return () => clearTimeout(timer);
       }
     }
-  }, [loading, waybills]);
+  }, [loading, waybills, filteredWaybills, visibleCount]);
 
   const canBook = hasRole(user, 'admin', 'staff');
 
@@ -561,34 +581,86 @@ export default function WaybillsPage({ embedded = false }) {
           </div>
         </div>
       ) : view === 'cards' ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          {filteredWaybills.map((wb) => (
-            <ShipmentCard key={wb.id} waybill={wb} />
-          ))}
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {displayedWaybills.map((wb) => (
+              <ShipmentCard key={wb.id} waybill={wb} />
+            ))}
+          </div>
+
+          {/* Load More Pagination */}
+          {filteredWaybills.length > visibleCount && (
+            <div className="flex flex-col items-center justify-center pt-4 pb-8 space-y-3">
+              <p className="text-xs text-[#8A99B3]">
+                Showing <strong className="text-[#EEF2F7] font-mono">{displayedWaybills.length}</strong> of{' '}
+                <strong className="text-[#22D3EE] font-mono">{filteredWaybills.length}</strong> waybills
+              </p>
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+                className="flex items-center gap-2 px-6 py-3 bg-[#141B2E] border border-[#22D3EE]/40 hover:border-[#22D3EE] text-[#22D3EE] hover:bg-[#22D3EE]/10 font-bold text-xs rounded-2xl shadow-[0_0_15px_rgba(34,211,238,0.15)] transition-all cursor-pointer hover:scale-105 active:scale-95"
+              >
+                <ChevronDown className="w-4 h-4 text-[#22D3EE] animate-bounce" />
+                <span>Load More Waybills ({Math.min(PAGE_SIZE, filteredWaybills.length - visibleCount)} remaining)</span>
+              </button>
+            </div>
+          )}
+
+          {filteredWaybills.length > PAGE_SIZE && visibleCount >= filteredWaybills.length && (
+            <div className="text-center py-4 text-xs text-[#5C6B87]">
+              All {filteredWaybills.length} waybills loaded
+            </div>
+          )}
         </div>
       ) : (
-        <div className="bg-[#141B2E] border border-[#1E2A42] rounded-2xl overflow-x-auto">
-          <table className="w-full text-left text-xs border-separate border-spacing-0">
-            <thead className="bg-[#0F1626] text-[10px] uppercase font-bold text-[#8A99B3] tracking-wider">
-              <tr>
-                <th className="sticky left-0 z-20 bg-[#0F1626] px-4 py-3 border-b border-r border-[#1E2A42] shadow-[3px_0_6px_rgba(0,0,0,0.35)] whitespace-nowrap">
-                  Waybill #
-                </th>
-                <th className="px-4 py-3 border-b border-[#1E2A42] whitespace-nowrap">Date</th>
-                <th className="px-4 py-3 border-b border-[#1E2A42] whitespace-nowrap">Consignor</th>
-                <th className="px-4 py-3 border-b border-[#1E2A42] whitespace-nowrap">Consignee</th>
-                <th className="px-4 py-3 border-b border-[#1E2A42] whitespace-nowrap">Route</th>
-                <th className="px-4 py-3 border-b border-[#1E2A42] text-right whitespace-nowrap">Amount</th>
-                <th className="px-4 py-3 border-b border-[#1E2A42] text-center whitespace-nowrap">Status</th>
-                <th className="px-4 py-3 border-b border-[#1E2A42] text-right whitespace-nowrap">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredWaybills.map((wb) => (
-                <ShipmentRow key={wb.id} waybill={wb} />
-              ))}
-            </tbody>
-          </table>
+        <div className="space-y-4">
+          <div className="bg-[#141B2E] border border-[#1E2A42] rounded-2xl overflow-x-auto">
+            <table className="w-full text-left text-xs border-separate border-spacing-0">
+              <thead className="bg-[#0F1626] text-[10px] uppercase font-bold text-[#8A99B3] tracking-wider">
+                <tr>
+                  <th className="sticky left-0 z-20 bg-[#0F1626] px-4 py-3 border-b border-r border-[#1E2A42] shadow-[3px_0_6px_rgba(0,0,0,0.35)] whitespace-nowrap">
+                    Waybill #
+                  </th>
+                  <th className="px-4 py-3 border-b border-[#1E2A42] whitespace-nowrap">Date</th>
+                  <th className="px-4 py-3 border-b border-[#1E2A42] whitespace-nowrap">Consignor</th>
+                  <th className="px-4 py-3 border-b border-[#1E2A42] whitespace-nowrap">Consignee</th>
+                  <th className="px-4 py-3 border-b border-[#1E2A42] whitespace-nowrap">Route</th>
+                  <th className="px-4 py-3 border-b border-[#1E2A42] text-right whitespace-nowrap">Amount</th>
+                  <th className="px-4 py-3 border-b border-[#1E2A42] text-center whitespace-nowrap">Status</th>
+                  <th className="px-4 py-3 border-b border-[#1E2A42] text-right whitespace-nowrap">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {displayedWaybills.map((wb) => (
+                  <ShipmentRow key={wb.id} waybill={wb} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Load More Pagination */}
+          {filteredWaybills.length > visibleCount && (
+            <div className="flex flex-col items-center justify-center pt-4 pb-8 space-y-3">
+              <p className="text-xs text-[#8A99B3]">
+                Showing <strong className="text-[#EEF2F7] font-mono">{displayedWaybills.length}</strong> of{' '}
+                <strong className="text-[#22D3EE] font-mono">{filteredWaybills.length}</strong> waybills
+              </p>
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+                className="flex items-center gap-2 px-6 py-3 bg-[#141B2E] border border-[#22D3EE]/40 hover:border-[#22D3EE] text-[#22D3EE] hover:bg-[#22D3EE]/10 font-bold text-xs rounded-2xl shadow-[0_0_15px_rgba(34,211,238,0.15)] transition-all cursor-pointer hover:scale-105 active:scale-95"
+              >
+                <ChevronDown className="w-4 h-4 text-[#22D3EE] animate-bounce" />
+                <span>Load More Waybills ({Math.min(PAGE_SIZE, filteredWaybills.length - visibleCount)} remaining)</span>
+              </button>
+            </div>
+          )}
+
+          {filteredWaybills.length > PAGE_SIZE && visibleCount >= filteredWaybills.length && (
+            <div className="text-center py-4 text-xs text-[#5C6B87]">
+              All {filteredWaybills.length} waybills loaded
+            </div>
+          )}
         </div>
       )}
     </div>
