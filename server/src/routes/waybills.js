@@ -199,6 +199,46 @@ router.post('/', requireRole('admin', 'staff', 'accountant'), [
   const grand_total = calcTotal(freight, handling_charges, sgst, cgst, igst);
 
   try {
+    // Auto-resolve or register sender company branch outside transaction
+    const resolvedSenderCompanyId = await resolveCompanyBranch(prisma, {
+      explicitId: sender_company_id,
+      name: consignor_name,
+      district: from_location,
+      address: consignor_address,
+      phone: consignor_contact,
+      is_account: payment_mode === 'credit',
+    });
+
+    // Auto-resolve or register receiver company branch outside transaction
+    const resolvedReceiverCompanyId = await resolveCompanyBranch(prisma, {
+      explicitId: receiver_company_id,
+      name: consignee_name,
+      district: to_location,
+      address: consignee_address,
+      phone: consignee_mobile,
+      is_account: false,
+    });
+
+    let resolvedBilledCompanyId = billed_company_id || null;
+    if (!resolvedBilledCompanyId && payment_mode === 'credit') {
+      resolvedBilledCompanyId = resolvedSenderCompanyId;
+    }
+
+    // If credit, ensure an account company is assigned and flagged as is_account
+    if (payment_mode === 'credit') {
+      if (!resolvedBilledCompanyId) {
+        return res.status(400).json({ error: 'An account company is required for credit waybills' });
+      }
+      try {
+        await prisma.company.update({
+          where: { id: resolvedBilledCompanyId },
+          data: { is_account: true }
+        });
+      } catch (e) {
+        console.warn('Failed to update company as is_account:', e.message);
+      }
+    }
+
     const waybill = await prisma.$transaction(async (tx) => {
       // Validate all staff exist
       if (assigned_staff_ids && assigned_staff_ids.length > 0) {
@@ -207,42 +247,6 @@ router.post('/', requireRole('admin', 'staff', 'accountant'), [
       }
       
       const bDate = booking_date ? new Date(booking_date) : new Date();
-      
-      // Auto-resolve or register sender company branch
-      let resolvedSenderCompanyId = await resolveCompanyBranch(tx, {
-        explicitId: sender_company_id,
-        name: consignor_name,
-        district: from_location,
-        address: consignor_address,
-        phone: consignor_contact,
-        is_account: payment_mode === 'credit',
-      });
-
-      let resolvedBilledCompanyId = billed_company_id || null;
-      if (!resolvedBilledCompanyId && payment_mode === 'credit') {
-        resolvedBilledCompanyId = resolvedSenderCompanyId;
-      }
-
-      // If credit, ensure an account company is assigned and flagged as is_account
-      if (payment_mode === 'credit') {
-        if (!resolvedBilledCompanyId) {
-          throw Object.assign(new Error('An account company is required for credit waybills'), { code: 'ACCOUNT_REQUIRED' });
-        }
-        await tx.company.update({
-          where: { id: resolvedBilledCompanyId },
-          data: { is_account: true }
-        });
-      }
-
-      // Auto-resolve or register receiver company branch
-      let resolvedReceiverCompanyId = await resolveCompanyBranch(tx, {
-        explicitId: receiver_company_id,
-        name: consignee_name,
-        district: to_location,
-        address: consignee_address,
-        phone: consignee_mobile,
-        is_account: false,
-      });
 
       // Build payment record based on mode invariants
       const paymentData = {
