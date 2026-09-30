@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Outlet, useNavigate } from 'react-router-dom';
+import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { getTripBadgeCounts } from '../api/tripsApi';
 import Sidebar from './navigation/Sidebar';
@@ -27,7 +27,20 @@ function cleanupLegacyStorage() {
 export default function AppShell({ children }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [badges, setBadges] = useState({ unassigned: 0, draftTrips: 0 });
+
+  // Save active route to localStorage so page refresh resumes exact position
+  useEffect(() => {
+    const fullPath = location.pathname + location.search;
+    if (fullPath && !fullPath.startsWith('/login') && !fullPath.startsWith('/track')) {
+      try {
+        localStorage.setItem('swl_last_active_route', fullPath);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }, [location]);
 
   // One-time legacy cleanup on mount
   useEffect(() => {
