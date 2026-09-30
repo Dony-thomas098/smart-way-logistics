@@ -16,7 +16,25 @@ import ConfirmModal from '../components/common/ConfirmModal';
 export default function CompaniesPage() {
   const [companies, setCompanies] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
+
+  // Read saved state on component mount if navigating back
+  const getSavedState = () => {
+    try {
+      const raw = sessionStorage.getItem('companies_page_state');
+      if (raw) return JSON.parse(raw);
+    } catch {
+      // Ignore parse errors
+    }
+    return null;
+  };
+
+  const savedStateRef = useRef(getSavedState());
+
+  const [searchTerm, setSearchTerm] = useState(savedStateRef.current?.searchTerm || '');
+  const [sortOrder, setSortOrder] = useState(savedStateRef.current?.sortOrder || 'name_asc'); // 'name_asc' (A-Z), 'name_desc' (Z-A), 'district', 'newest'
+  const [selectedLetter, setSelectedLetter] = useState(savedStateRef.current?.selectedLetter || 'ALL');
+  const [selectedDistrict, setSelectedDistrict] = useState(savedStateRef.current?.selectedDistrict || 'ALL');
+  const [accountFilter, setAccountFilter] = useState(savedStateRef.current?.accountFilter || 'ALL'); // 'ALL', 'account', 'phone', 'gst'
   const [viewMode, setViewMode] = useState(() => localStorage.getItem('swl_companies_view') || 'cards');
   
   const [showModal, setShowModal] = useState(false);
@@ -43,6 +61,44 @@ export default function CompaniesPage() {
   useEffect(() => {
     loadCompanies();
   }, []);
+
+  // Restore scroll position after companies data is loaded
+  useEffect(() => {
+    if (!loading && savedStateRef.current) {
+      const { scrollPos, selectedCompanyId } = savedStateRef.current;
+      setTimeout(() => {
+        if (selectedCompanyId) {
+          const el = document.getElementById(`company-item-${selectedCompanyId}`);
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+          }
+        }
+        if (scrollPos !== undefined) {
+          window.scrollTo({ top: Number(scrollPos), behavior: 'instant' });
+        }
+      }, 100);
+    }
+  }, [loading]);
+
+  const handleOpenStatement = (comp) => {
+    // Save current filters and scroll position into sessionStorage
+    const stateToSave = {
+      searchTerm,
+      sortOrder,
+      selectedLetter,
+      selectedDistrict,
+      accountFilter,
+      selectedCompanyId: comp.id,
+      scrollPos: window.scrollY || document.documentElement.scrollTop || 0,
+    };
+    try {
+      sessionStorage.setItem('companies_page_state', JSON.stringify(stateToSave));
+    } catch {
+      // Ignore storage error
+    }
+    navigate(`/reports/companies/${comp.id}`);
+  };
 
   const loadCompanies = async () => {
     setLoading(true);
@@ -112,19 +168,90 @@ export default function CompaniesPage() {
     }
   };
 
+  // Extract unique districts from company list
+  const uniqueDistricts = Array.from(new Set(
+    companies.map(c => c.district ? c.district.trim() : '').filter(Boolean)
+  )).sort((a, b) => a.localeCompare(b));
+
+  // Letters list (A-Z)
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+
+  // Filtering companies
   const filtered = companies.filter(c => {
-    const q = searchTerm.toLowerCase();
-    return (
-      c.name?.toLowerCase().includes(q) ||
-      c.district?.toLowerCase().includes(q) ||
-      c.phone?.includes(q) ||
-      c.address?.toLowerCase().includes(q)
-    );
+    // Search query filter
+    if (searchTerm) {
+      const q = searchTerm.toLowerCase().trim();
+      const match = (
+        (c.name || '').toLowerCase().includes(q) ||
+        (c.district || '').toLowerCase().includes(q) ||
+        (c.phone || '').includes(q) ||
+        (c.address || '').toLowerCase().includes(q)
+      );
+      if (!match) return false;
+    }
+
+    // Letter filter
+    if (selectedLetter !== 'ALL') {
+      const firstChar = (c.name || '').trim().charAt(0).toUpperCase();
+      if (selectedLetter === '#') {
+        if (/[A-Z]/i.test(firstChar)) return false;
+      } else if (firstChar !== selectedLetter) {
+        return false;
+      }
+    }
+
+    // District filter
+    if (selectedDistrict !== 'ALL') {
+      if ((c.district || '').trim().toLowerCase() !== selectedDistrict.trim().toLowerCase()) {
+        return false;
+      }
+    }
+
+    // Account / Info type filter
+    if (accountFilter === 'account') {
+      if (!c.is_account) return false;
+    } else if (accountFilter === 'phone') {
+      if (!c.phone || !c.phone.trim()) return false;
+    } else if (accountFilter === 'gst') {
+      if (!c.address || !c.address.toUpperCase().includes('GST')) return false;
+    }
+
+    return true;
+  }).sort((a, b) => {
+    // Alphabetical Sorting
+    if (sortOrder === 'name_asc') {
+      return (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' });
+    }
+    if (sortOrder === 'name_desc') {
+      return (b.name || '').localeCompare(a.name || '', undefined, { sensitivity: 'base' });
+    }
+    if (sortOrder === 'district') {
+      return (a.district || '').localeCompare(b.district || '', undefined, { sensitivity: 'base' });
+    }
+    if (sortOrder === 'newest') {
+      return String(b.id || '').localeCompare(String(a.id || ''));
+    }
+    return 0;
   });
+
+  const isFiltered = searchTerm || selectedLetter !== 'ALL' || selectedDistrict !== 'ALL' || accountFilter !== 'ALL';
+
+  const resetFilters = () => {
+    setSearchTerm('');
+    setSelectedLetter('ALL');
+    setSelectedDistrict('ALL');
+    setAccountFilter('ALL');
+    setSortOrder('name_asc');
+    try {
+      sessionStorage.removeItem('companies_page_state');
+    } catch {
+      // Ignore
+    }
+  };
 
   return (
     <div className="min-h-screen bg-transparent pb-16">
-      <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+      <div className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-5">
         
         {/* Page Header */}
         <PageHeader
@@ -148,16 +275,17 @@ export default function CompaniesPage() {
           }
         />
 
-        {/* Search & Controls Row */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="relative flex-1 max-w-md">
+        {/* Search & Sort Row */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          {/* Search Input */}
+          <div className="relative flex-1">
             <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8A99B3]" />
             <input
               type="text"
               placeholder="Search company name, district, GST, phone..."
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
-              className="w-full bg-[#141B2E] border border-[#1E2A42] rounded-xl pl-9 pr-8 py-2 text-xs sm:text-sm text-[#EEF2F7] focus:outline-none focus:border-[#22D3EE]"
+              className="w-full bg-[#141B2E] border border-[#1E2A42] rounded-xl pl-9 pr-8 py-2.5 text-xs sm:text-sm text-[#EEF2F7] focus:outline-none focus:border-[#22D3EE] transition-colors"
             />
             {searchTerm && (
               <button
@@ -170,8 +298,142 @@ export default function CompaniesPage() {
             )}
           </div>
 
-          <div className="text-xs text-[#8A99B3] font-medium hidden sm:block">
-            {filtered.length} {filtered.length === 1 ? 'Company' : 'Companies'}
+          {/* Sort Selector & Reset Button */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 bg-[#141B2E] border border-[#1E2A42] rounded-xl px-3 py-1.5 text-xs text-[#8A99B3]">
+              <span className="font-semibold text-[#5C6B87] uppercase text-[10px] tracking-wider hidden sm:inline">Sort:</span>
+              <select
+                value={sortOrder}
+                onChange={e => setSortOrder(e.target.value)}
+                className="bg-transparent text-[#22D3EE] font-bold text-xs focus:outline-none cursor-pointer"
+              >
+                <option value="name_asc" className="bg-[#141B2E] text-[#EEF2F7]">Alphabetical (A → Z)</option>
+                <option value="name_desc" className="bg-[#141B2E] text-[#EEF2F7]">Alphabetical (Z → A)</option>
+                <option value="district" className="bg-[#141B2E] text-[#EEF2F7]">By District</option>
+                <option value="newest" className="bg-[#141B2E] text-[#EEF2F7]">Recently Added</option>
+              </select>
+            </div>
+
+            {isFiltered && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="px-3 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 font-semibold text-xs rounded-xl transition-colors cursor-pointer"
+              >
+                Reset Filters
+              </button>
+            )}
+
+            <div className="text-xs text-[#8A99B3] font-medium hidden md:block pl-2">
+              <span className="text-[#22D3EE] font-bold font-mono">{filtered.length}</span> / {companies.length} {companies.length === 1 ? 'Company' : 'Companies'}
+            </div>
+          </div>
+        </div>
+
+        {/* ── Alphabetical Index Rail (A-Z Filter) ── */}
+        <div className="bg-[#141B2E]/60 border border-[#1E2A42] rounded-xl p-1.5">
+          <div className="flex items-center gap-1 overflow-x-auto hide-scrollbar scroll-smooth snap-x">
+            <button
+              type="button"
+              onClick={() => setSelectedLetter('ALL')}
+              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all shrink-0 cursor-pointer snap-start ${
+                selectedLetter === 'ALL'
+                  ? 'bg-[#22D3EE] text-[#08131c] shadow-md shadow-[#22D3EE]/20'
+                  : 'text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42]/50'
+              }`}
+            >
+              ALL ({companies.length})
+            </button>
+            {alphabet.map(letter => {
+              const count = companies.filter(c => (c.name || '').trim().toUpperCase().startsWith(letter)).length;
+              const isSelected = selectedLetter === letter;
+              return (
+                <button
+                  key={letter}
+                  type="button"
+                  onClick={() => setSelectedLetter(letter)}
+                  disabled={count === 0}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold font-mono transition-all shrink-0 cursor-pointer snap-start disabled:opacity-30 disabled:cursor-not-allowed ${
+                    isSelected
+                      ? 'bg-[#22D3EE] text-[#08131c] shadow-md shadow-[#22D3EE]/20'
+                      : count > 0
+                      ? 'text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42]/60'
+                      : 'text-[#5C6B87]'
+                  }`}
+                >
+                  {letter}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* ── Sub-Filters: District & Account Type ── */}
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          {/* District Dropdown Filter */}
+          {uniqueDistricts.length > 0 && (
+            <div className="flex items-center gap-1.5 bg-[#141B2E] border border-[#1E2A42] rounded-xl px-3 py-1.5 text-[#EEF2F7]">
+              <MapPin className="w-3.5 h-3.5 text-[#22D3EE]" />
+              <span className="text-[#8A99B3] text-[11px] font-semibold uppercase">District:</span>
+              <select
+                value={selectedDistrict}
+                onChange={e => setSelectedDistrict(e.target.value)}
+                className="bg-transparent font-semibold text-[#EEF2F7] focus:outline-none cursor-pointer"
+              >
+                <option value="ALL" className="bg-[#141B2E]">All Districts</option>
+                {uniqueDistricts.map(d => (
+                  <option key={d} value={d} className="bg-[#141B2E]">{d}</option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Account Type Filters */}
+          <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar scroll-smooth">
+            <button
+              type="button"
+              onClick={() => setAccountFilter('ALL')}
+              className={`px-3 py-1 rounded-xl font-semibold text-xs border transition-all cursor-pointer ${
+                accountFilter === 'ALL'
+                  ? 'bg-[#22D3EE]/15 border-[#22D3EE] text-[#22D3EE]'
+                  : 'bg-[#141B2E] border-[#1E2A42] text-[#8A99B3] hover:text-[#EEF2F7]'
+              }`}
+            >
+              All Types
+            </button>
+            <button
+              type="button"
+              onClick={() => setAccountFilter('account')}
+              className={`px-3 py-1 rounded-xl font-semibold text-xs border transition-all cursor-pointer ${
+                accountFilter === 'account'
+                  ? 'bg-[#22D3EE]/15 border-[#22D3EE] text-[#22D3EE]'
+                  : 'bg-[#141B2E] border-[#1E2A42] text-[#8A99B3] hover:text-[#EEF2F7]'
+              }`}
+            >
+              Credit Accounts
+            </button>
+            <button
+              type="button"
+              onClick={() => setAccountFilter('phone')}
+              className={`px-3 py-1 rounded-xl font-semibold text-xs border transition-all cursor-pointer ${
+                accountFilter === 'phone'
+                  ? 'bg-[#22D3EE]/15 border-[#22D3EE] text-[#22D3EE]'
+                  : 'bg-[#141B2E] border-[#1E2A42] text-[#8A99B3] hover:text-[#EEF2F7]'
+              }`}
+            >
+              With Phone
+            </button>
+            <button
+              type="button"
+              onClick={() => setAccountFilter('gst')}
+              className={`px-3 py-1 rounded-xl font-semibold text-xs border transition-all cursor-pointer ${
+                accountFilter === 'gst'
+                  ? 'bg-[#22D3EE]/15 border-[#22D3EE] text-[#22D3EE]'
+                  : 'bg-[#141B2E] border-[#1E2A42] text-[#8A99B3] hover:text-[#EEF2F7]'
+              }`}
+            >
+              With GST
+            </button>
           </div>
         </div>
 
@@ -197,8 +459,9 @@ export default function CompaniesPage() {
               return (
                 <Card
                   key={comp.id}
+                  id={`company-item-${comp.id}`}
                   className="p-4 hover:border-[#22D3EE]/40 transition-all flex flex-col justify-between group cursor-pointer"
-                  onClick={() => navigate(`/reports/companies/${comp.id}`)}
+                  onClick={() => handleOpenStatement(comp)}
                 >
                   <div>
                     <div className="flex items-start gap-3 mb-3">
@@ -289,7 +552,8 @@ export default function CompaniesPage() {
                     return (
                       <tr
                         key={comp.id}
-                        onClick={() => navigate(`/reports/companies/${comp.id}`)}
+                        id={`company-item-${comp.id}`}
+                        onClick={() => handleOpenStatement(comp)}
                         className="hover:bg-[#1E2A42]/40 transition-colors cursor-pointer group"
                       >
                         <td className="py-3 px-4">
@@ -325,8 +589,8 @@ export default function CompaniesPage() {
                           <div className="flex items-center justify-end gap-2" onClick={e => e.stopPropagation()}>
                             <button
                               type="button"
-                              onClick={() => navigate(`/reports/companies/${comp.id}`)}
-                              className="px-2.5 py-1 rounded-lg bg-[#22D3EE]/10 hover:bg-[#22D3EE]/20 text-[#22D3EE] text-xs font-semibold flex items-center gap-1 transition-colors"
+                              onClick={() => handleOpenStatement(comp)}
+                              className="px-2.5 py-1 rounded-lg bg-[#22D3EE]/10 hover:bg-[#22D3EE]/20 text-[#22D3EE] text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
                             >
                               <FileText className="w-3 h-3" />
                               <span>Passbook</span>
@@ -367,7 +631,8 @@ export default function CompaniesPage() {
                 return (
                   <div
                     key={comp.id}
-                    onClick={() => navigate(`/reports/companies/${comp.id}`)}
+                    id={`company-item-${comp.id}`}
+                    onClick={() => handleOpenStatement(comp)}
                     className="p-3.5 hover:bg-[#1E2A42]/40 active:bg-[#1E2A42]/60 transition-colors cursor-pointer flex items-center justify-between gap-3 group"
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1">

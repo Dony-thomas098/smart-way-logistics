@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { getCompanyStatement } from '../api/companiesApi';
+import { getCompanyStatement, getCompanies } from '../api/companiesApi';
 import BulkSettleModal from '../components/payments/BulkSettleModal';
 import GstTaxInvoice from '../components/common/GstTaxInvoice';
 
@@ -216,6 +216,8 @@ export default function CompanyStatementPage() {
   const [showBulkSettle, setShowBulkSettle] = useState(false);
   const [viewMode, setViewMode] = useState(searchParams.get('view') === 'invoice' ? 'invoice' : 'ledger');
   const [showDownloadMenu, setShowDownloadMenu] = useState(false);
+  const [companyList, setCompanyList] = useState([]);
+  const [entryFilter, setEntryFilter] = useState('ALL'); // 'ALL', 'DEBIT', 'CREDIT', 'UNSETTLED'
   const downloadMenuRef = useRef(null);
 
   useEffect(() => {
@@ -224,6 +226,13 @@ export default function CompanyStatementPage() {
       setViewMode(viewParam);
     }
   }, [searchParams]);
+
+  // Load list of companies sorted alphabetically for company switcher
+  useEffect(() => {
+    getCompanies()
+      .then(list => setCompanyList(list || []))
+      .catch(err => console.warn('Failed to load company list:', err));
+  }, []);
   
   const today = new Date();
   const firstDay = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().substring(0, 10);
@@ -232,6 +241,26 @@ export default function CompanyStatementPage() {
   const [from, setFrom] = useState(firstDay);
   const [to, setTo] = useState(lastDay);
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Date range presets
+  const applyDatePreset = (preset) => {
+    const now = new Date();
+    if (preset === 'this_month') {
+      setFrom(new Date(now.getFullYear(), now.getMonth(), 1).toISOString().substring(0, 10));
+      setTo(new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().substring(0, 10));
+    } else if (preset === 'last_month') {
+      setFrom(new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString().substring(0, 10));
+      setTo(new Date(now.getFullYear(), now.getMonth(), 0).toISOString().substring(0, 10));
+    } else if (preset === '90_days') {
+      const past = new Date();
+      past.setDate(past.getDate() - 90);
+      setFrom(past.toISOString().substring(0, 10));
+      setTo(now.toISOString().substring(0, 10));
+    } else if (preset === 'all') {
+      setFrom('2024-01-01');
+      setTo(now.toISOString().substring(0, 10));
+    }
+  };
 
   useEffect(() => {
     loadStatement();
@@ -272,7 +301,7 @@ export default function CompanyStatementPage() {
       <div className="min-h-screen flex items-center justify-center bg-transparent text-white">
         <div className="text-center">
           <p className="text-red-400 mb-4">{error || 'Company not found'}</p>
-          <button onClick={() => navigate(-1)} className="px-4 py-2 bg-slate-800 rounded-lg">Go Back</button>
+          <button onClick={() => navigate('/companies')} className="px-4 py-2 bg-slate-800 rounded-lg">Return to Companies</button>
         </div>
       </div>
     );
@@ -281,20 +310,34 @@ export default function CompanyStatementPage() {
   const { company, summary, aging, rows = [] } = data;
   const currentDateStr = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 
-  // Filter rows based on search query
+  // Filter rows based on search query & entry filter
   const q = searchQuery.trim().toLowerCase();
   const filteredRows = rows.filter((r) => {
-    if (!q) return true;
-    return (
-      (r.description || '').toLowerCase().includes(q) ||
-      (r.consignment_no || '').toLowerCase().includes(q) ||
-      (r.waybill_number || '').toLowerCase().includes(q) ||
-      (r.package_type || '').toLowerCase().includes(q) ||
-      (r.date || '').toLowerCase().includes(q) ||
-      String(r.debit || '').includes(q) ||
-      String(r.credit || '').includes(q) ||
-      String(r.runningBalance || '').includes(q)
-    );
+    // Search query filter
+    if (q) {
+      const match = (
+        (r.description || '').toLowerCase().includes(q) ||
+        (r.consignment_no || '').toLowerCase().includes(q) ||
+        (r.waybill_number || '').toLowerCase().includes(q) ||
+        (r.package_type || '').toLowerCase().includes(q) ||
+        (r.date || '').toLowerCase().includes(q) ||
+        String(r.debit || '').includes(q) ||
+        String(r.credit || '').includes(q) ||
+        String(r.runningBalance || '').includes(q)
+      );
+      if (!match) return false;
+    }
+
+    // Entry Type / Payment Status filter
+    if (entryFilter === 'DEBIT') {
+      if (Number(r.debit) <= 0) return false;
+    } else if (entryFilter === 'CREDIT') {
+      if (Number(r.credit) <= 0) return false;
+    } else if (entryFilter === 'UNSETTLED') {
+      if (r.paymentStatus === 'paid' || (Number(r.debit) > 0 && Number(r.credit) >= Number(r.debit))) return false;
+    }
+
+    return true;
   });
 
   const formattedInvoiceData = prepareInvoiceData(company, summary, filteredRows, from, to);
@@ -358,28 +401,40 @@ export default function CompanyStatementPage() {
           <div className="flex items-center gap-3 min-w-0">
             <button 
               onClick={() => {
-                if (window.innerWidth < 768) {
-                  navigate('/more');
-                } else if (window.history.length > 1) {
+                if (window.history.length > 1) {
                   navigate(-1);
                 } else {
                   navigate('/companies');
                 }
               }} 
               className="w-10 h-10 rounded-2xl bg-[#141B2E] hover:bg-[#1E2A42] border border-[#1E2A42] flex items-center justify-center text-[#8A99B3] hover:text-[#EEF2F7] transition-colors shrink-0 active:scale-95 cursor-pointer"
-              aria-label="Back to More"
+              aria-label="Back to Companies"
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
               </svg>
             </button>
             <div className="truncate">
-              <h1 className="text-lg sm:text-2xl font-black text-[#EEF2F7] tracking-tight truncate">
-                Company Statement
+              <h1 className="text-lg sm:text-2xl font-black text-[#EEF2F7] tracking-tight truncate flex items-center gap-2">
+                <span>Company Statement</span>
               </h1>
-              <p className="text-xs text-[#8A99B3] truncate">
-                Passbook for {company.name}
-              </p>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <span className="text-xs text-[#8A99B3]">Client:</span>
+                <select
+                  value={company.id}
+                  onChange={(e) => navigate(`/reports/companies/${e.target.value}`)}
+                  className="bg-[#141B2E] border border-[#1E2A42] text-[#22D3EE] font-bold text-xs rounded-lg px-2 py-1 focus:outline-none cursor-pointer max-w-[220px] sm:max-w-xs truncate"
+                >
+                  <option value={company.id}>{company.name}</option>
+                  {companyList
+                    .filter(c => c.id !== company.id)
+                    .map(c => (
+                      <option key={c.id} value={c.id} className="bg-[#141B2E] text-[#EEF2F7]">
+                        {c.name} {c.district ? `(${c.district})` : ''}
+                      </option>
+                    ))}
+                </select>
+              </div>
             </div>
           </div>
 
@@ -473,70 +528,155 @@ export default function CompanyStatementPage() {
           </div>
         </header>
 
-        {/* Top Controls Bar: View Mode Toggle, Search Bar & Date Filters */}
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-[#141B2E] p-3 rounded-2xl border border-[#1E2A42] shadow-xl mb-5 print:hidden">
-          {/* View Mode Switcher */}
-          <div className="flex bg-[#0F1626] p-1 rounded-xl border border-[#1E2A42] w-full sm:w-auto shrink-0">
-            <button
-              onClick={() => setViewMode('invoice')}
-              className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                viewMode === 'invoice'
-                  ? 'bg-emerald-600 text-white shadow-md'
-                  : 'text-[#8A99B3] hover:text-[#EEF2F7]'
-              }`}
-            >
-              Invoice View
-            </button>
-            <button
-              onClick={() => setViewMode('ledger')}
-              className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                viewMode === 'ledger'
-                  ? 'bg-gradient-to-r from-[#22D3EE] to-[#0891b2] text-[#08131c] shadow-md shadow-[#22D3EE]/20'
-                  : 'text-[#8A99B3] hover:text-[#EEF2F7]'
-              }`}
-            >
-              Account Ledger
-            </button>
-          </div>
+        {/* Top Controls Bar: View Mode Toggle, Search Bar, Entry Filters & Date Presets */}
+        <div className="space-y-3 bg-[#141B2E] p-3.5 rounded-2xl border border-[#1E2A42] shadow-xl mb-5 print:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {/* View Mode Switcher */}
+            <div className="flex bg-[#0F1626] p-1 rounded-xl border border-[#1E2A42] w-full sm:w-auto shrink-0">
+              <button
+                onClick={() => setViewMode('invoice')}
+                className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  viewMode === 'invoice'
+                    ? 'bg-emerald-600 text-white shadow-md'
+                    : 'text-[#8A99B3] hover:text-[#EEF2F7]'
+                }`}
+              >
+                Invoice View
+              </button>
+              <button
+                onClick={() => setViewMode('ledger')}
+                className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  viewMode === 'ledger'
+                    ? 'bg-gradient-to-r from-[#22D3EE] to-[#0891b2] text-[#08131c] shadow-md shadow-[#22D3EE]/20'
+                    : 'text-[#8A99B3] hover:text-[#EEF2F7]'
+                }`}
+              >
+                Account Ledger
+              </button>
+            </div>
 
-          {/* Search Bar for Invoice / Statement Items */}
-          <div className="relative flex-1 min-w-[200px] max-w-sm">
-            <svg className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#8A99B3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
-            <input
-              type="text"
-              placeholder="Search invoice items, waybill #..."
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl pl-9 pr-8 py-1.5 text-xs text-[#EEF2F7] placeholder-[#8A99B3] outline-none focus:border-[#22D3EE] transition-colors"
-            />
-            {searchQuery && (
+            {/* Entry Filter Pills */}
+            <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar scroll-smooth">
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8A99B3] hover:text-[#EEF2F7] text-xs p-0.5 cursor-pointer"
+                onClick={() => setEntryFilter('ALL')}
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  entryFilter === 'ALL'
+                    ? 'bg-[#22D3EE] text-[#08131c] shadow-sm'
+                    : 'bg-[#0F1626] border border-[#1E2A42] text-[#8A99B3] hover:text-[#EEF2F7]'
+                }`}
               >
-                ✕
+                All Entries
               </button>
-            )}
+              <button
+                type="button"
+                onClick={() => setEntryFilter('DEBIT')}
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  entryFilter === 'DEBIT'
+                    ? 'bg-cyan-500 text-slate-950 shadow-sm'
+                    : 'bg-[#0F1626] border border-[#1E2A42] text-[#8A99B3] hover:text-[#EEF2F7]'
+                }`}
+              >
+                Debits (Billed)
+              </button>
+              <button
+                type="button"
+                onClick={() => setEntryFilter('CREDIT')}
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  entryFilter === 'CREDIT'
+                    ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                    : 'bg-[#0F1626] border border-[#1E2A42] text-[#8A99B3] hover:text-[#EEF2F7]'
+                }`}
+              >
+                Credits (Paid)
+              </button>
+              <button
+                type="button"
+                onClick={() => setEntryFilter('UNSETTLED')}
+                className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  entryFilter === 'UNSETTLED'
+                    ? 'bg-amber-500 text-slate-950 shadow-sm'
+                    : 'bg-[#0F1626] border border-[#1E2A42] text-[#8A99B3] hover:text-[#EEF2F7]'
+                }`}
+              >
+                Unsettled Only
+              </button>
+            </div>
           </div>
 
-          {/* Date Range Selector */}
-          <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-start shrink-0">
-            <input 
-              type="date" 
-              value={from} 
-              onChange={e => setFrom(e.target.value)} 
-              className="bg-[#0F1626] border border-[#1E2A42] rounded-xl px-3 py-1.5 text-xs text-[#EEF2F7] outline-none focus:border-[#22D3EE] transition-colors [color-scheme:dark] flex-1 sm:flex-initial" 
-            />
-            <span className="text-[#8A99B3] text-xs">to</span>
-            <input 
-              type="date" 
-              value={to} 
-              onChange={e => setTo(e.target.value)} 
-              className="bg-[#0F1626] border border-[#1E2A42] rounded-xl px-3 py-1.5 text-xs text-[#EEF2F7] outline-none focus:border-[#22D3EE] transition-colors [color-scheme:dark] flex-1 sm:flex-initial" 
-            />
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-[#1E2A42]/60">
+            {/* Search Bar */}
+            <div className="relative flex-1 min-w-[200px] max-w-md">
+              <svg className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#8A99B3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+              <input
+                type="text"
+                placeholder="Search invoice items, waybill #..."
+                value={searchQuery}
+                onChange={e => setSearchQuery(e.target.value)}
+                className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl pl-9 pr-8 py-1.5 text-xs text-[#EEF2F7] placeholder-[#8A99B3] outline-none focus:border-[#22D3EE] transition-colors"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8A99B3] hover:text-[#EEF2F7] text-xs p-0.5 cursor-pointer"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+
+            {/* Date Range Selector & Presets */}
+            <div className="flex items-center gap-2 flex-wrap shrink-0">
+              <div className="flex items-center gap-1 bg-[#0F1626] p-1 rounded-xl border border-[#1E2A42] text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => applyDatePreset('this_month')}
+                  className="px-2 py-0.5 rounded text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42]"
+                >
+                  This Month
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyDatePreset('last_month')}
+                  className="px-2 py-0.5 rounded text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42]"
+                >
+                  Last Month
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyDatePreset('90_days')}
+                  className="px-2 py-0.5 rounded text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42]"
+                >
+                  90 Days
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyDatePreset('all')}
+                  className="px-2 py-0.5 rounded text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42]"
+                >
+                  All
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <input 
+                  type="date" 
+                  value={from} 
+                  onChange={e => setFrom(e.target.value)} 
+                  className="bg-[#0F1626] border border-[#1E2A42] rounded-xl px-2.5 py-1.5 text-xs text-[#EEF2F7] outline-none focus:border-[#22D3EE] transition-colors [color-scheme:dark]" 
+                />
+                <span className="text-[#8A99B3] text-xs">to</span>
+                <input 
+                  type="date" 
+                  value={to} 
+                  onChange={e => setTo(e.target.value)} 
+                  className="bg-[#0F1626] border border-[#1E2A42] rounded-xl px-2.5 py-1.5 text-xs text-[#EEF2F7] outline-none focus:border-[#22D3EE] transition-colors [color-scheme:dark]" 
+                />
+              </div>
+            </div>
           </div>
         </div>
 

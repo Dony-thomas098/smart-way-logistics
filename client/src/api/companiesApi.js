@@ -4,7 +4,7 @@ export async function getCompanies(params = {}) {
   try {
     const { data } = await api.get('/companies', { params, bypassCache: true });
     const list = Array.isArray(data) ? data : (data?.companies || data?.data || []);
-    return list;
+    return list.slice().sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }));
   } catch (err) {
     console.warn('GET /companies failed:', err.message);
     if (params.search) {
@@ -51,7 +51,7 @@ export async function getCompanies(params = {}) {
       }
     }
 
-    return Array.from(companyMap.values());
+    return Array.from(companyMap.values()).sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }));
   } catch (wbErr) {
     console.error('Fallback company extraction failed:', wbErr);
     return [];
@@ -83,6 +83,11 @@ export async function updateCompany(id, companyData) {
 
 export async function deleteCompany(id) {
   const { data } = await api.delete(`/companies/${id}`);
+  return data;
+}
+
+export async function mergeCompanies(sourceCompanyId, targetCompanyId) {
+  const { data } = await api.post('/companies/merge', { sourceCompanyId, targetCompanyId });
   return data;
 }
 

@@ -301,6 +301,65 @@ router.delete('/:id', authenticateToken, requireRole('admin', 'staff'), async (r
   }
 });
 
+// ─── POST /api/companies/merge ────────────────────────────────────────────────
+// Merge source company into target company, transferring all waybills & deleting source
+router.post('/merge', authenticateToken, requireRole('admin', 'staff'), async (req, res) => {
+  try {
+    const { sourceCompanyId, targetCompanyId } = req.body;
+    if (!sourceCompanyId || !targetCompanyId) {
+      return res.status(400).json({ error: 'Both sourceCompanyId and targetCompanyId are required' });
+    }
+    if (sourceCompanyId === targetCompanyId) {
+      return res.status(400).json({ error: 'Source and target company cannot be the same' });
+    }
+
+    const sourceCompany = await prisma.company.findUnique({ where: { id: sourceCompanyId } });
+    const targetCompany = await prisma.company.findUnique({ where: { id: targetCompanyId } });
+
+    if (!sourceCompany) {
+      return res.status(404).json({ error: 'Source company not found' });
+    }
+    if (!targetCompany) {
+      return res.status(404).json({ error: 'Target company not found' });
+    }
+
+    await prisma.$transaction([
+      prisma.waybill.updateMany({
+        where: { sender_company_id: sourceCompany.id },
+        data: { sender_company_id: targetCompany.id },
+      }),
+      prisma.waybill.updateMany({
+        where: { receiver_company_id: sourceCompany.id },
+        data: { receiver_company_id: targetCompany.id },
+      }),
+      prisma.waybill.updateMany({
+        where: { billed_company_id: sourceCompany.id },
+        data: { billed_company_id: targetCompany.id },
+      }),
+      prisma.waybill.updateMany({
+        where: { consignor_name: { equals: sourceCompany.name, mode: 'insensitive' } },
+        data: { consignor_name: targetCompany.name },
+      }),
+      prisma.waybill.updateMany({
+        where: { consignee_name: { equals: sourceCompany.name, mode: 'insensitive' } },
+        data: { consignee_name: targetCompany.name },
+      }),
+      prisma.company.delete({
+        where: { id: sourceCompany.id },
+      }),
+    ]);
+
+    return res.json({
+      success: true,
+      message: `Successfully merged "${sourceCompany.name}" into "${targetCompany.name}"`,
+      targetCompany,
+    });
+  } catch (error) {
+    console.error('[companies:merge]', error);
+    return res.status(500).json({ error: 'Failed to merge companies', details: error?.message });
+  }
+});
+
 // ─── GET /api/companies/:id/statement ─────────────────────────────────────────
 // Complete historical running ledger and aging breakdown for account companies
 router.get('/:id/statement', authenticateToken, requireRole('admin', 'accountant', 'viewer'), async (req, res) => {
