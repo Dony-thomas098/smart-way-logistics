@@ -43,7 +43,18 @@ export default function DashboardPage() {
     try {
       const dashResult = await getDashboardSummary();
       setData(dashResult);
-      setRecentWaybills(Array.isArray(dashResult?.recentWaybills) ? dashResult.recentWaybills : []);
+      let waybillsList = Array.isArray(dashResult?.recentWaybills) ? dashResult.recentWaybills : [];
+
+      if (waybillsList.length === 0) {
+        try {
+          const wbRes = await getWaybills({ limit: 10 });
+          waybillsList = Array.isArray(wbRes?.waybills) ? wbRes.waybills : [];
+        } catch (wbErr) {
+          console.warn('[DashboardPage] Fallback waybills fetch error:', wbErr);
+        }
+      }
+
+      setRecentWaybills(waybillsList);
     } catch (err) {
       console.error('Failed to load dashboard data:', err);
       setError(err?.message || 'Failed to load dashboard data');

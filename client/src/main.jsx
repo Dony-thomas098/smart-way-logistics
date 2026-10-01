@@ -9,13 +9,13 @@ if (typeof window !== 'undefined') {
     e.preventDefault();
   });
 
-  // Automatically unregister stale/orphaned Service Workers to prevent trapped (pending) fetch requests
+  // Automatically unregister any stale/legacy Service Workers to ensure fetch requests do not get trapped
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.getRegistrations().then((registrations) => {
       for (const registration of registrations) {
         registration.unregister();
       }
-    }).catch((err) => console.warn('[SW Cleanup]', err));
+    });
   }
 }
 

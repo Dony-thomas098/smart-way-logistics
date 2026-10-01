@@ -266,8 +266,8 @@ router.post('/settle-bulk', requireRole('admin', 'accountant'), [
   }
 });
 
-// ─── GET /api/payments/senders/:id ────────────────────────────────────────────
-router.get('/senders/:id', async (req, res) => {
+// ─── GET /api/senders/:id/payments ────────────────────────────────────────────
+router.get('/senders/:id/payments', async (req, res) => {
   try {
     const payments = await prisma.payment.findMany({
       where: {
