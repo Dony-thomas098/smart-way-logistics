@@ -442,6 +442,14 @@ router.get('/', async (req, res) => {
 // Helper: Find waybill by UUID or waybill_number
 async function findWaybillByIdOrNumber(param, include = undefined) {
   if (!param) return null;
+  const isUuid = typeof param === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(param.trim());
+  if (isUuid) {
+    const found = await prisma.waybill.findUnique({
+      where: { id: param.trim() },
+      ...(include ? { include } : {})
+    });
+    if (found) return found;
+  }
   return await prisma.waybill.findFirst({
     where: {
       OR: [
@@ -802,25 +810,13 @@ router.get('/:id/tracking', async (req, res) => {
 
 router.delete('/:id', requireRole('admin'), async (req, res) => {
   try {
-    const existing = await findWaybillByIdOrNumber(req.params.id, { payment: true });
+    const existing = await findWaybillByIdOrNumber(req.params.id);
     if (!existing) return res.status(404).json({ error: 'Waybill not found' });
 
     const targetId = existing.id;
 
     await prisma.$transaction([
-      prisma.waybill.update({
-        where: { id: targetId },
-        data: {
-          assigned_staff: { set: [] },
-          daily_collection_id: null,
-          sender_company_id: null,
-          receiver_company_id: null,
-          billed_company_id: null,
-        }
-      }),
       prisma.stopItem.deleteMany({ where: { waybill_id: targetId } }),
-      prisma.parcelTracking.deleteMany({ where: { waybill_id: targetId } }),
-      prisma.payment.deleteMany({ where: { waybill_id: targetId } }),
       prisma.waybill.delete({ where: { id: targetId } })
     ]);
 

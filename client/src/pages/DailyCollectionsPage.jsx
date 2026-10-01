@@ -121,6 +121,7 @@ export default function DailyCollectionsPage({ embedded = false }) {
   const [editingId, setEditingId] = useState(null);
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [viewingCollection, setViewingCollection] = useState(null);
 
   // Waybill selection states
@@ -387,12 +388,15 @@ export default function DailyCollectionsPage({ embedded = false }) {
   const executeDeleteCollection = async () => {
     if (!confirmDeleteId) return;
     const id = confirmDeleteId;
-    setConfirmDeleteId(null);
+    setIsDeleting(true);
     try {
       await deleteDailyCollection(id);
+      setConfirmDeleteId(null);
       loadCollections();
     } catch (err) {
       showAlert('Failed to delete daily collection record.');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -1511,8 +1515,9 @@ export default function DailyCollectionsPage({ embedded = false }) {
         confirmText="Delete Record"
         cancelText="Cancel"
         type="danger"
+        isLoading={isDeleting}
         onConfirm={executeDeleteCollection}
-        onCancel={() => setConfirmDeleteId(null)}
+        onCancel={() => !isDeleting && setConfirmDeleteId(null)}
       />
 
       <ConfirmModal

@@ -65,6 +65,7 @@ export default function WaybillDetailsPage() {
   // Modals state
   const [showActionMenu, setShowActionMenu] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [showEwayModal, setShowEwayModal] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
@@ -182,12 +183,15 @@ export default function WaybillDetailsPage() {
 
   // Delete handler
   const handleDeleteWaybill = async () => {
+    setIsDeleting(true);
     try {
       await deleteWaybill(id);
       setShowDeleteModal(false);
       navigate('/shipments');
     } catch (err) {
       setToastMessage(err?.response?.data?.error || 'Failed to delete waybill');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -569,9 +573,10 @@ export default function WaybillDetailsPage() {
         message={`Are you sure you want to permanently delete waybill ${waybill.waybill_number}? This action cannot be undone.`}
         confirmText="Delete Waybill"
         cancelText="Cancel"
-        danger
+        type="danger"
+        isLoading={isDeleting}
         onConfirm={handleDeleteWaybill}
-        onCancel={() => setShowDeleteModal(false)}
+        onCancel={() => !isDeleting && setShowDeleteModal(false)}
       />
 
       {/* E-Way Bill Edit Modal */}

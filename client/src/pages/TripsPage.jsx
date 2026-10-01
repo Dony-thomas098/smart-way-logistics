@@ -417,8 +417,9 @@ export default function TripsPage() {
         confirmText="Delete Trip"
         cancelText="Cancel"
         type="danger"
+        isLoading={!!deletingId}
         onConfirm={executeDeleteTrip}
-        onCancel={() => setConfirmDeleteTripId(null)}
+        onCancel={() => !deletingId && setConfirmDeleteTripId(null)}
       />
     </div>
   );
