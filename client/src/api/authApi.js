@@ -89,4 +89,14 @@ export async function getMe() {
   return data; // { user }
 }
 
+export async function getSetupStatus() {
+  const { data } = await api.get('/auth/setup-status', { bypassCache: true });
+  return data; // { isFirstRun, userCount }
+}
+
+export async function performInitialSetup({ name, phone, password }) {
+  const { data } = await api.post('/auth/initial-setup', { name, phone, password });
+  return data; // { token, user, message }
+}
+
 export default api;

@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { getSetupStatus } from '../api/authApi';
 
 const ROLE_BADGE = {
   admin: 'bg-red-500/20 text-red-300 border border-red-500/30',
@@ -16,6 +17,20 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    async function checkFirstRun() {
+      try {
+        const status = await getSetupStatus();
+        if (status?.isFirstRun) {
+          navigate('/setup', { replace: true });
+        }
+      } catch (err) {
+        console.warn('Failed to check setup status:', err);
+      }
+    }
+    checkFirstRun();
+  }, [navigate]);
 
   function handleChange(e) {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));

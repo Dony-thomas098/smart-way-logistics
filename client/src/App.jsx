@@ -33,6 +33,7 @@ function safeLazy(importFn) {
 
 // Lazy-loaded Pages
 const LoginPage            = safeLazy(() => import('./pages/LoginPage'));
+const InitialSetupPage     = safeLazy(() => import('./pages/InitialSetupPage'));
 const PublicTrackingPage   = safeLazy(() => import('./pages/PublicTrackingPage'));
 const DashboardPage        = safeLazy(() => import('./pages/DashboardPage'));
 const ReportsPage          = safeLazy(() => import('./pages/ReportsPage'));
@@ -113,6 +114,7 @@ export default function App() {
           <Routes>
             {/* ── Public & Hybrid Routes ──────────────────────────────────── */}
             <Route path="/login"                element={<LoginPage />} />
+            <Route path="/setup"                element={<InitialSetupPage />} />
             <Route path="/track"                element={<TrackingRoute />} />
             <Route path="/track/:waybill_number" element={<TrackingRoute />} />
 

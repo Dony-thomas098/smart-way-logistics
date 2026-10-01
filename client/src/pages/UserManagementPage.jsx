@@ -4,6 +4,7 @@ import { getUsers, createUser, deleteUser } from '../api/usersApi';
 import { useAuth } from '../context/AuthContext';
 import ConfirmModal from '../components/common/ConfirmModal';
 import PageHeader from '../components/ui/PageHeader';
+import ResetPasswordModal from '../components/users/ResetPasswordModal';
 
 export default function UserManagementPage() {
   const { user } = useAuth();
@@ -15,6 +16,7 @@ export default function UserManagementPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [resetTarget, setResetTarget] = useState(null);
 
   const [form, setForm] = useState({
     name: '',
@@ -256,19 +258,28 @@ export default function UserManagementPage() {
                       {new Date(u.created_at).toLocaleDateString('en-IN')}
                     </td>
                     <td className="px-6 py-4 text-right">
-                      {u.id !== user?.id ? (
+                      <div className="flex items-center justify-end gap-1">
                         <button
-                          onClick={() => handleDeleteUser(u.id, u.name)}
-                          className="text-slate-400 hover:text-red-400 transition-colors p-1.5 hover:bg-red-500/10 rounded-lg"
-                          title="Delete User"
+                          onClick={() => setResetTarget(u)}
+                          className="text-slate-400 hover:text-amber-400 transition-colors p-1.5 hover:bg-amber-500/10 rounded-lg"
+                          title="Reset Password"
                         >
                           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
                           </svg>
                         </button>
-                      ) : (
-                        <span className="text-xs text-slate-500 font-medium italic">Logged In</span>
-                      )}
+                        {u.id !== user?.id ? (
+                          <button
+                            onClick={() => handleDeleteUser(u.id, u.name)}
+                            className="text-slate-400 hover:text-red-400 transition-colors p-1.5 hover:bg-red-500/10 rounded-lg"
+                            title="Delete User"
+                          >
+                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                          </button>
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -277,6 +288,16 @@ export default function UserManagementPage() {
           </div>
         </div>
       </div>
+
+      <ResetPasswordModal
+        user={resetTarget}
+        isOpen={!!resetTarget}
+        onClose={() => setResetTarget(null)}
+        onSuccess={(msg) => {
+          setSuccess(msg);
+          loadUsers();
+        }}
+      />
 
       <ConfirmModal
         isOpen={!!deleteTarget}

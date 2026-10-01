@@ -80,10 +80,63 @@ router.get('/', async (req, res) => {
   }
 });
 
+// ─── PATCH /api/users/:id/reset-password ──────────────────────────────────────
+router.patch(
+  '/:id/reset-password',
+  [
+    body('password')
+      .isLength({ min: 6 })
+      .withMessage('Password must be at least 6 characters long'),
+  ],
+  async (req, res) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      return res.status(400).json({ errors: errors.array() });
+    }
+
+    const { password } = req.body;
+
+    try {
+      const targetUser = await prisma.user.findUnique({ where: { id: req.params.id } });
+      if (!targetUser) {
+        return res.status(404).json({ error: 'User not found.' });
+      }
+
+      const password_hash = await bcrypt.hash(password, 12);
+
+      await prisma.user.update({
+        where: { id: req.params.id },
+        data: { password_hash },
+      });
+
+      // Log activity if activity logger exists
+      try {
+        await prisma.activityLog.create({
+          data: {
+            user_id: req.user ? req.user.id : null,
+            action: 'RESET_USER_PASSWORD',
+            entity_type: 'User',
+            entity_id: req.params.id,
+            details: `Password reset for user ${targetUser.name} (${targetUser.phone})`,
+          },
+        });
+      } catch (logErr) {
+        // Activity log error shouldn't block password reset
+        console.warn('[users:reset-password:log]', logErr.message);
+      }
+
+      return res.status(200).json({ message: 'Password updated successfully.' });
+    } catch (err) {
+      console.error('[users:reset-password]', err);
+      return res.status(500).json({ error: 'Failed to reset user password.' });
+    }
+  }
+);
+
 // ─── DELETE /api/users/:id ───────────────────────────────────────────────────
 router.delete('/:id', async (req, res) => {
   try {
-    if (req.params.id === req.user.id) {
+    if (req.user && req.params.id === req.user.id) {
       return res.status(400).json({ error: 'You cannot delete your own account.' });
     }
 

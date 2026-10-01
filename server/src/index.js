@@ -1,15 +1,17 @@
 const express = require('express');
-const cors    = require('cors');
-const dotenv  = require('dotenv');
-const path    = require('path');
+const helmet = require('helmet');
+const cors   = require('cors');
+const dotenv = require('dotenv');
+const path   = require('path');
 
 dotenv.config();
 dotenv.config({ path: path.join(__dirname, '../.env') });
 dotenv.config({ path: path.join(__dirname, '../../.env') });
 
-process.env.JWT_SECRET = process.env.JWT_SECRET || 'change-me-in-production-use-a-long-random-string';
-process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgresql://postgres.uvdhlerhureaqvzbpwwv:jnwOcqAgVLNcx0us@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres?pgbouncer=true&connection_limit=1';
-process.env.DIRECT_URL = process.env.DIRECT_URL || process.env.DATABASE_URL;
+if (!process.env.DIRECT_URL && process.env.DATABASE_URL) {
+  process.env.DIRECT_URL = process.env.DATABASE_URL;
+}
+
 
 const authRoutes       = require('./routes/auth');
 const staffRoutes      = require('./routes/staff');
@@ -42,8 +44,29 @@ const requireWriteAccess = (req, res, next) => {
 };
 
 // ─── Middleware ───────────────────────────────────────────────────────────────
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: "cross-origin" }
+}));
+
+const allowedOrigins = process.env.ALLOWED_ORIGINS
+  ? process.env.ALLOWED_ORIGINS.split(',').map(o => o.trim())
+  : [];
+
 app.use(cors({
-  origin: true,
+  origin: (origin, callback) => {
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.length > 0) {
+      if (allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      } else {
+        return callback(new Error('CORS policy: origin not allowed'));
+      }
+    }
+    if (process.env.NODE_ENV !== 'production' || origin.startsWith('http://localhost') || origin.startsWith('http://127.0.0.1')) {
+      return callback(null, true);
+    }
+    return callback(new Error('CORS policy: origin not allowed'));
+  },
   credentials: true,
 }));
 app.use(express.json());

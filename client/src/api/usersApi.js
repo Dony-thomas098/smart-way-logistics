@@ -14,3 +14,8 @@ export const deleteUser = async (id) => {
   const response = await api.delete(`/users/${id}`);
   return response.data;
 };
+
+export const resetUserPassword = async (id, password) => {
+  const response = await api.patch(`/users/${id}/reset-password`, { password });
+  return response.data;
+};
