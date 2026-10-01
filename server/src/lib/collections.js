@@ -1,4 +1,5 @@
 const defaultPrisma = require('./prisma');
+const { roundMoney } = require('./money');
 
 /**
  * Single source of truth for collection accounting across the application.
@@ -36,10 +37,10 @@ async function getCollectionsMetrics({ startDate, endDate, historicalOnly = fals
     },
   });
 
-  const registerCash = Number(dailyReg._sum.cash_collection || 0);
-  const registerUpi = Number(dailyReg._sum.upi_collection || 0);
-  const registerCollected = registerCash + registerUpi;
-  const registerSpent = Number(dailyReg._sum.total_expense || 0);
+  const registerCash = roundMoney(dailyReg._sum.cash_collection || 0);
+  const registerUpi = roundMoney(dailyReg._sum.upi_collection || 0);
+  const registerCollected = roundMoney(registerCash + registerUpi);
+  const registerSpent = roundMoney(dailyReg._sum.total_expense || 0);
 
   // 2. Fetch all active waybills in a single query
   const allWaybills = await prisma.waybill.findMany({
@@ -141,11 +142,11 @@ async function getCollectionsMetrics({ startDate, endDate, historicalOnly = fals
     }
   });
 
-  const directSettledTotal = Number(
-    directPaidInDate.reduce((acc, p) => acc + Number(p.amount || 0), 0).toFixed(2)
+  const directSettledTotal = roundMoney(
+    directPaidInDate.reduce((acc, p) => acc + Number(p.amount || 0), 0)
   );
 
-  const moneyCollected = Number((registerCollected + directSettledTotal).toFixed(2));
+  const moneyCollected = roundMoney(registerCollected + directSettledTotal);
 
   if (historicalOnly) {
     return {
@@ -172,8 +173,8 @@ async function getCollectionsMetrics({ startDate, endDate, historicalOnly = fals
     return true;
   });
 
-  const topayPendingTotal = Number(
-    topayPendingWaybills.reduce((acc, w) => acc + Number(w.grand_total || 0), 0).toFixed(2)
+  const topayPendingTotal = roundMoney(
+    topayPendingWaybills.reduce((acc, w) => acc + Number(w.grand_total || 0), 0)
   );
 
   // 4. Credit Outstanding (Unsettled Credit waybills)
@@ -182,8 +183,8 @@ async function getCollectionsMetrics({ startDate, endDate, historicalOnly = fals
     return true;
   });
 
-  const creditOutstandingTotal = Number(
-    creditOutstandingWaybills.reduce((acc, w) => acc + Number(w.grand_total || 0), 0).toFixed(2)
+  const creditOutstandingTotal = roundMoney(
+    creditOutstandingWaybills.reduce((acc, w) => acc + Number(w.grand_total || 0), 0)
   );
 
   // 5. Overdue Credit (Credit payments past due date or default 15-day month-end grace)
@@ -199,8 +200,8 @@ async function getCollectionsMetrics({ startDate, endDate, historicalOnly = fals
     return due < today;
   });
 
-  const creditOverdueTotal = Number(
-    overdueCreditWaybills.reduce((acc, w) => acc + Number(w.grand_total || 0), 0).toFixed(2)
+  const creditOverdueTotal = roundMoney(
+    overdueCreditWaybills.reduce((acc, w) => acc + Number(w.grand_total || 0), 0)
   );
 
   // 6. Payment Mix (Operational segments)
@@ -208,7 +209,7 @@ async function getCollectionsMetrics({ startDate, endDate, historicalOnly = fals
     paid: moneyCollected,
     credit: creditOutstandingTotal,
     topay: topayPendingTotal,
-    total: Number((moneyCollected + creditOutstandingTotal + topayPendingTotal).toFixed(2)),
+    total: roundMoney(moneyCollected + creditOutstandingTotal + topayPendingTotal),
   };
 
   return {

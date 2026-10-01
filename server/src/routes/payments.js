@@ -122,50 +122,54 @@ router.put('/:id/settle', requireRole('admin', 'accountant'), [
   const errors = validationResult(req);
   if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
 
-  const { payment_method, paid_date, reference } = req.body;
+  let settlementDate = paid_date ? new Date(paid_date) : new Date();
+  const now = new Date();
+  if (settlementDate > now) {
+    settlementDate = now;
+  }
 
   try {
-    const existing = await prisma.payment.findUnique({
-      where: { id: req.params.id },
-      include: { waybill: true }
-    });
-    if (!existing) return res.status(404).json({ error: 'Payment not found' });
+    const payment = await prisma.$transaction(async (tx) => {
+      const existing = await tx.payment.findUnique({
+        where: { id: req.params.id },
+        include: { waybill: true }
+      });
+      if (!existing) {
+        throw Object.assign(new Error('Payment not found'), { statusCode: 404 });
+      }
 
-    if (existing.status === 'paid') {
-      return res.status(400).json({ error: 'Payment is already settled and marked as paid' });
-    }
+      if (existing.status === 'paid') {
+        throw Object.assign(new Error('Payment is already settled and marked as paid'), { statusCode: 400 });
+      }
 
-    // Validate paid_date is not in the future
-    let settlementDate = paid_date ? new Date(paid_date) : new Date();
-    const now = new Date();
-    if (settlementDate > now) {
-      settlementDate = now;
-    }
-
-    const payment = await prisma.payment.update({
-      where: { id: req.params.id },
-      data: {
-        status: 'paid',
-        payment_method: payment_method.trim(),
-        paid_date: settlementDate,
-        reference: reference ? reference.trim() : null,
-        settled_by: req.user.id,
-        due_date: null
-      },
-      include: {
-        waybill: {
-          include: {
-            assigned_staff: { select: { id: true, name: true } },
-            billed_company: { select: { id: true, name: true } }
+      return tx.payment.update({
+        where: { id: req.params.id },
+        data: {
+          status: 'paid',
+          payment_method: payment_method.trim(),
+          paid_date: settlementDate,
+          reference: reference ? reference.trim() : null,
+          settled_by: req.user.id,
+          due_date: null
+        },
+        include: {
+          waybill: {
+            include: {
+              assigned_staff: { select: { id: true, name: true } },
+              billed_company: { select: { id: true, name: true } }
+            }
           }
         }
-      }
+      });
     });
 
-    await logActivity(req, 'payment', 'SETTLE', payment.id, `Settled payment of ₹${Number(payment.amount).toFixed(2)} for waybill ${existing.waybill?.waybill_number} via ${payment_method}`);
+    await logActivity(req, 'payment', 'SETTLE', payment.id, `Settled payment of ₹${Number(payment.amount).toFixed(2)} for waybill ${payment.waybill?.waybill_number} via ${payment_method}`);
 
     return res.status(200).json({ message: 'Payment settled successfully', payment });
   } catch (err) {
+    if (err.statusCode) {
+      return res.status(err.statusCode).json({ error: err.message });
+    }
     console.error('[payments:settle]', err);
     return res.status(500).json({ error: 'Failed to settle payment' });
   }

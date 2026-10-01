@@ -8,8 +8,11 @@ const { logActivity } = require('../lib/logger');
 const router = express.Router();
 router.use(authenticateToken);
 
+const { roundMoney } = require('../lib/money');
+
 function calcTotal(freight, handling, sgst, cgst, igst) {
-  return [freight, handling, sgst, cgst, igst].reduce((a, v) => a + parseFloat(v || 0), 0);
+  const sum = [freight, handling, sgst, cgst, igst].reduce((a, v) => a + parseFloat(v || 0), 0);
+  return roundMoney(sum);
 }
 
 // Configurable threshold for E-Way Bill requirement (₹50,000 under GST)
@@ -54,13 +57,11 @@ function mapWaybillResponse(waybill) {
 }
 
 async function nextWaybillNumber(tx) {
-  const existing = await tx.waybillCounter.findUnique({ where: { id: 1 } });
-  if (!existing) await tx.waybillCounter.create({ data: { id: 1, seq: 500 } });
-
   for (let attempt = 0; attempt < 20; attempt++) {
-    const updated = await tx.waybillCounter.update({
+    const updated = await tx.waybillCounter.upsert({
       where: { id: 1 },
-      data: { seq: { increment: 1 } },
+      update: { seq: { increment: 1 } },
+      create: { id: 1, seq: 501 },
     });
     const candidate = `SWL${updated.seq}`;
     const collision = await tx.waybill.findUnique({ where: { waybill_number: candidate }, select: { id: true } });
@@ -784,7 +785,7 @@ router.get('/:id/tracking', async (req, res) => {
 
 // ─── DELETE /api/waybills/:id ─────────────────────────────────────────────────
 
-router.delete('/:id', requireRole('admin', 'staff'), async (req, res) => {
+router.delete('/:id', requireRole('admin'), async (req, res) => {
   try {
     const existing = await findWaybillByIdOrNumber(req.params.id, { payment: true });
     if (!existing) return res.status(404).json({ error: 'Waybill not found' });

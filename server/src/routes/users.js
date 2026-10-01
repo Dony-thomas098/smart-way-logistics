@@ -3,7 +3,11 @@ const bcrypt = require('bcryptjs');
 const { body, validationResult } = require('express-validator');
 const prisma = require('../lib/prisma');
 
+const { authenticateToken, requireRole } = require('../middleware/auth');
+
 const router = express.Router();
+router.use(authenticateToken);
+router.use(requireRole('admin'));
 
 // ─── POST /api/users ──────────────────────────────────────────────────────────
 router.post(

@@ -135,6 +135,15 @@ app.use((err, req, res, next) => {
   res.status(statusCode).json({ error: message });
 });
 
+// ─── Process Error Guards ─────────────────────────────────────────────────────
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('[UnhandledRejection]', reason);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('[UncaughtException]', err);
+});
+
 const { syncCompaniesFromWaybills } = require('./lib/syncCompanies');
 
 // ─── Start ────────────────────────────────────────────────────────────────────

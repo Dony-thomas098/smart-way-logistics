@@ -262,34 +262,36 @@ router.put('/:id', requireRole('admin', 'staff'), [
 
   try {
     const warnings = [];
-    if (waybill_ids && waybill_ids.length > 0) {
-      const creditCount = await prisma.waybill.count({
-        where: { id: { in: waybill_ids }, payment_mode: 'credit' }
-      });
-      if (creditCount > 0) {
-        warnings.push(`${creditCount} CREDIT waybill(s) attached. Credit receivables are excluded from daily cash balance.`);
-      }
-    }
-
-    const record = await prisma.dailyCollection.update({
-      where: { id: req.params.id },
-      data: {
-        date: logDate,
-        staff_id,
-        helper_id: helper_id || null,
-        vehicle_id,
-        route: route.trim(),
-        ...calculated,
-        waybills: {
-          set: (waybill_ids || []).map(id => ({ id }))
+    const record = await prisma.$transaction(async (tx) => {
+      if (waybill_ids && waybill_ids.length > 0) {
+        const creditCount = await tx.waybill.count({
+          where: { id: { in: waybill_ids }, payment_mode: 'credit' }
+        });
+        if (creditCount > 0) {
+          warnings.push(`${creditCount} CREDIT waybill(s) attached. Credit receivables are excluded from daily cash balance.`);
         }
-      },
-      include: {
-        staff: { select: { id: true, name: true, phone: true } },
-        helper: { select: { id: true, name: true, phone: true } },
-        vehicle: { select: { id: true, vehicle_number: true, vehicle_name: true } },
-        waybills: { include: { payment: true } }
       }
+
+      return tx.dailyCollection.update({
+        where: { id: req.params.id },
+        data: {
+          date: logDate,
+          staff_id,
+          helper_id: helper_id || null,
+          vehicle_id,
+          route: route.trim(),
+          ...calculated,
+          waybills: {
+            set: (waybill_ids || []).map(id => ({ id }))
+          }
+        },
+        include: {
+          staff: { select: { id: true, name: true, phone: true } },
+          helper: { select: { id: true, name: true, phone: true } },
+          vehicle: { select: { id: true, vehicle_number: true, vehicle_name: true } },
+          waybills: { include: { payment: true } }
+        }
+      });
     });
 
     await logActivity(req, 'daily_collection', 'UPDATE', record.id, `Updated daily collection log for route ${record.route}`);

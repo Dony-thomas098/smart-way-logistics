@@ -15,10 +15,10 @@
 | **F3** | **High** | Rate Limiting | `server/src/routes/auth.js:97-150` | Missing rate limiting on `/api/auth/login` allowing brute-force password cracking. | ✅ **RESOLVED** |
 | **F4** | **High** | Money Logic | `server/src/routes/payments.js:150-250` | Settlement transactions lack database ACID transaction wrapping (`prisma.$transaction`). | ✅ **RESOLVED** |
 | **F5** | **High** | Auth & Roles | `server/src/routes/waybills.js` & `dailyCollections.js` | Missing granular `requireRole` checks on route handlers relying only on generic middleware. | ✅ **RESOLVED** |
-| **F6** | **High** | Money Logic | `server/src/lib/collections.js` & `waybills.js` | Currency calculations use Javascript binary floating-point numbers (`Float`) instead of `Decimal`. | 🟡 Pending |
+| **F6** | **High** | Money Logic | `server/src/lib/collections.js` & `waybills.js` | Currency calculations use Javascript binary floating-point numbers (`Float`) instead of `Decimal`. | ✅ **RESOLVED** |
 | **F7** | **Medium** | Input Handling | `server/src/routes/waybills.js:80-120` | Waybill counter generation is non-atomic and susceptible to race conditions / duplicate numbers. | ✅ **RESOLVED** |
-| **F8** | **Medium** | Code Quality | Monorepo Root | Presence of scratch/test scripts (`scratch_*.js`, `test_*.js`) in source repository. | 🟡 In Progress |
-| **F9** | **Medium** | Input Handling | `server/src/index.js:93-96` & Routes | Uncaught async route errors can crash Node.js process; error messages leak internal details. | 🟡 Pending |
+| **F8** | **Medium** | Code Quality | Monorepo Root | Presence of scratch/test scripts (`scratch_*.js`, `test_*.js`) in source repository. | ✅ **RESOLVED** |
+| **F9** | **Medium** | Input Handling | `server/src/index.js:93-96` & Routes | Uncaught async route errors can crash Node.js process; error messages leak internal details. | ✅ **RESOLVED** |
 | **F10** | **Low** | Auth & Roles | `server/src/middleware/auth.js:22-30` | Inability to invalidate issued JWT tokens on password reset or account revocation. | ✅ **RESOLVED** |
 
 ---

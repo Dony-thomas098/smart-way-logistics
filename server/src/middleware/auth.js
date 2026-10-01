@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const prisma = require('../lib/prisma');
 
 // ─── authenticateToken ────────────────────────────────────────────────────────
 /**
@@ -8,7 +9,7 @@ const jwt = require('jsonwebtoken');
  * Usage:
  *   router.get('/protected', authenticateToken, handler)
  */
-function authenticateToken(req, res, next) {
+async function authenticateToken(req, res, next) {
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.startsWith('Bearer ')
     ? authHeader.slice(7)
@@ -20,7 +21,18 @@ function authenticateToken(req, res, next) {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = { id: decoded.id, role: decoded.role, name: decoded.name };
+
+    // Verify user account exists in DB and sync latest role/status
+    const user = await prisma.user.findUnique({
+      where: { id: decoded.id },
+      select: { id: true, role: true, name: true }
+    });
+
+    if (!user) {
+      return res.status(401).json({ error: 'User account no longer exists or token has been revoked.' });
+    }
+
+    req.user = { id: user.id, role: user.role, name: user.name };
     next();
   } catch (err) {
     if (err.name === 'TokenExpiredError') {
