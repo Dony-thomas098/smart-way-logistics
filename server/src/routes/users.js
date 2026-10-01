@@ -4,6 +4,7 @@ const { body, validationResult } = require('express-validator');
 const prisma = require('../lib/prisma');
 
 const { authenticateToken, requireRole } = require('../middleware/auth');
+const { logActivity } = require('../lib/logger');
 
 const router = express.Router();
 router.use(authenticateToken);
@@ -113,21 +114,7 @@ router.patch(
         data: { password_hash },
       });
 
-      // Log activity if activity logger exists
-      try {
-        await prisma.activityLog.create({
-          data: {
-            user_id: req.user ? req.user.id : null,
-            action: 'RESET_USER_PASSWORD',
-            entity_type: 'User',
-            entity_id: req.params.id,
-            details: `Password reset for user ${targetUser.name} (${targetUser.phone})`,
-          },
-        });
-      } catch (logErr) {
-        // Activity log error shouldn't block password reset
-        console.warn('[users:reset-password:log]', logErr.message);
-      }
+      await logActivity(req, 'users', 'RESET_PASSWORD', req.params.id, `Password reset for user ${targetUser.name} (${targetUser.phone})`);
 
       return res.status(200).json({ message: 'Password updated successfully.' });
     } catch (err) {
