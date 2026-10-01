@@ -133,6 +133,20 @@ router.get('/summary', async (req, res) => {
       avgFreight: Math.round(Number(row._avg?.freight || row._avg?.grand_total || 0)),
     }));
 
+    // Fetch 10 most recent waybills directly for the dashboard recent shipments component
+    const recentWaybills = await prisma.waybill.findMany({
+      take: 10,
+      orderBy: [
+        { booking_date: 'desc' },
+        { created_at: 'desc' }
+      ],
+      include: {
+        assigned_staff: { select: { id: true, name: true, phone: true } },
+        billed_company: { select: { id: true, name: true } },
+        payment: true,
+      }
+    });
+
     return res.status(200).json({
       cards: {
         moneyCollected: currentMetrics.moneyCollected,
@@ -146,6 +160,7 @@ router.get('/summary', async (req, res) => {
       paymentMix: currentMetrics.paymentMix,
       monthlyCollections,
       popularRoutes,
+      recentWaybills,
     });
   } catch (err) {
     console.error('[Dashboard:summary]', err);

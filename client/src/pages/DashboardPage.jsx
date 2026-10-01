@@ -41,12 +41,9 @@ export default function DashboardPage() {
     setLoading(true);
     setError(null);
     try {
-      const [dashResult, waybillsResult] = await Promise.all([
-        getDashboardSummary(),
-        getWaybills().catch(() => [])
-      ]);
+      const dashResult = await getDashboardSummary();
       setData(dashResult);
-      setRecentWaybills(Array.isArray(waybillsResult) ? waybillsResult : []);
+      setRecentWaybills(Array.isArray(dashResult?.recentWaybills) ? dashResult.recentWaybills : []);
     } catch (err) {
       console.error('Failed to load dashboard data:', err);
       setError(err?.message || 'Failed to load dashboard data');

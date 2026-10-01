@@ -350,7 +350,7 @@ router.post('/', requireRole('admin', 'staff', 'accountant'), [
 // ─── GET /api/waybills ────────────────────────────────────────────────────────
 
 router.get('/', async (req, res) => {
-  const { search, status, staffId, startDate, endDate, eway_missing, payment_mode, billed_company_id, invoice_number, waybill_number } = req.query;
+  const { search, status, staffId, startDate, endDate, eway_missing, payment_mode, billed_company_id, invoice_number, waybill_number, limit, page, take: takeParam } = req.query;
   try {
     const where = {};
     if (invoice_number && invoice_number.trim()) {
@@ -394,8 +394,14 @@ router.get('/', async (req, res) => {
       if (startDate) where.booking_date.gte = new Date(startDate);
       if (endDate)   where.booking_date.lte = new Date(endDate + 'T23:59:59.999Z');
     }
-    const waybills = await prisma.waybill.findMany({
-      where, orderBy: [
+
+    // Optional pagination parameters
+    const take = limit ? parseInt(limit, 10) : (takeParam ? parseInt(takeParam, 10) : undefined);
+    const skip = (page && take) ? (parseInt(page, 10) - 1) * take : undefined;
+
+    const findOptions = {
+      where,
+      orderBy: [
         { booking_date: 'desc' },
         { created_at: 'desc' }
       ],
@@ -417,7 +423,16 @@ router.get('/', async (req, res) => {
           }
         }
       }
-    });
+    };
+
+    if (take && !isNaN(take) && take > 0) {
+      findOptions.take = take;
+    }
+    if (skip && !isNaN(skip) && skip >= 0) {
+      findOptions.skip = skip;
+    }
+
+    const waybills = await prisma.waybill.findMany(findOptions);
     return res.status(200).json({ waybills: waybills.map(mapWaybillResponse) });
   } catch (err) {
     return res.status(500).json({ error: 'Failed to fetch waybills' });
