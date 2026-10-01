@@ -8,27 +8,28 @@
 
 ## 📊 Summary Table of Audit Findings
 
-| ID | Severity | Category | Target File & Location | Issue Summary |
-| :--- | :--- | :--- | :--- | :--- |
-| **F1** | **Critical** | Secrets | `server/src/index.js:10-12` | Hardcoded production database credentials and fallback JWT secret in source code. |
-| **F2** | **Critical** | Security Headers | `server/src/index.js:45-48` | Completely open CORS policy (`origin: true`) and missing security headers (Helmet). |
-| **F3** | **High** | Rate Limiting | `server/src/routes/auth.js:97-150` | Missing rate limiting on `/api/auth/login` allowing brute-force password cracking. |
-| **F4** | **High** | Money Logic | `server/src/routes/payments.js:150-250` | Settlement transactions lack database ACID transaction wrapping (`prisma.$transaction`). |
-| **F5** | **High** | Auth & Roles | `server/src/routes/waybills.js` & `dailyCollections.js` | Missing granular `requireRole` checks on route handlers relying only on generic middleware. |
-| **F6** | **High** | Money Logic | `server/src/lib/collections.js` & `waybills.js` | Currency calculations use Javascript binary floating-point numbers (`Float`) instead of `Decimal`. |
-| **F7** | **Medium** | Input Handling | `server/src/routes/waybills.js:80-120` | Waybill counter generation is non-atomic and susceptible to race conditions / duplicate numbers. |
-| **F8** | **Medium** | Code Quality | Monorepo Root | Presence of scratch/test scripts (`scratch_*.js`, `test_*.js`) in source repository. |
-| **F9** | **Medium** | Input Handling | `server/src/index.js:93-96` & Routes | Uncaught async route errors can crash Node.js process; error messages leak internal details. |
-| **F10** | **Low** | Auth & Roles | `server/src/middleware/auth.js:22-30` | Inability to invalidate issued JWT tokens on password reset or account revocation. |
+| ID | Severity | Category | Target File & Location | Issue Summary | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **F1** | **Critical** | Secrets | `server/src/index.js:10-20` | Mandatory environment variable enforcement (`DATABASE_URL`, `JWT_SECRET`). Hardcoded fallback strings purged. | ✅ **RESOLVED** |
+| **F2** | **Critical** | Security Headers | `server/src/index.js:45-48` | Completely open CORS policy (`origin: true`) and missing security headers (Helmet). | ✅ **RESOLVED** |
+| **F3** | **High** | Rate Limiting | `server/src/routes/auth.js:97-150` | Missing rate limiting on `/api/auth/login` allowing brute-force password cracking. | ✅ **RESOLVED** |
+| **F4** | **High** | Money Logic | `server/src/routes/payments.js:150-250` | Settlement transactions lack database ACID transaction wrapping (`prisma.$transaction`). | ✅ **RESOLVED** |
+| **F5** | **High** | Auth & Roles | `server/src/routes/waybills.js` & `dailyCollections.js` | Missing granular `requireRole` checks on route handlers relying only on generic middleware. | ✅ **RESOLVED** |
+| **F6** | **High** | Money Logic | `server/src/lib/collections.js` & `waybills.js` | Currency calculations use Javascript binary floating-point numbers (`Float`) instead of `Decimal`. | 🟡 Pending |
+| **F7** | **Medium** | Input Handling | `server/src/routes/waybills.js:80-120` | Waybill counter generation is non-atomic and susceptible to race conditions / duplicate numbers. | ✅ **RESOLVED** |
+| **F8** | **Medium** | Code Quality | Monorepo Root | Presence of scratch/test scripts (`scratch_*.js`, `test_*.js`) in source repository. | 🟡 In Progress |
+| **F9** | **Medium** | Input Handling | `server/src/index.js:93-96` & Routes | Uncaught async route errors can crash Node.js process; error messages leak internal details. | 🟡 Pending |
+| **F10** | **Low** | Auth & Roles | `server/src/middleware/auth.js:22-30` | Inability to invalidate issued JWT tokens on password reset or account revocation. | ✅ **RESOLVED** |
 
 ---
 
 ## 🔬 Detailed Audit Findings
 
-### F1: Hardcoded Database Credentials and Fallback JWT Secret in Source Code
+### F1: Hardcoded Database Credentials and Fallback JWT Secret in Source Code (RESOLVED)
 * **Severity:** **Critical**
-* **Location:** [server/src/index.js:10-12](file:///h:/New%20project%20(logistics)/server/src/index.js#L10-L12)
-* **What is wrong:** The server fallback values contain a hardcoded production Supabase PostgreSQL connection URI (`postgresql://postgres.uvdhlerhureaqvzbpwwv:...@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres`) and a fallback JWT secret (`change-me-in-production...`).
+* **Location:** [server/src/index.js:10-20](file:///h:/New%20project%20(logistics)/server/src/index.js#L10-L20)
+* **Status:** ✅ **RESOLVED**
+* **What was fixed:** Removed all hardcoded database fallback connection strings (`postgresql://...`) and fallback JWT secrets from the codebase. Enforced mandatory validation of `DATABASE_URL` and `JWT_SECRET` environment variables on server boot.
 * **Abuse / Risk:** Anyone with access to the source code or git history can connect directly to the production database to query, extract, modify, or drop confidential logistics data and customer accounts, or forge arbitrary admin JWT tokens.
 * **Suggested Fix:** Remove all fallback connection strings and fallback JWT secrets from the codebase. Require mandatory `process.env.DATABASE_URL` and `process.env.JWT_SECRET` at server boot and crash explicitly with a clear error if they are missing in production.
 

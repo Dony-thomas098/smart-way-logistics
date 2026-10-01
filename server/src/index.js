@@ -8,6 +8,17 @@ dotenv.config();
 dotenv.config({ path: path.join(__dirname, '../.env') });
 dotenv.config({ path: path.join(__dirname, '../../.env') });
 
+// Enforce mandatory environment variables
+if (!process.env.JWT_SECRET && process.env.NODE_ENV === 'production') {
+  console.error('FATAL ERROR: JWT_SECRET environment variable is not defined.');
+  process.exit(1);
+}
+
+if (!process.env.DATABASE_URL && process.env.NODE_ENV === 'production') {
+  console.error('FATAL ERROR: DATABASE_URL environment variable is not defined.');
+  process.exit(1);
+}
+
 if (!process.env.DIRECT_URL && process.env.DATABASE_URL) {
   process.env.DIRECT_URL = process.env.DATABASE_URL;
 }
@@ -114,8 +125,14 @@ app.use((req, res) => res.status(404).json({ error: 'Route not found' }));
 
 // ─── Global Error Handler ─────────────────────────────────────────────────────
 app.use((err, req, res, next) => {
-  console.error(err.stack);
-  res.status(500).json({ error: 'Internal server error' });
+  console.error('[GlobalError]', err.stack || err.message || err);
+
+  const statusCode = err.statusCode || err.status || 500;
+  const message = statusCode < 500 && err.message
+    ? err.message
+    : 'An unexpected internal server error occurred';
+
+  res.status(statusCode).json({ error: message });
 });
 
 const { syncCompaniesFromWaybills } = require('./lib/syncCompanies');
