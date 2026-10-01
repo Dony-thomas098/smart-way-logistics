@@ -8,6 +8,15 @@ if (typeof window !== 'undefined') {
   document.addEventListener('gesturestart', (e) => {
     e.preventDefault();
   });
+
+  // Automatically unregister stale/orphaned Service Workers to prevent trapped (pending) fetch requests
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistrations().then((registrations) => {
+      for (const registration of registrations) {
+        registration.unregister();
+      }
+    }).catch((err) => console.warn('[SW Cleanup]', err));
+  }
 }
 
 createRoot(document.getElementById('root')).render(
