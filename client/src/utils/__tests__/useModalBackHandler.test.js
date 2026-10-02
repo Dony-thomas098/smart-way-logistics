@@ -58,4 +58,18 @@ describe('useModalBackHandler', () => {
 
     expect(backSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('does not re-push or trigger history.back when parent re-renders with new onClose function', () => {
+    let onClose = () => {};
+    const { rerender } = renderHook(() => useModalBackHandler(true, onClose, true));
+
+    expect(pushStateSpy).toHaveBeenCalledTimes(1);
+
+    // Simulate parent re-render with a new inline arrow function (e.g. user typing in input)
+    onClose = () => {};
+    rerender();
+
+    expect(pushStateSpy).toHaveBeenCalledTimes(1);
+    expect(backSpy).not.toHaveBeenCalled();
+  });
 });

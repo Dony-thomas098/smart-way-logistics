@@ -12,6 +12,12 @@ import { useEffect, useRef } from 'react';
  */
 export function useModalBackHandler(isOpen, onClose, enabled = true) {
   const isPushedRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+
+  // Keep onClose ref updated on every render without re-running the history effect
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!isOpen || !enabled) return;
@@ -23,8 +29,8 @@ export function useModalBackHandler(isOpen, onClose, enabled = true) {
     const handlePopState = () => {
       // Back button was pressed by user on phone / browser
       isPushedRef.current = false;
-      if (typeof onClose === 'function') {
-        onClose();
+      if (typeof onCloseRef.current === 'function') {
+        onCloseRef.current();
       }
     };
 
@@ -40,7 +46,7 @@ export function useModalBackHandler(isOpen, onClose, enabled = true) {
         }
       }
     };
-  }, [isOpen, onClose, enabled]);
+  }, [isOpen, enabled]);
 }
 
 export default useModalBackHandler;

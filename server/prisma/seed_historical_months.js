@@ -13,6 +13,23 @@ async function main() {
     throw new Error('No user found in DB. Run basic seed first.');
   }
 
+  const staffDriver = await prisma.staff.findFirst();
+  if (!staffDriver) {
+    throw new Error('No staff found in DB. Run basic seed first.');
+  }
+
+  let vehicle = await prisma.vehicle.findFirst();
+  if (!vehicle) {
+    vehicle = await prisma.vehicle.create({
+      data: {
+        vehicle_number: 'KL-07-CD-5544',
+        type: '14ft Truck',
+        owner_name: 'Smart Way Logistics',
+        ownership_type: 'company',
+      }
+    });
+  }
+
   // 1. Fetch or create reference companies
   let tataComp = await prisma.company.findFirst({ where: { name: { contains: 'Popular Auto' } } });
   if (!tataComp) {
@@ -38,8 +55,6 @@ async function main() {
     });
   }
 
-  const staffDriver = await prisma.staff.findFirst({ where: { role: 'driver' } });
-
   // 2. Helper to create daily collection registers for a month
   async function seedMonthRegisters(year, monthIndex, daysCount) {
     console.log(`Creating daily registers for ${year}-${String(monthIndex + 1).padStart(2, '0')}...`);
@@ -62,13 +77,14 @@ async function main() {
         await prisma.dailyCollection.create({
           data: {
             date: regDate,
-            opening_balance: 5000,
+            route: 'Ernakulam - Kozhikode Hub',
+            staff: { connect: { id: staffDriver.id } },
+            vehicle: { connect: { id: vehicle.id } },
             cash_collection: cash,
             upi_collection: upi,
+            total_collection: cash + upi,
             total_expense: expense,
-            closing_balance: 5000 + cash - expense,
-            status: 'closed',
-            notes: `Regular shift collection for day ${day}`,
+            balance: cash + upi - expense,
           }
         });
       }
@@ -111,19 +127,20 @@ async function main() {
           from_location: route.from,
           to_location: route.to,
           consignor_name: cfg.company === 'speed' ? speedComp.name : tataComp.name,
-          consignor_mobile: cfg.company === 'speed' ? speedComp.phone : tataComp.phone,
+          consignor_contact: cfg.company === 'speed' ? speedComp.phone : tataComp.phone,
+          consignor_address: 'MG Road, Ernakulam',
           consignor_gst: '32AABCP1234F1Z5',
           consignee_name: `Kerala Auto Spares Hub ${i + 1}`,
           consignee_mobile: `98460${String(10000 + i).slice(-5)}`,
+          consignee_address: 'Main Commercial Bazaar, Kerala',
           payment_mode: cfg.mode,
           status: cfg.status || 'delivered',
           package_type: 'Auto Spares Box',
-          pieces: 2 + (i % 4),
-          chargeable_weight: 45 + (i * 10),
+          no_of_packages: 2 + (i % 4),
+          weight: 45 + (i * 10),
           freight: freight,
           grand_total: grandTotal,
           billed_company_id: cfg.company === 'speed' ? speedComp.id : tataComp.id,
-          assigned_staff_id: staffDriver ? staffDriver.id : null,
           created_by: adminUser.id,
           payment: {
             create: {
