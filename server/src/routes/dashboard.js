@@ -127,7 +127,7 @@ router.get('/summary', async (req, res) => {
         }).catch(() => []);
       }),
       prisma.waybill.findMany({
-        where: isHistorical ? { booking_date: { gte: selectedMonthStart, lte: selectedMonthEnd } } : undefined,
+        where: { booking_date: { gte: selectedMonthStart, lte: selectedMonthEnd } },
         take: 10,
         orderBy: [
           { booking_date: 'desc' },

@@ -148,27 +148,17 @@ async function getCollectionsMetrics({ startDate, endDate, historicalOnly = fals
 
   const moneyCollected = roundMoney(registerCollected + directSettledTotal);
 
-  if (historicalOnly) {
-    return {
-      moneyCollected,
-      registerCash,
-      registerUpi,
-      registerCollected,
-      registerSpent,
-      directSettledTotal,
-      directPayments: [],
-      topayPendingCount: 0,
-      topayPendingTotal: 0,
-      creditOutstandingCount: 0,
-      creditOutstandingTotal: 0,
-      creditOverdueCount: 0,
-      creditOverdueTotal: 0,
-      paymentMix: { paid: moneyCollected, credit: 0, topay: 0, total: moneyCollected },
-    };
-  }
+  // Filter waybills booked in the selected month range
+  const monthWaybills = allWaybills.filter(w => {
+    const bDate = new Date(w.booking_date);
+    return bDate >= startDate && bDate <= endDate;
+  });
 
-  // 3. To-Pay Pending (Unsettled To-Pay waybills)
-  const topayPendingWaybills = topayWaybills.filter(w => {
+  const monthCreditWaybills = monthWaybills.filter(w => w.payment_mode === 'credit');
+  const monthTopayWaybills = monthWaybills.filter(w => w.payment_mode === 'topay');
+
+  // 3. To-Pay Pending (Unsettled To-Pay waybills in selected period)
+  const topayPendingWaybills = monthTopayWaybills.filter(w => {
     if (w.payment && w.payment.status === 'paid') return false;
     return true;
   });
@@ -177,8 +167,8 @@ async function getCollectionsMetrics({ startDate, endDate, historicalOnly = fals
     topayPendingWaybills.reduce((acc, w) => acc + Number(w.grand_total || 0), 0)
   );
 
-  // 4. Credit Outstanding (Unsettled Credit waybills)
-  const creditOutstandingWaybills = creditWaybills.filter(w => {
+  // 4. Credit Outstanding (Unsettled Credit waybills in selected period)
+  const creditOutstandingWaybills = monthCreditWaybills.filter(w => {
     if (w.payment && w.payment.status === 'paid') return false;
     return true;
   });
@@ -187,13 +177,12 @@ async function getCollectionsMetrics({ startDate, endDate, historicalOnly = fals
     creditOutstandingWaybills.reduce((acc, w) => acc + Number(w.grand_total || 0), 0)
   );
 
-  // 5. Overdue Credit (Credit payments past due date or default 15-day month-end grace)
+  // 5. Overdue Credit (Credit payments past due date or default 15-day grace)
   const overdueCreditWaybills = creditOutstandingWaybills.filter(w => {
     let due = w.payment?.due_date ? new Date(w.payment.due_date) : null;
     if (!due && w.booking_date) {
       const b = new Date(w.booking_date);
-      due = new Date(b.getFullYear(), b.getMonth() + 1, 0);
-      due.setDate(due.getDate() + 15);
+      due = new Date(b.getFullYear(), b.getMonth() + 1, 15);
     }
     if (!due) return false;
     due.setHours(0, 0, 0, 0);
@@ -204,7 +193,7 @@ async function getCollectionsMetrics({ startDate, endDate, historicalOnly = fals
     overdueCreditWaybills.reduce((acc, w) => acc + Number(w.grand_total || 0), 0)
   );
 
-  // 6. Payment Mix (Operational segments)
+  // 6. Payment Mix (Operational segments for the period)
   const paymentMix = {
     paid: moneyCollected,
     credit: creditOutstandingTotal,

@@ -21,25 +21,27 @@ export default function CompanyAutocomplete({
   const inputRef = useRef(null);
   const debounceRef = useRef(null);
   const reqIdRef = useRef(0);
-  const isScrollingRef = useRef(false);
-  const touchStartPosRef = useRef({ x: 0, y: 0 });
+  const isTouchScrollingRef = useRef(false);
+  const touchStartPosRef = useRef({ x: 0, y: 0, time: 0 });
+  const scrollTimeoutRef = useRef(null);
 
   const handleTouchStart = (e) => {
     if (e.touches && e.touches[0]) {
       touchStartPosRef.current = {
         x: e.touches[0].clientX,
         y: e.touches[0].clientY,
+        time: Date.now(),
       };
     }
-    isScrollingRef.current = false;
+    isTouchScrollingRef.current = false;
   };
 
   const handleTouchMove = (e) => {
     if (e.touches && e.touches[0]) {
       const deltaX = Math.abs(e.touches[0].clientX - touchStartPosRef.current.x);
       const deltaY = Math.abs(e.touches[0].clientY - touchStartPosRef.current.y);
-      if (deltaX > 6 || deltaY > 6) {
-        isScrollingRef.current = true;
+      if (deltaX > 14 || deltaY > 14) {
+        isTouchScrollingRef.current = true;
       }
     }
   };
@@ -54,6 +56,9 @@ export default function CompanyAutocomplete({
     return () => {
       if (debounceRef.current) {
         clearTimeout(debounceRef.current);
+      }
+      if (scrollTimeoutRef.current) {
+        clearTimeout(scrollTimeoutRef.current);
       }
     };
   }, []);
@@ -259,25 +264,27 @@ export default function CompanyAutocomplete({
       {/* Dropdown Menu - active when searching */}
       {isOpen && searchTerm.trim().length > 0 && !justSelected && (
         <div className="absolute top-full left-0 right-0 mt-1.5 bg-[#0D1527] border border-[#1E2A42] rounded-xl shadow-2xl overflow-hidden z-[100] max-h-60 flex flex-col backdrop-blur-xl animate-in fade-in slide-in-from-top-1 duration-150">
-          <div
-            className="overflow-y-auto divide-y divide-[#1E2A42]/60"
-            onScroll={() => {
-              isScrollingRef.current = true;
-            }}
-          >
+          <div className="overflow-y-auto divide-y divide-[#1E2A42]/60">
             {filteredResults.length > 0 ? (
               filteredResults.map((c, idx) => (
                 <div
                   key={c.id || `${c.name}-${idx}`}
                   onMouseDown={(e) => {
+                    // Immediate selection on desktop mousedown to avoid blur/scroll race condition
                     e.preventDefault();
+                    handleSelect(c);
                   }}
                   onTouchStart={handleTouchStart}
                   onTouchMove={handleTouchMove}
-                  onClick={() => {
-                    if (!isScrollingRef.current) {
+                  onTouchEnd={(e) => {
+                    if (!isTouchScrollingRef.current) {
+                      e.preventDefault();
                       handleSelect(c);
                     }
+                  }}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleSelect(c);
                   }}
                   className="px-4 py-2.5 hover:bg-[#22D3EE]/10 active:bg-[#22D3EE]/20 cursor-pointer text-sm text-[#EEF2F7] hover:text-[#22D3EE] transition-colors flex flex-col gap-0.5"
                 >
