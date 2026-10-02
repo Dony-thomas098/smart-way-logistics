@@ -1,4 +1,4 @@
-// Vercel Serverless Entry Point - Smart Way Logistics API (v1.1.1)
+// Vercel Serverless Entry Point - Smart Way Logistics API (v1.1.2)
 const path = require('path');
 const dotenv = require('dotenv');
 
