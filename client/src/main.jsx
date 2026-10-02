@@ -12,7 +12,9 @@ if (typeof window !== 'undefined') {
   // Register Service Worker for offline capability
   if ('serviceWorker' in navigator && process.env.NODE_ENV !== 'test') {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js').catch((err) => {
+      navigator.serviceWorker.register('/sw.js').then((reg) => {
+        reg.update();
+      }).catch((err) => {
         console.warn('SW registration failed:', err);
       });
     });

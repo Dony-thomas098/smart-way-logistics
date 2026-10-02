@@ -1,5 +1,5 @@
-// Smart Way Logistics Service Worker for Offline Static Asset Caching
-const CACHE_NAME = 'smartway-static-v1';
+// Smart Way Logistics Service Worker (v1.1.2) - Network First with Seamless Offline Fallback
+const CACHE_NAME = 'smartway-static-v1.1.2';
 
 const STATIC_ASSETS = [
   '/',
@@ -9,10 +9,11 @@ const STATIC_ASSETS = [
 ];
 
 self.addEventListener('install', (event) => {
+  self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.addAll(STATIC_ASSETS);
-    }).then(() => self.skipWaiting())
+    })
   );
 });
 
@@ -27,7 +28,6 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Only handle GET requests
   if (event.request.method !== 'GET') {
     return;
   }
@@ -42,32 +42,39 @@ self.addEventListener('fetch', (event) => {
   // 2. HTML navigation requests — network first, fallback to cached index.html
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request).catch(async () => {
-        const cache = await caches.open(CACHE_NAME);
-        return (await cache.match('/index.html')) || (await cache.match('/'));
-      })
+      fetch(event.request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(event.request, clone);
+              cache.put('/index.html', clone);
+            });
+          }
+          return response;
+        })
+        .catch(async () => {
+          const cache = await caches.open(CACHE_NAME);
+          return (await cache.match('/index.html')) || (await cache.match('/'));
+        })
     );
     return;
   }
 
-  // 3. Static JS/CSS/Fonts/Assets — Cache First, then Network fallback and cache
+  // 3. Static JS/CSS/Fonts/Assets — Network First when online (always fresh), Cache fallback when offline
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        return cachedResponse;
-      }
-      return fetch(event.request).then((response) => {
-        if (!response || (response.status !== 200 && response.status !== 0)) {
-          return response;
+    fetch(event.request)
+      .then((networkResponse) => {
+        if (networkResponse && networkResponse.status === 200) {
+          const copy = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
         }
-        const responseToCache = response.clone();
-        caches.open(CACHE_NAME).then((cache) => {
-          cache.put(event.request, responseToCache);
-        });
-        return response;
-      }).catch(() => {
+        return networkResponse;
+      })
+      .catch(async () => {
+        const cached = await caches.match(event.request);
+        if (cached) return cached;
         return null;
-      });
-    })
+      })
   );
 });
