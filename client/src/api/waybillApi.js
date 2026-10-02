@@ -59,14 +59,14 @@ export async function getWaybills({ search, status, customerId, startDate, endDa
 
 export async function getWaybill(id) {
   // Check if this is an offline-queued waybill
-  if (id && id.startsWith('off_')) {
+  if (id && (id.startsWith('off_') || id === 'PENDING-OFFLINE')) {
     const offlineQueue = getOfflineQueue();
-    const found = offlineQueue.find((item) => item.id === id);
+    const found = offlineQueue.find((item) => item.id === id || item.id.startsWith(id) || id.startsWith(item.id));
     if (found && found.data) {
       return {
         ...found.data,
         id: found.id,
-        waybill_number: 'PENDING-OFFLINE',
+        waybill_number: found.data.waybill_number || 'PENDING-OFFLINE',
         isOfflineQueued: true,
         created_at: found.createdAt,
         booking_date: found.data.booking_date || found.createdAt,
@@ -117,8 +117,33 @@ export const updateWaybillStatus = async (id, payload) => {
 };
 
 export const getWaybillTracking = async (id) => {
-  const response = await api.get(`/waybills/${id}/tracking`);
-  return response.data.tracking;
+  if (id && (id.startsWith('off_') || id === 'PENDING-OFFLINE')) {
+    const offlineQueue = getOfflineQueue();
+    const found = offlineQueue.find((item) => item.id === id || item.id.startsWith(id) || id.startsWith(item.id));
+    return [
+      {
+        id: `trk_${id}`,
+        status: 'booked',
+        remarks: 'Saved locally in offline queue. Awaiting sync.',
+        timestamp: found?.createdAt || new Date().toISOString(),
+      },
+    ];
+  }
+
+  try {
+    const response = await api.get(`/waybills/${id}/tracking`);
+    return response.data?.tracking || [];
+  } catch (err) {
+    console.warn(`GET /waybills/${id}/tracking failed:`, err.message);
+    return [
+      {
+        id: `trk_${id}`,
+        status: 'booked',
+        remarks: 'Offline mode - timeline available after sync',
+        timestamp: new Date().toISOString(),
+      },
+    ];
+  }
 };
 
 export const getPublicTracking = async (waybill_number) => {

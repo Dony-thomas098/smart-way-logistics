@@ -219,8 +219,7 @@ export default function BookingWizard({
         }
       } else {
         if (isOffline) {
-          const offlineId = `off_${Date.now()}`;
-          enqueueOfflineAction({
+          const queued = enqueueOfflineAction({
             url: '/waybills',
             method: 'POST',
             data: payload,
@@ -230,7 +229,7 @@ export default function BookingWizard({
           clearSavedDraft();
           setCreatedWaybill({
             ...payload,
-            id: offlineId,
+            id: queued.id,
             waybill_number: 'PENDING-OFFLINE',
             isOffline: true,
           });
@@ -247,7 +246,7 @@ export default function BookingWizard({
       const isNetworkError = !err.response || err.code === 'ERR_NETWORK' || (typeof navigator !== 'undefined' && !navigator.onLine);
       if (isNetworkError && mode === 'create') {
         const payload = buildBookingPayload(form);
-        enqueueOfflineAction({
+        const queued = enqueueOfflineAction({
           url: '/waybills',
           method: 'POST',
           data: payload,
@@ -257,7 +256,7 @@ export default function BookingWizard({
         clearSavedDraft();
         setCreatedWaybill({
           ...payload,
-          id: `off_${Date.now()}`,
+          id: queued.id,
           waybill_number: 'PENDING-OFFLINE',
           isOffline: true,
         });

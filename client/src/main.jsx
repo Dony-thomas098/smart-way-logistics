@@ -9,12 +9,12 @@ if (typeof window !== 'undefined') {
     e.preventDefault();
   });
 
-  // Automatically unregister any stale/legacy Service Workers to ensure fetch requests do not get trapped
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.getRegistrations().then((registrations) => {
-      for (const registration of registrations) {
-        registration.unregister();
-      }
+  // Register Service Worker for offline capability
+  if ('serviceWorker' in navigator && process.env.NODE_ENV !== 'test') {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch((err) => {
+        console.warn('SW registration failed:', err);
+      });
     });
   }
 }

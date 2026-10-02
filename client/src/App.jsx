@@ -14,6 +14,11 @@ function safeLazy(importFn) {
       window.sessionStorage.removeItem('swl_chunk_reload');
       return module;
     } catch (error) {
+      // Do not attempt window.location.reload() when offline as it causes Chrome native "No internet" screen
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        throw error;
+      }
+
       const errorStr = String(error?.message || error);
       const isChunkError =
         error?.name === 'TypeError' ||
@@ -47,22 +52,6 @@ const SalariesPage         = safeLazy(() => import('./pages/SalariesPage'));
 const UserManagementPage   = safeLazy(() => import('./pages/UserManagementPage'));
 const MoreMenuPage         = safeLazy(() => import('./pages/MoreMenuPage'));
 
-// Background preload primary tabs on idle so switching tabs has zero network lag
-if (typeof window !== 'undefined') {
-  const preloadTabs = () => {
-    import('./pages/DashboardPage');
-    import('./pages/ShipmentsPage');
-    import('./pages/TripsPage');
-    import('./pages/PaymentsLedgerPage');
-    import('./pages/MoreMenuPage');
-  };
-  if ('requestIdleCallback' in window) {
-    window.requestIdleCallback(preloadTabs, { timeout: 2000 });
-  } else {
-    setTimeout(preloadTabs, 1000);
-  }
-}
-
 // Sub-pages & Deep-links
 const StaffDetailsPage     = safeLazy(() => import('./pages/StaffDetailsPage'));
 const WaybillDetailsPage   = safeLazy(() => import('./pages/WaybillDetailsPage'));
@@ -70,6 +59,30 @@ const EditBookingPage      = safeLazy(() => import('./pages/EditBookingPage'));
 const CompaniesPage        = safeLazy(() => import('./pages/CompaniesPage'));
 const CompanyStatementPage = safeLazy(() => import('./pages/CompanyStatementPage'));
 const DailyLogsPage        = safeLazy(() => import('./pages/DailyLogsPage'));
+
+// Background preload all routes on idle so navigation works seamlessly offline
+if (typeof window !== 'undefined') {
+  const preloadRoutes = () => {
+    import('./pages/DashboardPage');
+    import('./pages/ShipmentsPage');
+    import('./pages/WaybillDetailsPage');
+    import('./pages/EditBookingPage');
+    import('./pages/TripsPage');
+    import('./pages/TripBuilderPage');
+    import('./pages/FleetStaffPage');
+    import('./pages/StaffDetailsPage');
+    import('./pages/PaymentsLedgerPage');
+    import('./pages/CompaniesPage');
+    import('./pages/CompanyStatementPage');
+    import('./pages/ReportsPage');
+    import('./pages/MoreMenuPage');
+  };
+  if ('requestIdleCallback' in window) {
+    window.requestIdleCallback(preloadRoutes, { timeout: 2000 });
+  } else {
+    setTimeout(preloadRoutes, 1000);
+  }
+}
 
 const PageLoader = () => (
   <div className="flex justify-center items-center min-h-[60vh]">
