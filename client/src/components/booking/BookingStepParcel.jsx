@@ -142,6 +142,7 @@ export default function BookingStepParcel({ form, onChange, errors = {} }) {
               step="0.01"
               name="weight"
               value={form.weight || ''}
+              onWheel={(e) => e.currentTarget.blur()}
               onChange={(e) => onChange('weight', e.target.value)}
               placeholder="e.g. 25.5"
               className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-4 py-2.5 text-sm text-[#EEF2F7] font-mono placeholder-[#5C6B87] focus:outline-none focus:border-[#22D3EE]/50 transition-all"
@@ -154,6 +155,7 @@ export default function BookingStepParcel({ form, onChange, errors = {} }) {
               step="0.01"
               name="volume"
               value={form.volume || ''}
+              onWheel={(e) => e.currentTarget.blur()}
               onChange={(e) => onChange('volume', e.target.value)}
               placeholder="e.g. 12"
               className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-4 py-2.5 text-sm text-[#EEF2F7] font-mono placeholder-[#5C6B87] focus:outline-none focus:border-[#22D3EE]/50 transition-all"
@@ -250,6 +252,7 @@ export default function BookingStepParcel({ form, onChange, errors = {} }) {
               min="0"
               name="freight"
               value={form.freight !== undefined ? form.freight : ''}
+              onWheel={(e) => e.currentTarget.blur()}
               onChange={(e) => onChange('freight', e.target.value)}
               placeholder="0.00"
               className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-4 py-2.5 text-sm text-[#EEF2F7] font-mono focus:outline-none focus:border-[#22D3EE]/50 transition-all"
@@ -263,6 +266,7 @@ export default function BookingStepParcel({ form, onChange, errors = {} }) {
               min="0"
               name="handling_charges"
               value={form.handling_charges || '0'}
+              onWheel={(e) => e.currentTarget.blur()}
               onChange={(e) => onChange('handling_charges', e.target.value)}
               placeholder="0.00"
               className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-4 py-2.5 text-sm text-[#EEF2F7] font-mono focus:outline-none focus:border-[#22D3EE]/50 transition-all"
@@ -278,6 +282,7 @@ export default function BookingStepParcel({ form, onChange, errors = {} }) {
               step="0.01"
               name="sgst"
               value={form.sgst || '0'}
+              onWheel={(e) => e.currentTarget.blur()}
               onChange={(e) => onChange('sgst', e.target.value)}
               className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-3 py-2 text-xs text-[#EEF2F7] font-mono focus:outline-none focus:border-[#22D3EE]/50"
             />
@@ -288,6 +293,7 @@ export default function BookingStepParcel({ form, onChange, errors = {} }) {
               step="0.01"
               name="cgst"
               value={form.cgst || '0'}
+              onWheel={(e) => e.currentTarget.blur()}
               onChange={(e) => onChange('cgst', e.target.value)}
               className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-3 py-2 text-xs text-[#EEF2F7] font-mono focus:outline-none focus:border-[#22D3EE]/50"
             />
@@ -298,6 +304,7 @@ export default function BookingStepParcel({ form, onChange, errors = {} }) {
               step="0.01"
               name="igst"
               value={form.igst || '0'}
+              onWheel={(e) => e.currentTarget.blur()}
               onChange={(e) => onChange('igst', e.target.value)}
               className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-3 py-2 text-xs text-[#EEF2F7] font-mono focus:outline-none focus:border-[#22D3EE]/50"
             />

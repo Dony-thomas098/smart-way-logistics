@@ -14,11 +14,13 @@ import {
   ShieldCheck,
   Calendar,
   Layers,
+  ChevronLeft,
   ChevronRight,
   Sparkles,
   Info,
   DollarSign
 } from 'lucide-react';
+
 import { getDuplicateWaybills, deleteWaybill } from '../api/waybillsApi';
 
 const INR = (amount) => '₹' + Number(amount || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
@@ -149,19 +151,36 @@ export default function DuplicatesReviewPage() {
 
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-[#1E2A42] pb-6">
-        <div>
-          <div className="flex items-center gap-2.5 mb-1">
-            <span className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400">
-              <Copy className="w-5 h-5" />
-            </span>
-            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-white flex items-center gap-3">
-              Duplicate Entries & Audit
-            </h1>
+        <div className="flex items-start gap-3.5">
+          <button
+            type="button"
+            onClick={() => {
+              if (window.history.length > 1) {
+                navigate(-1);
+              } else {
+                navigate('/shipments');
+              }
+            }}
+            className="w-10 h-10 rounded-xl bg-[#0F1626] border border-[#1E2A42] flex items-center justify-center text-[#8A99B3] hover:text-white hover:border-[#22D3EE]/40 transition-colors shadow-sm active:scale-95 cursor-pointer shrink-0 mt-0.5"
+            aria-label="Back"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <div>
+            <div className="flex items-center gap-2.5 mb-1">
+              <span className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400">
+                <Copy className="w-5 h-5" />
+              </span>
+              <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-white flex items-center gap-3">
+                Duplicate Entries & Audit
+              </h1>
+            </div>
+            <p className="text-sm text-[#8A99B3]">
+              Automatic detection for duplicate customer invoices, identical same-day bookings, and potential cash double-counts.
+            </p>
           </div>
-          <p className="text-sm text-[#8A99B3]">
-            Automatic detection for duplicate customer invoices, identical same-day bookings, and potential cash double-counts.
-          </p>
         </div>
+
 
         <div className="flex items-center gap-3">
           <button

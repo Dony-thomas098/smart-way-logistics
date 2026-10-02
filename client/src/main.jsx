@@ -9,6 +9,16 @@ if (typeof window !== 'undefined') {
     e.preventDefault();
   });
 
+  // Prevent accidental number increment/decrement when scrolling over focused number inputs on desktop
+  window.addEventListener('wheel', (e) => {
+    if (document.activeElement && document.activeElement.type === 'number') {
+      document.activeElement.blur();
+    }
+    if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'number') {
+      e.target.blur();
+    }
+  }, { capture: true, passive: true });
+
   // In development, unregister SW & clear CacheStorage so changes reflect instantly
   if (import.meta.env.DEV) {
     if ('serviceWorker' in navigator) {

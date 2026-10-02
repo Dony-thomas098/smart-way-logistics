@@ -18,7 +18,8 @@ import {
 import { AreaChart, Area, Tooltip, ResponsiveContainer } from 'recharts';
 import { getReportsSummary, getCompanyBillingReport } from '../api/reportsApi';
 import { getCompanies } from '../api/companiesApi';
-import { getWaybills } from '../api/waybillsApi';
+import { getWaybills, getDuplicateWaybills } from '../api/waybillsApi';
+
 
 const INR = (amount) => '₹' + Number(amount || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 
@@ -32,6 +33,7 @@ export default function ReportsPage() {
   const [companies, setCompanies] = useState([]);
   const [allWaybills, setAllWaybills] = useState([]);
   const [selectedAudit, setSelectedAudit] = useState(null);
+  const [duplicateCount, setDuplicateCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -39,7 +41,7 @@ export default function ReportsPage() {
     async function loadData() {
       try {
         setLoading(true);
-        const [summaryRes, billingRes, companiesRes, waybillsRes] = await Promise.all([
+        const [summaryRes, billingRes, companiesRes, waybillsRes, dupRes] = await Promise.all([
           getReportsSummary().catch(err => {
             console.error('Failed to load summary:', err);
             return null;
@@ -58,8 +60,14 @@ export default function ReportsPage() {
           getWaybills().catch(err => {
             console.error('Failed to load waybills:', err);
             return [];
-          })
+          }),
+          getDuplicateWaybills().catch(() => null)
         ]);
+
+        if (dupRes?.stats?.totalClusters) {
+          setDuplicateCount(dupRes.stats.totalClusters);
+        }
+
 
         if (summaryRes && summaryRes.stats) {
           setData(summaryRes);
@@ -262,12 +270,22 @@ export default function ReportsPage() {
             <button
               type="button"
               onClick={() => navigate('/duplicates')}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 hover:bg-amber-500/25 text-xs font-semibold transition-all cursor-pointer shadow-sm"
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer shadow-sm active:scale-95 ${
+                duplicateCount > 0
+                  ? 'bg-amber-500/20 border border-amber-500/40 text-amber-300 hover:bg-amber-500/30 shadow-[0_0_12px_rgba(245,158,11,0.2)]'
+                  : 'bg-amber-500/15 border border-amber-500/30 text-amber-300 hover:bg-amber-500/25'
+              }`}
             >
               <Copy className="w-3.5 h-3.5 text-amber-400" />
               <span>Duplicate Audit</span>
+              {duplicateCount > 0 && (
+                <span className="px-1.5 py-0.2 text-[10px] font-extrabold bg-amber-500 text-slate-950 rounded-full shadow-sm animate-pulse">
+                  {duplicateCount}
+                </span>
+              )}
             </button>
           </div>
+
         </div>
 
 

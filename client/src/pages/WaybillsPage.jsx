@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
-import { getWaybills } from '../api/waybillsApi';
+import { getWaybills, getDuplicateWaybills } from '../api/waybillsApi';
+
 import { useAuth } from '../context/AuthContext';
 import { hasRole } from '../utils/rbac';
 import {
@@ -89,8 +90,21 @@ export default function WaybillsPage({ embedded = false }) {
   const [sortDirection, setSortDirection] = useState('desc'); // 'asc' | 'desc'
 
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [duplicateCount, setDuplicateCount] = useState(0);
+
+  // Check for duplicate clusters in background for the notification badge
+  useEffect(() => {
+    getDuplicateWaybills()
+      .then((res) => {
+        if (res?.stats?.totalClusters) {
+          setDuplicateCount(res.stats.totalClusters);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Reset pagination when filters change
+
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
   }, [search, searchMode, status, startDate, endDate, ewayMissing, missingInvoice, dateRangePreset, sortColumn, sortDirection]);
@@ -405,12 +419,22 @@ export default function WaybillsPage({ embedded = false }) {
                 <button
                   type="button"
                   onClick={() => navigate('/duplicates')}
-                  className="flex items-center gap-1.5 px-3 py-2 bg-amber-500/10 border border-amber-500/20 text-amber-300 hover:bg-amber-500/20 text-xs font-semibold rounded-xl transition-all cursor-pointer"
+                  className={`relative flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer shadow-sm active:scale-95 ${
+                    duplicateCount > 0
+                      ? 'bg-amber-500/20 border border-amber-500/40 text-amber-300 hover:bg-amber-500/30 shadow-[0_0_12px_rgba(245,158,11,0.2)]'
+                      : 'bg-[#141B2E] border border-[#1E2A42] text-[#8A99B3] hover:text-white hover:border-amber-500/30'
+                  }`}
                   title="Scan for duplicate waybills and invoice clashes"
                 >
                   <Copy className="w-3.5 h-3.5 text-amber-400" />
-                  <span className="hidden md:inline">Duplicates</span>
+                  <span>Duplicates</span>
+                  {duplicateCount > 0 && (
+                    <span className="ml-0.5 px-1.5 py-0.2 text-[10px] font-extrabold bg-amber-500 text-slate-950 rounded-full shadow-sm animate-pulse">
+                      {duplicateCount}
+                    </span>
+                  )}
                 </button>
+
                 <ViewToggle view={view} onChange={handleViewChange} />
                 {canBook && (
                   <button
