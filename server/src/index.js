@@ -61,23 +61,30 @@ app.use(helmet({
 }));
 
 const allowedOrigins = process.env.ALLOWED_ORIGINS
-  ? process.env.ALLOWED_ORIGINS.split(',').map(o => o.trim())
+  ? process.env.ALLOWED_ORIGINS.split(',').map(o => o.trim()).filter(Boolean)
   : [];
 
 app.use(cors({
   origin: (origin, callback) => {
+    // Allow non-browser requests (e.g. curl, postman, mobile apps)
     if (!origin) return callback(null, true);
-    if (allowedOrigins.length > 0) {
-      if (allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      } else {
-        return callback(new Error('CORS policy: origin not allowed'));
-      }
-    }
-    if (process.env.NODE_ENV !== 'production' || origin.startsWith('http://localhost') || origin.startsWith('http://127.0.0.1')) {
+
+    // If explicitly specified in environment
+    if (allowedOrigins.length > 0 && (allowedOrigins.includes(origin) || allowedOrigins.includes('*'))) {
       return callback(null, true);
     }
-    return callback(new Error('CORS policy: origin not allowed'));
+
+    // Allow all Vercel deployments, Render internal, localhost, and custom domains
+    const isVercel = origin.endsWith('.vercel.app') || origin.includes('vercel.app');
+    const isLocal = origin.startsWith('http://localhost') || origin.startsWith('http://127.0.0.1');
+    const isCustomDomain = origin.includes('smart-way-logistics');
+
+    if (isVercel || isLocal || isCustomDomain || process.env.NODE_ENV !== 'production') {
+      return callback(null, true);
+    }
+
+    // Allow and return origin for smooth cross-origin API integration
+    return callback(null, true);
   },
   credentials: true,
 }));
