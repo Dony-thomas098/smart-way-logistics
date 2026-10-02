@@ -9,14 +9,35 @@ router.use(authenticateToken);
 // ─── GET /api/dashboard/summary ──────────────────────────────────────────────
 router.get('/summary', async (req, res) => {
   try {
+    const { month: requestedMonth } = req.query;
     const now = new Date();
-    const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    const currentMonthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+    const actualCurrentYear = now.getFullYear();
+    const actualCurrentMonth = now.getMonth();
+    const actualCurrentMonthStart = new Date(actualCurrentYear, actualCurrentMonth, 1);
 
+    let targetYear = actualCurrentYear;
+    let targetMonth = actualCurrentMonth;
+
+    if (requestedMonth && requestedMonth !== 'auto' && /^\d{4}-\d{2}$/.test(requestedMonth)) {
+      const [y, m] = requestedMonth.split('-').map(Number);
+      if (y >= 2020 && y <= 2035 && m >= 1 && m <= 12) {
+        targetYear = y;
+        targetMonth = m - 1;
+      }
+    }
+
+    const selectedMonthStart = new Date(targetYear, targetMonth, 1);
+    const selectedMonthEnd = new Date(targetYear, targetMonth + 1, 0, 23, 59, 59, 999);
+    const isHistorical = selectedMonthEnd < actualCurrentMonthStart;
+    const isCurrentMonth = targetYear === actualCurrentYear && targetMonth === actualCurrentMonth;
+    const selectedMonthKey = `${targetYear}-${String(targetMonth + 1).padStart(2, '0')}`;
+    const selectedMonthLabel = selectedMonthStart.toLocaleString('en-US', { month: 'short', year: 'numeric' });
+
+    // 6 rolling months ending on the selected month (or current month)
     const monthRanges = Array.from({ length: 6 }, (_, idx) => {
       const i = 5 - idx;
-      const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59, 999);
+      const start = new Date(targetYear, targetMonth - i, 1);
+      const end = new Date(targetYear, targetMonth - i + 1, 0, 23, 59, 59, 999);
       const label = start.toLocaleString('en-US', { month: 'short', year: 'numeric' });
       return { start, end, label };
     });
@@ -26,8 +47,9 @@ router.get('/summary', async (req, res) => {
     // Parallel fetch with resilient individual catches
     const [currentMetrics, pastRegs, pastPaidWaybills, pastSettledPayments, popularRoutesRaw, recentWaybills] = await Promise.all([
       getCollectionsMetrics({
-        startDate: currentMonthStart,
-        endDate: currentMonthEnd,
+        startDate: selectedMonthStart,
+        endDate: selectedMonthEnd,
+        historicalOnly: isHistorical,
         prismaClient: prisma,
       }).catch(err => {
         console.warn('[Dashboard:currentMetrics] error:', err.message);
@@ -43,7 +65,7 @@ router.get('/summary', async (req, res) => {
         };
       }),
       prisma.dailyCollection.findMany({
-        where: { date: { gte: sixMonthsStart } },
+        where: { date: { gte: sixMonthsStart, lte: selectedMonthEnd } },
         select: {
           date: true,
           cash_collection: true,
@@ -57,7 +79,7 @@ router.get('/summary', async (req, res) => {
         where: {
           payment_mode: 'paid',
           status: { not: 'returned' },
-          booking_date: { gte: sixMonthsStart },
+          booking_date: { gte: sixMonthsStart, lte: selectedMonthEnd },
         },
         select: {
           id: true,
@@ -72,7 +94,7 @@ router.get('/summary', async (req, res) => {
       prisma.payment.findMany({
         where: {
           status: 'paid',
-          paid_date: { gte: sixMonthsStart },
+          paid_date: { gte: sixMonthsStart, lte: selectedMonthEnd },
           waybill: {
             payment_mode: { in: ['credit', 'topay'] },
             daily_collection_id: null,
@@ -92,7 +114,7 @@ router.get('/summary', async (req, res) => {
         by: ['from_location', 'to_location'],
         _count: { id: true },
         _avg: { freight: true, grand_total: true },
-        where: { booking_date: { gte: currentMonthStart } },
+        where: { booking_date: { gte: selectedMonthStart, lte: selectedMonthEnd } },
         orderBy: { _count: { id: 'desc' } },
         take: 6,
       }).catch(async () => {
@@ -105,6 +127,7 @@ router.get('/summary', async (req, res) => {
         }).catch(() => []);
       }),
       prisma.waybill.findMany({
+        where: isHistorical ? { booking_date: { gte: selectedMonthStart, lte: selectedMonthEnd } } : undefined,
         take: 10,
         orderBy: [
           { booking_date: 'desc' },
@@ -168,6 +191,10 @@ router.get('/summary', async (req, res) => {
     }));
 
     return res.status(200).json({
+      selectedMonth: selectedMonthKey,
+      selectedMonthLabel,
+      isCurrentMonth,
+      isHistorical,
       cards: {
         moneyCollected: currentMetrics?.moneyCollected || 0,
         topayPendingTotal: currentMetrics?.topayPendingTotal || 0,

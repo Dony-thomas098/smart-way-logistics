@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { hasRole } from '../utils/rbac';
 import { getDashboardSummary } from '../api/dashboardApi';
 import { getWaybills } from '../api/waybillsApi';
-import { Plus, AlertCircle, Search, SlidersHorizontal, X } from 'lucide-react';
+import { Plus, AlertCircle, Search, SlidersHorizontal, X, Calendar, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { AreaChart, Area, Tooltip, ResponsiveContainer } from 'recharts';
 import PageHeader from '../components/ui/PageHeader';
 import Card from '../components/ui/Card';
@@ -16,6 +16,10 @@ import PopularRoutesRail from '../components/dashboard/PopularRoutesRail';
 import RecentShipmentsList from '../components/dashboard/RecentShipmentsList';
 import { formatINR } from '../utils/formatters';
 
+function formatMonthKey(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
 export default function DashboardPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -24,6 +28,30 @@ export default function DashboardPage() {
   const [recentWaybills, setRecentWaybills] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  // Month navigation state
+  const now = useMemo(() => new Date(), []);
+  const currentMonthKey = useMemo(() => formatMonthKey(now), [now]);
+  const [selectedMonth, setSelectedMonth] = useState(currentMonthKey);
+
+  // Last 12 months selectable
+  const availableMonths = useMemo(() => {
+    return Array.from({ length: 12 }, (_, i) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = formatMonthKey(d);
+      const label = d.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+      return {
+        key,
+        label: i === 0 ? `${label} (Current)` : label,
+        shortLabel: d.toLocaleString('en-US', { month: 'short', year: 'numeric' }),
+        isCurrent: i === 0,
+      };
+    });
+  }, [now]);
+
+  const selectedMonthIndex = availableMonths.findIndex(m => m.key === selectedMonth);
+  const selectedMonthOption = availableMonths[selectedMonthIndex] || availableMonths[0];
+  const isCurrentMonthSelected = selectedMonth === currentMonthKey;
 
   // Search and Filter states
   const [searchQuery, setSearchQuery] = useState('');
@@ -37,11 +65,12 @@ export default function DashboardPage() {
 
   const canBook = hasRole(user, 'admin', 'staff');
 
-  async function loadData() {
+  async function loadData(monthToLoad) {
     setLoading(true);
     setError(null);
     try {
-      const dashResult = await getDashboardSummary();
+      const monthKey = monthToLoad || selectedMonth;
+      const dashResult = await getDashboardSummary(monthKey);
       setData(dashResult);
       let waybillsList = Array.isArray(dashResult?.recentWaybills) ? dashResult.recentWaybills : [];
 
@@ -64,8 +93,34 @@ export default function DashboardPage() {
   }
 
   useEffect(() => {
-    loadData();
+    loadData(selectedMonth);
   }, []);
+
+  const handlePrevMonth = () => {
+    if (selectedMonthIndex < availableMonths.length - 1) {
+      const prevKey = availableMonths[selectedMonthIndex + 1].key;
+      setSelectedMonth(prevKey);
+      loadData(prevKey);
+    }
+  };
+
+  const handleNextMonth = () => {
+    if (selectedMonthIndex > 0) {
+      const nextKey = availableMonths[selectedMonthIndex - 1].key;
+      setSelectedMonth(nextKey);
+      loadData(nextKey);
+    }
+  };
+
+  const handleSelectMonth = (monthKey) => {
+    setSelectedMonth(monthKey);
+    loadData(monthKey);
+  };
+
+  const handleResetToCurrent = () => {
+    setSelectedMonth(currentMonthKey);
+    loadData(currentMonthKey);
+  };
 
   const openFilterModal = () => {
     setTempStatus(filterStatus);
@@ -301,6 +356,80 @@ export default function DashboardPage() {
       {/* Main Dashboard Content */}
       {!loading && (data || recentWaybills.length > 0) && (
         <div className="space-y-6">
+          {/* 0. Accounting Period & Month Selector Bar */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#141B2E] border border-[#1E2A42] rounded-2xl p-3 shadow-sm">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-[#22D3EE]/10 border border-[#22D3EE]/20 flex items-center justify-center text-[#22D3EE] shrink-0">
+                <Calendar className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] uppercase font-bold text-[#5C6B87] tracking-wider">
+                    Accounting Period
+                  </span>
+                  {!isCurrentMonthSelected && (
+                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                      Historical
+                    </span>
+                  )}
+                </div>
+                <span className="text-xs sm:text-sm font-bold text-[#EEF2F7]">
+                  {data?.selectedMonthLabel || selectedMonthOption?.shortLabel || 'Current Month'}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+              {/* Prev Month */}
+              <button
+                type="button"
+                onClick={handlePrevMonth}
+                disabled={selectedMonthIndex >= availableMonths.length - 1}
+                className="p-2 rounded-xl bg-[#0F1626] border border-[#1E2A42] hover:border-[#22D3EE]/40 text-[#8A99B3] hover:text-[#EEF2F7] disabled:opacity-30 disabled:hover:border-[#1E2A42] transition-colors cursor-pointer"
+                title="Previous Month"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+
+              {/* Month Dropdown */}
+              <select
+                value={selectedMonth}
+                onChange={(e) => handleSelectMonth(e.target.value)}
+                className="bg-[#0F1626] border border-[#1E2A42] hover:border-[#22D3EE]/40 rounded-xl px-3 py-2 text-xs font-semibold text-[#EEF2F7] focus:outline-none focus:border-[#22D3EE] transition-colors cursor-pointer"
+              >
+                {availableMonths.map((m) => (
+                  <option key={m.key} value={m.key}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+
+              {/* Next Month */}
+              <button
+                type="button"
+                onClick={handleNextMonth}
+                disabled={selectedMonthIndex <= 0}
+                className="p-2 rounded-xl bg-[#0F1626] border border-[#1E2A42] hover:border-[#22D3EE]/40 text-[#8A99B3] hover:text-[#EEF2F7] disabled:opacity-30 disabled:hover:border-[#1E2A42] transition-colors cursor-pointer"
+                title="Next Month"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+
+              {/* Reset to Today button if historical */}
+              {!isCurrentMonthSelected && (
+                <button
+                  type="button"
+                  onClick={handleResetToCurrent}
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#22D3EE]/10 hover:bg-[#22D3EE]/20 border border-[#22D3EE]/30 text-[#22D3EE] text-xs font-bold transition-all cursor-pointer"
+                  title="Jump to Current Month"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Current</span>
+                </button>
+              )}
+            </div>
+          </div>
+
           {/* 1. KPI Rail (Horizontal snap-scroll on mobile, 4-grid on md+) */}
           <div className="flex md:grid md:grid-cols-4 gap-3 overflow-x-auto md:overflow-visible hide-scrollbar scroll-smooth snap-x pb-1 md:pb-0">
             {/* Money Collected */}
@@ -308,7 +437,7 @@ export default function DashboardPage() {
               <KpiCard
                 label="Money Collected"
                 value={liveMetrics.moneyCollected}
-                subtext="This Month"
+                subtext={isCurrentMonthSelected ? 'This Month' : data?.selectedMonthLabel || 'Selected Month'}
                 color="emerald"
                 onClick={() => navigate('/payments?tab=inflow')}
               />
