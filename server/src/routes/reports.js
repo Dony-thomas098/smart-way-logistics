@@ -13,53 +13,64 @@ const INR = (val) => Number(val || 0).toLocaleString('en-IN', { style: 'currency
 // Helper: Format Date
 const formatDate = (d) => d ? new Date(d).toLocaleDateString('en-IN') : '';
 
-// Helper: Render HTML to PDF and stream
-async function streamPdfResponse(res, title, htmlContent, filename) {
-  try {
-    const fullHtml = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="utf-8">
-        <title>${title}</title>
-        <style>
-          body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #1e293b; margin: 0; padding: 20px; font-size: 12px; }
-          .header { display: flex; justify-content: space-between; border-b: 2px solid #f97316; padding-bottom: 10px; margin-bottom: 20px; }
-          .logo-area { font-weight: bold; font-size: 18px; color: #f97316; }
-          .title-area { text-align: right; }
-          .report-title { font-size: 16px; font-weight: bold; margin: 0; }
-          .report-meta { color: #64748b; font-size: 10px; margin-top: 5px; }
-          .summary-grid { display: flex; gap: 15px; margin-bottom: 25px; }
-          .summary-card { flex: 1; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #f8fafc; }
-          .summary-label { font-size: 9px; text-transform: uppercase; color: #64748b; font-weight: bold; }
-          .summary-val { font-size: 16px; font-weight: bold; margin-top: 4px; color: #0f172a; }
-          table { width: 100%; border-collapse: collapse; margin-top: 15px; }
-          th { background: #f1f5f9; text-align: left; padding: 8px 10px; font-weight: bold; border-bottom: 1px solid #cbd5e1; font-size: 10px; text-transform: uppercase; }
-          td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11px; }
-          tr:nth-child(even) td { background: #fafafa; }
-          .text-right { text-align: right; }
-          .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 9px; font-weight: bold; background: #e2e8f0; color: #475569; text-transform: uppercase; }
-          .badge-paid { background: #dcfce7; color: #15803d; }
-          .badge-pending { background: #fef9c3; color: #a16207; }
-          .badge-credit { background: #fee2e2; color: #b91c1c; }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <div class="logo-area">
-            Smart Way Logistics
-            <div style="font-size: 10px; font-weight: normal; color: #64748b; margin-top: 2px;">Reliable Transport Solutions</div>
-          </div>
-          <div class="title-area">
-            <h1 class="report-title">${title}</h1>
-            <div class="report-meta">Generated on ${formatDate(new Date())}</div>
-          </div>
+// Helper: Render HTML to PDF and stream, with printable HTML fallback
+async function streamPdfResponse(res, title, htmlContent, filename, format = 'pdf') {
+  const fullHtml = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <title>${title}</title>
+      <style>
+        body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #1e293b; margin: 0; padding: 20px; font-size: 12px; }
+        .header { display: flex; justify-content: space-between; border-bottom: 2px solid #f97316; padding-bottom: 10px; margin-bottom: 20px; }
+        .logo-area { font-weight: bold; font-size: 18px; color: #f97316; }
+        .title-area { text-align: right; }
+        .report-title { font-size: 16px; font-weight: bold; margin: 0; }
+        .report-meta { color: #64748b; font-size: 10px; margin-top: 5px; }
+        .summary-grid { display: flex; gap: 15px; margin-bottom: 25px; }
+        .summary-card { flex: 1; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #f8fafc; }
+        .summary-label { font-size: 9px; text-transform: uppercase; color: #64748b; font-weight: bold; }
+        .summary-val { font-size: 16px; font-weight: bold; margin-top: 4px; color: #0f172a; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th { background: #f1f5f9; text-align: left; padding: 8px 10px; font-weight: bold; border-bottom: 1px solid #cbd5e1; font-size: 10px; text-transform: uppercase; }
+        td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 11px; }
+        tr:nth-child(even) td { background: #fafafa; }
+        .text-right { text-align: right; }
+        .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 9px; font-weight: bold; background: #e2e8f0; color: #475569; text-transform: uppercase; }
+        .badge-paid { background: #dcfce7; color: #15803d; }
+        .badge-pending { background: #fef9c3; color: #a16207; }
+        .badge-credit { background: #fee2e2; color: #b91c1c; }
+        @media print {
+          body { padding: 0; }
+          .summary-card { break-inside: avoid; }
+          tr { break-inside: avoid; }
+        }
+      </style>
+    </head>
+    <body>
+      <div class="header">
+        <div class="logo-area">
+          Smart Way Logistics
+          <div style="font-size: 10px; font-weight: normal; color: #64748b; margin-top: 2px;">Reliable Transport Solutions</div>
         </div>
-        ${htmlContent}
-      </body>
-      </html>
-    `;
+        <div class="title-area">
+          <h1 class="report-title">${title}</h1>
+          <div class="report-meta">Generated on ${formatDate(new Date())}</div>
+        </div>
+      </div>
+      ${htmlContent}
+    </body>
+    </html>
+  `;
 
+  if (format === 'html') {
+    const printHtml = fullHtml.replace('</body>', '<script>window.onload = function() { window.print(); };</script></body>');
+    res.setHeader('Content-Type', 'text/html');
+    return res.send(printHtml);
+  }
+
+  try {
     const browser = await puppeteer.launch({
       headless: true,
       args: ['--no-sandbox', '--disable-setuid-sandbox']
@@ -79,8 +90,10 @@ async function streamPdfResponse(res, title, htmlContent, filename) {
     });
     return res.send(pdfBuffer);
   } catch (err) {
-    console.error('PDF generation error:', err);
-    return res.status(500).json({ error: 'Failed to generate PDF' });
+    console.warn('[reports:pdf] Puppeteer unavailable, falling back to printable HTML:', err.message);
+    const printHtml = fullHtml.replace('</body>', '<script>window.onload = function() { window.print(); };</script></body>');
+    res.setHeader('Content-Type', 'text/html');
+    return res.send(printHtml);
   }
 }
 

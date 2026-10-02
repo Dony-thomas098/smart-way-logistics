@@ -229,7 +229,7 @@ router.post('/', requireRole('admin', 'staff'), [
       }
 
       return created;
-    });
+    }, { maxWait: 15000, timeout: 30000 });
 
     await logActivity(req, 'daily_collection', 'CREATE', record.id, `Created daily collection log for route ${record.route} on ${logDate.toLocaleDateString('en-IN')}`);
 
@@ -292,7 +292,7 @@ router.put('/:id', requireRole('admin', 'staff'), [
           waybills: { include: { payment: true } }
         }
       });
-    });
+    }, { maxWait: 15000, timeout: 30000 });
 
     await logActivity(req, 'daily_collection', 'UPDATE', record.id, `Updated daily collection log for route ${record.route}`);
 

@@ -115,7 +115,6 @@ app.use('/api/daily-collections', dailyCollectionsRoutes);
 app.use('/api/dashboard',  dashboardRoutes);
 app.use('/api/reports',    reportsRoutes);
 app.use('/api/payments',   paymentsRoutes);
-app.use('/api',            paymentsRoutes);
 app.use('/api/users',      requireRole('admin'), usersRoutes);
 app.use('/api/trips',      tripsRoutes);
 app.use('/api/activity-logs', require('./routes/activityLogs'));

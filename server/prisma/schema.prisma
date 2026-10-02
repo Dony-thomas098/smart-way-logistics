@@ -286,9 +286,11 @@ model Waybill {
 
   @@index([booking_date])
   @@index([status])
+  @@index([payment_mode, status])
   @@index([sender_company_id])
   @@index([receiver_company_id])
   @@index([billed_company_id])
+  @@index([daily_collection_id])
   @@map("waybills")
 }
 
@@ -367,6 +369,7 @@ model DailyCollection {
 
   @@index([date])
   @@index([vehicle_id])
+  @@index([date, staff_id, vehicle_id])
   @@map("daily_collections")
 }
 

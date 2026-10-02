@@ -47,8 +47,12 @@ async function resequenceStops(tx, tripId) {
   const stops = await tx.stop.findMany({
     where: { trip_id: tripId },
     orderBy: { sequence: 'asc' },
-    select: { id: true }
+    select: { id: true, sequence: true }
   });
+  // If already cleanly sequential (1, 2, 3...), skip redundant updates
+  const isSequential = stops.every((s, idx) => s.sequence === idx + 1);
+  if (isSequential) return;
+
   // Phase 1: assign temporary high sequence numbers to avoid unique constraint collision
   for (let i = 0; i < stops.length; i++) {
     await tx.stop.update({ where: { id: stops[i].id }, data: { sequence: 10000 + i } });
@@ -120,7 +124,7 @@ async function syncTripWithDailyCollection(tx, tripId, userId = null) {
     }
   }
 
-  const total_collection = cash_collection + upi_collection + credit_collection;
+  const total_collection = Number((cash_collection + upi_collection).toFixed(2));
 
   // Find existing DailyCollection via waybill link or vehicle/staff/date
   let dc = null;
@@ -200,7 +204,7 @@ async function syncTripWithDailyCollection(tx, tripId, userId = null) {
         upi_collection,
         credit_collection,
         total_collection,
-        balance: total_collection - expensesSum,
+        balance: Number((total_collection - expensesSum).toFixed(2)),
         waybills: {
           set: waybills.map(w => ({ id: w.id }))
         }
@@ -224,17 +228,24 @@ async function syncTripWithDailyCollection(tx, tripId, userId = null) {
         data: { status: 'delivered' }
       });
 
-      await tx.payment.updateMany({
-        where: {
-          waybill_id: { in: Array.from(seenWbIds) },
-          status: 'pending'
-        },
-        data: {
-          status: 'paid',
-          paid_date: trip.trip_date,
-          payment_method: 'CASH'
-        }
-      });
+      // Settle ONLY pending TOPAY waybill payments collected upon delivery by driver
+      const topayPendingWbIds = waybills
+        .filter(wb => wb.payment_mode === 'topay' && wb.payment?.status === 'pending')
+        .map(wb => wb.id);
+
+      if (topayPendingWbIds.length > 0) {
+        await tx.payment.updateMany({
+          where: {
+            waybill_id: { in: topayPendingWbIds },
+            status: 'pending'
+          },
+          data: {
+            status: 'paid',
+            paid_date: trip.trip_date || new Date(),
+            payment_method: 'Cash'
+          }
+        });
+      }
 
       if (userId) {
         for (const wb of waybills) {
@@ -385,7 +396,7 @@ router.post('/assign', requireRole('admin', 'staff'), async (req, res) => {
           vehicle: { select: { vehicle_number: true } }
         }
       });
-    });
+    }, { maxWait: 15000, timeout: 30000 });
 
     await logActivity(req, 'daily_collection', 'CREATE', result.id,
       `Bulk-assigned ${waybill_ids.length} waybills to trip for ${result.staff?.name} / ${result.vehicle?.vehicle_number} on route ${result.route}`);
@@ -398,20 +409,6 @@ router.post('/assign', requireRole('admin', 'staff'), async (req, res) => {
 });
 
 // ─── New Trip Builder Endpoints ────────────────────────────────────────────────
-
-// GET /api/trips/badge-counts
-router.get('/badge-counts', requireRole('admin', 'staff'), async (req, res) => {
-  try {
-    const [unassigned, draftTrips] = await Promise.all([
-      prisma.waybill.count({ where: { daily_collection_id: null, stop_item: null } }),
-      prisma.trip.count({ where: { status: 'draft' } })
-    ]);
-    return res.json({ unassigned, draftTrips });
-  } catch (err) {
-    console.error('[trips:badge-counts]', err);
-    return res.status(500).json({ error: 'Failed to fetch badge counts' });
-  }
-});
 
 // GET /api/trips/districts (districts with unassigned waybills count)
 router.get('/districts', requireRole('admin', 'staff'), async (req, res) => {
@@ -596,7 +593,7 @@ router.put('/:id', requireRole('admin', 'staff'), async (req, res) => {
       });
       await syncTripWithDailyCollection(tx, req.params.id, req.user?.id);
       return tx.trip.findUnique({ where: { id: req.params.id }, include: TRIP_INCLUDE });
-    });
+    }, { maxWait: 15000, timeout: 30000 });
     return res.json({ trip });
   } catch (err) {
     console.error('[trips:update]', err);
@@ -605,7 +602,7 @@ router.put('/:id', requireRole('admin', 'staff'), async (req, res) => {
 });
 
 // DELETE /api/trips/:id
-router.delete('/:id', requireRole('admin'), async (req, res) => {
+router.delete('/:id', requireRole('admin', 'staff'), async (req, res) => {
   try {
     const trip = await prisma.trip.findUnique({
       where: { id: req.params.id },
@@ -709,7 +706,7 @@ router.post('/:id/add-waybill', requireRole('admin', 'staff'), async (req, res) 
       await resequenceStops(tx, req.params.id);
       await syncTripWithDailyCollection(tx, req.params.id, req.user?.id);
       return tx.trip.findUnique({ where: { id: req.params.id }, include: TRIP_INCLUDE });
-    });
+    }, { maxWait: 15000, timeout: 30000 });
 
     return res.json({ trip });
   } catch (err) {
@@ -744,7 +741,7 @@ router.put('/:id/stops/:stopId/reorder', requireRole('admin', 'staff'), async (r
       await tx.stop.update({ where: { id: stops[idx].id    }, data: { sequence: bSeq } });
 
       return tx.trip.findUnique({ where: { id: req.params.id }, include: TRIP_INCLUDE });
-    });
+    }, { maxWait: 15000, timeout: 30000 });
 
     return res.json({ trip });
   } catch (err) {
@@ -761,7 +758,7 @@ router.delete('/:id/stops/:stopId', requireRole('admin', 'staff'), async (req, r
       await resequenceStops(tx, req.params.id);
       await syncTripWithDailyCollection(tx, req.params.id, req.user?.id);
       return tx.trip.findUnique({ where: { id: req.params.id }, include: TRIP_INCLUDE });
-    });
+    }, { maxWait: 15000, timeout: 30000 });
     return res.json({ trip });
   } catch (err) {
     console.error('[trips:remove-stop]', err);

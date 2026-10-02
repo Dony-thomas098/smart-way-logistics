@@ -334,7 +334,7 @@ router.post('/', requireRole('admin', 'staff', 'accountant'), [
           billed_company: { select: { id: true, name: true } },
         },
       });
-    });
+    }, { maxWait: 15000, timeout: 30000 });
 
     await logActivity(req, 'waybill', 'CREATE', waybill.id, `Created waybill ${waybill.waybill_number} from ${waybill.from_location} to ${waybill.to_location}`);
     return res.status(201).json({ message: 'Waybill created', waybill: mapWaybillResponse(waybill) });
@@ -772,7 +772,7 @@ router.post('/:id/status', requireRole('admin', 'staff'), [
       }
 
       return { waybill, tracking };
-    });
+    }, { maxWait: 15000, timeout: 30000 });
 
     await logActivity(req, 'waybill', 'UPDATE', result.waybill.id, `Updated status of waybill ${result.waybill.waybill_number} to ${status.toUpperCase()}`);
 

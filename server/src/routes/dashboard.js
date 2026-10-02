@@ -23,11 +23,24 @@ router.get('/summary', async (req, res) => {
 
     const sixMonthsStart = monthRanges[0].start;
 
-    const [currentMetrics, pastRegs, pastPaidWaybills, pastSettledPayments] = await Promise.all([
+    // Parallel fetch with resilient individual catches
+    const [currentMetrics, pastRegs, pastPaidWaybills, pastSettledPayments, popularRoutesRaw, recentWaybills] = await Promise.all([
       getCollectionsMetrics({
         startDate: currentMonthStart,
         endDate: currentMonthEnd,
         prismaClient: prisma,
+      }).catch(err => {
+        console.warn('[Dashboard:currentMetrics] error:', err.message);
+        return {
+          moneyCollected: 0,
+          topayPendingTotal: 0,
+          topayPendingCount: 0,
+          creditOutstandingTotal: 0,
+          creditOutstandingCount: 0,
+          creditOverdueTotal: 0,
+          creditOverdueCount: 0,
+          paymentMix: { paid: 0, credit: 0, topay: 0, total: 0 },
+        };
       }),
       prisma.dailyCollection.findMany({
         where: { date: { gte: sixMonthsStart } },
@@ -36,6 +49,9 @@ router.get('/summary', async (req, res) => {
           cash_collection: true,
           upi_collection: true,
         },
+      }).catch(err => {
+        console.warn('[Dashboard:pastRegs] error:', err.message);
+        return [];
       }),
       prisma.waybill.findMany({
         where: {
@@ -49,6 +65,9 @@ router.get('/summary', async (req, res) => {
           booking_date: true,
           payment: { select: { paid_date: true } },
         },
+      }).catch(err => {
+        console.warn('[Dashboard:pastPaidWaybills] error:', err.message);
+        return [];
       }),
       prisma.payment.findMany({
         where: {
@@ -65,30 +84,45 @@ router.get('/summary', async (req, res) => {
           paid_date: true,
           waybill_id: true,
         },
+      }).catch(err => {
+        console.warn('[Dashboard:pastSettledPayments] error:', err.message);
+        return [];
       }),
-    ]);
-
-    let popularRoutesRaw = await prisma.waybill.groupBy({
-      by: ['from_location', 'to_location'],
-      _count: { id: true },
-      _avg: { freight: true, grand_total: true },
-      where: { booking_date: { gte: currentMonthStart } },
-      orderBy: { _count: { id: 'desc' } },
-      take: 6,
-    });
-
-    if (!popularRoutesRaw || popularRoutesRaw.length === 0) {
-      popularRoutesRaw = await prisma.waybill.groupBy({
+      prisma.waybill.groupBy({
         by: ['from_location', 'to_location'],
         _count: { id: true },
         _avg: { freight: true, grand_total: true },
+        where: { booking_date: { gte: currentMonthStart } },
         orderBy: { _count: { id: 'desc' } },
         take: 6,
-      });
-    }
+      }).catch(async () => {
+        return prisma.waybill.groupBy({
+          by: ['from_location', 'to_location'],
+          _count: { id: true },
+          _avg: { freight: true, grand_total: true },
+          orderBy: { _count: { id: 'desc' } },
+          take: 6,
+        }).catch(() => []);
+      }),
+      prisma.waybill.findMany({
+        take: 10,
+        orderBy: [
+          { booking_date: 'desc' },
+          { created_at: 'desc' }
+        ],
+        include: {
+          assigned_staff: { select: { id: true, name: true, phone: true } },
+          billed_company: { select: { id: true, name: true } },
+          payment: true,
+        }
+      }).catch(err => {
+        console.warn('[Dashboard:recentWaybills] error:', err.message);
+        return [];
+      }),
+    ]);
 
     const monthlyCollections = monthRanges.map((r) => {
-      const regTotal = pastRegs
+      const regTotal = (pastRegs || [])
         .filter((d) => {
           const dt = new Date(d.date);
           return dt >= r.start && dt <= r.end;
@@ -98,7 +132,7 @@ router.get('/summary', async (req, res) => {
       const seenWbIds = new Set();
       let directPaidTotal = 0;
 
-      pastPaidWaybills.forEach((w) => {
+      (pastPaidWaybills || []).forEach((w) => {
         const pDate = w.payment?.paid_date ? new Date(w.payment.paid_date) : new Date(w.booking_date);
         if (pDate >= r.start && pDate <= r.end) {
           seenWbIds.add(w.id);
@@ -106,7 +140,7 @@ router.get('/summary', async (req, res) => {
         }
       });
 
-      pastSettledPayments.forEach((p) => {
+      (pastSettledPayments || []).forEach((p) => {
         if (!seenWbIds.has(p.waybill_id)) {
           const pDate = new Date(p.paid_date);
           if (pDate >= r.start && pDate <= r.end) {
@@ -126,41 +160,27 @@ router.get('/summary', async (req, res) => {
       };
     });
 
-    const popularRoutes = popularRoutesRaw.map((row) => ({
-      from: row.from_location,
-      to: row.to_location,
+    const popularRoutes = (popularRoutesRaw || []).map((row) => ({
+      from: row.from_location || 'Unknown',
+      to: row.to_location || 'Unknown',
       waybills: row._count?.id || 0,
       avgFreight: Math.round(Number(row._avg?.freight || row._avg?.grand_total || 0)),
     }));
 
-    // Fetch 10 most recent waybills directly for the dashboard recent shipments component
-    const recentWaybills = await prisma.waybill.findMany({
-      take: 10,
-      orderBy: [
-        { booking_date: 'desc' },
-        { created_at: 'desc' }
-      ],
-      include: {
-        assigned_staff: { select: { id: true, name: true, phone: true } },
-        billed_company: { select: { id: true, name: true } },
-        payment: true,
-      }
-    });
-
     return res.status(200).json({
       cards: {
-        moneyCollected: currentMetrics.moneyCollected,
-        topayPendingTotal: currentMetrics.topayPendingTotal,
-        topayPendingCount: currentMetrics.topayPendingCount,
-        creditOutstandingTotal: currentMetrics.creditOutstandingTotal,
-        creditOutstandingCount: currentMetrics.creditOutstandingCount,
-        creditOverdueTotal: currentMetrics.creditOverdueTotal,
-        creditOverdueCount: currentMetrics.creditOverdueCount,
+        moneyCollected: currentMetrics?.moneyCollected || 0,
+        topayPendingTotal: currentMetrics?.topayPendingTotal || 0,
+        topayPendingCount: currentMetrics?.topayPendingCount || 0,
+        creditOutstandingTotal: currentMetrics?.creditOutstandingTotal || 0,
+        creditOutstandingCount: currentMetrics?.creditOutstandingCount || 0,
+        creditOverdueTotal: currentMetrics?.creditOverdueTotal || 0,
+        creditOverdueCount: currentMetrics?.creditOverdueCount || 0,
       },
-      paymentMix: currentMetrics.paymentMix,
+      paymentMix: currentMetrics?.paymentMix || { paid: 0, credit: 0, topay: 0, total: 0 },
       monthlyCollections,
       popularRoutes,
-      recentWaybills,
+      recentWaybills: recentWaybills || [],
     });
   } catch (err) {
     console.error('[Dashboard:summary]', err);

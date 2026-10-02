@@ -122,6 +122,8 @@ router.put('/:id/settle', requireRole('admin', 'accountant'), [
   const errors = validationResult(req);
   if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
 
+  const { payment_method, reference, paid_date } = req.body;
+
   let settlementDate = paid_date ? new Date(paid_date) : new Date();
   const now = new Date();
   if (settlementDate > now) {
@@ -161,7 +163,7 @@ router.put('/:id/settle', requireRole('admin', 'accountant'), [
           }
         }
       });
-    });
+    }, { maxWait: 15000, timeout: 30000 });
 
     await logActivity(req, 'payment', 'SETTLE', payment.id, `Settled payment of ₹${Number(payment.amount).toFixed(2)} for waybill ${payment.waybill?.waybill_number} via ${payment_method}`);
 
@@ -249,7 +251,7 @@ router.post('/settle-bulk', requireRole('admin', 'accountant'), [
         settlement_batch,
         paid_date: settlementDate,
       };
-    });
+    }, { maxWait: 15000, timeout: 30000 });
 
     await logActivity(req, 'payment', 'SETTLE_BULK', settlement_batch, `Bulk settled ${result.count} waybills total ₹${result.totalSettled.toFixed(2)} via ${payment_method}`);
 

@@ -1,0 +1,19 @@
+{
+  "testEnvironment": "node",
+  "testMatch": ["**/__tests__/**/*.test.js"],
+  "collectCoverageFrom": [
+    "src/middleware/**/*.js",
+    "src/lib/money.js",
+    "src/lib/collections.js",
+    "src/lib/logger.js"
+  ],
+  "coverageReporters": ["text", "text-summary"],
+  "coverageThreshold": {
+    "global": {
+      "lines": 80,
+      "functions": 80,
+      "branches": 75,
+      "statements": 80
+    }
+  }
+}

@@ -144,10 +144,10 @@ router.post(
           await prisma.salaryAdjustment.create({
             data: {
               salary_week_id: week.id,
-              type: 'ADDITION',
+              type: 'incentive',
               amount: Number(row.incentive),
               reason: 'Weekly Incentive',
-              created_by: req.user?.id
+              added_by: req.user?.id
             }
           });
         }
@@ -156,10 +156,10 @@ router.post(
           await prisma.salaryAdjustment.create({
             data: {
               salary_week_id: week.id,
-              type: 'DEDUCTION',
+              type: 'deduction',
               amount: Number(row.advance_deduction),
               reason: 'Advance Deduction',
-              created_by: req.user?.id
+              added_by: req.user?.id
             }
           });
         }
@@ -338,7 +338,7 @@ router.post(
         }
         
         return adjustment;
-      });
+      }, { maxWait: 15000, timeout: 30000 });
 
       await logActivity(req, 'salary', 'CREATE', adj.id, `Added ${adj.type} adjustment of ₹${adj.amount} for ${adj.salary_week.staff.name}: ${adj.reason}`);
       res.json({ adjustment: adj });
@@ -402,7 +402,7 @@ router.delete('/adjustments/:id', requireRole('admin', 'accountant'), async (req
           data: { is_recovered: false }
         });
       }
-    });
+    }, { maxWait: 15000, timeout: 30000 });
 
     await logActivity(req, 'salary', 'DELETE', req.params.id, `Deleted ${adj.type} adjustment of ₹${adj.amount} for ${adj.salary_week.staff.name}`);
     res.json({ message: 'Adjustment deleted' });
