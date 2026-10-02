@@ -107,13 +107,12 @@ const prepareInvoiceData = (company, summary, rows, from, to) => {
       email: 'billing@smartwaylogistics.in',
       state_code: '32',
       bank: {
-        account_name: 'Smart Way Logistics',
-        bank_name: 'HDFC Bank Ltd',
-        account_no: '50200089214730',
-        ifsc: 'HDFC0001245',
-        branch: 'Palarivattom Branch, Kochi'
+        account_name: 'Das AssociatesPackers & Movers',
+        bank_name: 'SBI',
+        account_no: '37686361441',
+        ifsc: 'SBIN0070291',
+        branch: 'Udyogamandal'
       },
-      upi_id: 'smartwaylogistics@hdfcbank'
     },
     customer: {
       name: company?.name || 'Customer Company',

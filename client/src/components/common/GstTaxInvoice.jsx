@@ -97,11 +97,11 @@ export default function GstTaxInvoice({ invoiceData }) {
       email: 'billing@smartwaylogistics.in',
       state_code: '32',
       bank: {
-        account_name: 'Smart Way Logistics',
-        bank_name: 'HDFC Bank Ltd',
-        account_no: '50200089214730',
-        ifsc: 'HDFC0001245',
-        branch: 'Palarivattom Branch, Kochi'
+        account_name: 'Das AssociatesPackers & Movers',
+        bank_name: 'SBI',
+        account_no: '37686361441',
+        ifsc: 'SBIN0070291',
+        branch: 'Udyogamandal'
       },
       upi_id: 'smartwaylogistics@hdfcbank'
     },
@@ -857,10 +857,9 @@ export default function GstTaxInvoice({ invoiceData }) {
           <div>
             <div className="bank-details-box">
               <div className="bank-title">Bank Details for NEFT / RTGS / UPI</div>
-              <div>Account Name: <strong>{company.bank?.account_name || company.name || 'Smart Way Logistics'}</strong></div>
-              <div>Bank: <strong>{company.bank?.bank_name || 'HDFC Bank Ltd'}</strong> | A/c No: <strong className="mono">{company.bank?.account_no || '50200089214730'}</strong></div>
-              <div>IFSC: <strong className="mono">{company.bank?.ifsc || 'HDFC0001245'}</strong> | Branch: {company.bank?.branch || 'Palarivattom Branch, Kochi'}</div>
-              <div>UPI ID: <strong className="mono">{company.upi_id || 'smartwaylogistics@hdfcbank'}</strong></div>
+              <div>Account Name: <strong>{company.bank?.account_name || 'Das AssociatesPackers & Movers'}</strong></div>
+              <div>Bank: <strong>{company.bank?.bank_name || 'SBI'}</strong> | A/c No: <strong className="mono">{company.bank?.account_no || '37686361441'}</strong></div>
+              <div>Branch: <strong>{company.bank?.branch || 'Udyogamandal'}</strong> | IFSC: <strong className="mono">{company.bank?.ifsc || 'SBIN0070291'}</strong></div>
             </div>
           </div>
 

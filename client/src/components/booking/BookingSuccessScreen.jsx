@@ -184,7 +184,7 @@ export default function BookingSuccessScreen({ waybill, onNewBooking }) {
           </tbody>
         </table>
 
-        <div className="text-right text-xs space-y-1">
+        <div className="text-right text-xs space-y-1 mb-4">
           <p>Freight: {formatINR(waybill.freight, true)}</p>
           {Number(waybill.handling_charges) > 0 && (
             <p>Handling: {formatINR(waybill.handling_charges, true)}</p>
@@ -192,6 +192,13 @@ export default function BookingSuccessScreen({ waybill, onNewBooking }) {
           <p className="text-sm font-bold border-t-2 border-black pt-1 mt-1">
             Grand Total: {formatINR(waybill.grand_total, true)}
           </p>
+        </div>
+
+        <div className="mt-4 pt-3 border-t border-gray-300 text-[11px] text-gray-800 text-left">
+          <p className="font-bold text-[10px] uppercase text-gray-600 mb-1">Bank Details for Payment</p>
+          <p>Account Name: <strong>Das AssociatesPackers &amp; Movers</strong></p>
+          <p>Bank: <strong>SBI</strong> | A/c No: <strong className="font-mono">37686361441</strong></p>
+          <p>Branch: <strong>Udyogamandal</strong> | IFSC Code: <strong className="font-mono">SBIN0070291</strong></p>
         </div>
       </div>
     </>
