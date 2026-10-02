@@ -42,17 +42,25 @@ export function calcGrandTotal(form) {
  * Builds the exact payload expected by POST /api/waybills and PUT /api/waybills/:id
  */
 export function buildBookingPayload(form) {
+  const freight = parseFloat(form.freight || 0);
+  const handling_charges = parseFloat(form.handling_charges || 0);
+  const sgst = parseFloat(form.sgst || 0);
+  const cgst = parseFloat(form.cgst || 0);
+  const igst = parseFloat(form.igst || 0);
+  const grand_total = Number((freight + handling_charges + sgst + cgst + igst).toFixed(2));
+
   return {
     ...form,
     assigned_staff_ids: form.assigned_staff_ids || [],
     no_of_packages: parseInt(form.no_of_packages || 1, 10),
     weight: form.weight ? parseFloat(form.weight) : 0.0,
     volume: form.volume ? parseFloat(form.volume) : undefined,
-    freight: parseFloat(form.freight || 0),
-    handling_charges: parseFloat(form.handling_charges || 0),
-    sgst: parseFloat(form.sgst || 0),
-    cgst: parseFloat(form.cgst || 0),
-    igst: parseFloat(form.igst || 0),
+    freight,
+    handling_charges,
+    sgst,
+    cgst,
+    igst,
+    grand_total,
     payment_method: form.payment_mode === 'paid' ? (form.payment_method || 'Cash') : undefined,
     billed_company_id: (form.payment_mode === 'credit' || form.payment_mode === 'paid')
       ? (form.sender_company_id || undefined)

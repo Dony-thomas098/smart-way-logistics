@@ -1,20 +1,52 @@
 import api from './authApi';
 
 export async function getCompanies(params = {}) {
+  const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+
   try {
-    const { data } = await api.get('/companies', { params, bypassCache: true });
+    const { data } = await api.get('/companies', {
+      params,
+      bypassCache: !isOffline,
+    });
     const list = Array.isArray(data) ? data : (data?.companies || data?.data || []);
+    
+    // Save full list to local storage for offline autocomplete
+    if (!params.search && list.length > 0) {
+      try {
+        localStorage.setItem('swl_cached_companies', JSON.stringify(list));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+
     return list.slice().sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }));
   } catch (err) {
-    console.warn('GET /companies failed:', err.message);
-    if (params.search) {
-      return [];
-    }
+    console.warn('GET /companies failed, activating offline/cached fallback:', err.message);
   }
 
-  // Resilient Fallback (only for full list load when backend API fails completely)
+  // Resilient Offline / Cache Fallback
   try {
-    const { data: wbData } = await api.get('/waybills', { params: { limit: 200 }, bypassCache: true });
+    let cachedList = [];
+    const raw = localStorage.getItem('swl_cached_companies');
+    if (raw) {
+      cachedList = JSON.parse(raw);
+    }
+
+    if (cachedList && cachedList.length > 0) {
+      let results = cachedList;
+      if (params.search) {
+        const query = params.search.toLowerCase().trim();
+        results = results.filter(c =>
+          (c.name && c.name.toLowerCase().includes(query)) ||
+          (c.phone && c.phone.includes(query)) ||
+          (c.district && c.district.toLowerCase().includes(query))
+        );
+      }
+      return results.sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }));
+    }
+
+    // Fallback: extract from waybills if no cached companies exist
+    const { data: wbData } = await api.get('/waybills', { params: { limit: 200 } });
     const waybills = Array.isArray(wbData) ? wbData : (wbData?.waybills || []);
     const companyMap = new Map();
 
@@ -51,7 +83,17 @@ export async function getCompanies(params = {}) {
       }
     }
 
-    return Array.from(companyMap.values()).sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }));
+    let results = Array.from(companyMap.values());
+    if (params.search) {
+      const query = params.search.toLowerCase().trim();
+      results = results.filter(c =>
+        (c.name && c.name.toLowerCase().includes(query)) ||
+        (c.phone && c.phone.includes(query)) ||
+        (c.district && c.district.toLowerCase().includes(query))
+      );
+    }
+
+    return results.sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' }));
   } catch (wbErr) {
     console.error('Fallback company extraction failed:', wbErr);
     return [];

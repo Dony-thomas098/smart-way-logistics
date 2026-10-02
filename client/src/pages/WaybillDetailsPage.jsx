@@ -333,6 +333,18 @@ export default function WaybillDetailsPage() {
         </div>
       )}
 
+      {/* Offline Queued Notice */}
+      {waybill.isOfflineQueued && (
+        <div className="p-3.5 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-between gap-3 text-xs text-amber-200">
+          <div className="flex items-center gap-2.5 font-medium">
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 animate-pulse" />
+            <span>
+              <strong>Offline Queued Waybill:</strong> This waybill was created locally while disconnected. It will automatically upload to the server and be assigned its official number once internet reconnects.
+            </span>
+          </div>
+        </div>
+      )}
+
       {/* Tabs */}
       <div id="waybill-tab-content">
         <Tabs tabs={TABS} activeTab={activeTab} onChange={setActiveTab} targetCardId="waybill-tab-content" />

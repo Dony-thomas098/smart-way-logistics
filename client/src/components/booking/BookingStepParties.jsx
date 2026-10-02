@@ -1,7 +1,9 @@
+import { useEffect } from 'react';
 import { Building2, User } from 'lucide-react';
 import Card from '../ui/Card';
 import Field from '../ui/Field';
 import CompanyAutocomplete from '../CompanyAutocomplete';
+import { getCompanies } from '../../api/companiesApi';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function isUuid(id) {
@@ -9,6 +11,10 @@ function isUuid(id) {
 }
 
 export default function BookingStepParties({ form, onChange, onBatchUpdate, errors = {} }) {
+  useEffect(() => {
+    // Warm up the local companies cache
+    getCompanies().catch(() => {});
+  }, []);
   const handleConsignorCompanySelect = (company) => {
     if (company) {
       const isRealId = isUuid(company.id);

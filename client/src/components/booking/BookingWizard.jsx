@@ -16,6 +16,7 @@ import {
   calcGrandTotal,
 } from './bookingPayload';
 import { createWaybill, updateWaybill } from '../../api/waybillApi';
+import { enqueueOfflineAction } from '../../utils/offlineQueue';
 
 const DRAFT_KEY = 'swl_draft_booking_v1';
 const DRAFT_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24 hours
@@ -192,21 +193,78 @@ export default function BookingWizard({
   const executeSubmit = async () => {
     setLoading(true);
     setServerError('');
+    const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+
     try {
       const payload = buildBookingPayload(form);
       if (mode === 'edit' && waybillId) {
+        if (isOffline) {
+          enqueueOfflineAction({
+            url: `/waybills/${waybillId}`,
+            method: 'PUT',
+            data: payload,
+            entityType: 'Waybill',
+            description: `Update Waybill #${waybillNumber || waybillId}`,
+          });
+          setToastMessage('Saved offline. Will sync with server when online.');
+          if (onSuccess) onSuccess({ ...payload, id: waybillId });
+          else navigate(`/waybills/${waybillId}`);
+          return;
+        }
+
         const updated = await updateWaybill(waybillId, payload);
         if (onSuccess) onSuccess(updated);
         else {
           navigate(`/waybills/${waybillId}`);
         }
       } else {
+        if (isOffline) {
+          const offlineId = `off_${Date.now()}`;
+          enqueueOfflineAction({
+            url: '/waybills',
+            method: 'POST',
+            data: payload,
+            entityType: 'Waybill',
+            description: `Create Waybill (${payload.consignor_name} → ${payload.consignee_name})`,
+          });
+          clearSavedDraft();
+          setCreatedWaybill({
+            ...payload,
+            id: offlineId,
+            waybill_number: 'PENDING-OFFLINE',
+            isOffline: true,
+          });
+          setToastMessage('Saved to offline queue. Will auto-sync when online.');
+          return;
+        }
+
         const created = await createWaybill(payload);
         clearSavedDraft();
         setCreatedWaybill(created);
         setToastMessage('Waybill created successfully!');
       }
     } catch (err) {
+      const isNetworkError = !err.response || err.code === 'ERR_NETWORK' || (typeof navigator !== 'undefined' && !navigator.onLine);
+      if (isNetworkError && mode === 'create') {
+        const payload = buildBookingPayload(form);
+        enqueueOfflineAction({
+          url: '/waybills',
+          method: 'POST',
+          data: payload,
+          entityType: 'Waybill',
+          description: `Create Waybill (${payload.consignor_name} → ${payload.consignee_name})`,
+        });
+        clearSavedDraft();
+        setCreatedWaybill({
+          ...payload,
+          id: `off_${Date.now()}`,
+          waybill_number: 'PENDING-OFFLINE',
+          isOffline: true,
+        });
+        setToastMessage('Saved offline. Will auto-sync when reconnected.');
+        return;
+      }
+
       const respErrs = err?.response?.data?.errors;
       const detailMsg = Array.isArray(respErrs)
         ? respErrs.map((e) => e.msg || e.message).filter(Boolean).join('. ')

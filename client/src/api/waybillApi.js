@@ -1,4 +1,5 @@
 import api from './authApi';
+import { getOfflineQueue } from '../utils/offlineQueue';
 
 export async function createWaybill(payload) {
   const { data } = await api.post('/waybills', payload);
@@ -12,13 +13,97 @@ export async function getWaybills({ search, status, customerId, startDate, endDa
   if (customerId) params.customerId = customerId;
   if (startDate)  params.startDate  = startDate;
   if (endDate)    params.endDate    = endDate;
-  const { data } = await api.get('/waybills', { params });
-  return data.waybills;
+
+  let serverWaybills = [];
+  try {
+    const { data } = await api.get('/waybills', { params });
+    serverWaybills = data?.waybills || [];
+    if (!search && !status && !customerId && !startDate && !endDate && serverWaybills.length > 0) {
+      try {
+        localStorage.setItem('swl_cached_waybills', JSON.stringify(serverWaybills));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  } catch (err) {
+    console.warn('GET /waybills failed, checking offline cache:', err.message);
+    try {
+      const raw = localStorage.getItem('swl_cached_waybills');
+      if (raw) {
+        serverWaybills = JSON.parse(raw);
+      }
+    } catch {
+      serverWaybills = [];
+    }
+  }
+
+  // Merge any pending offline-created waybills into the list
+  const offlineQueue = getOfflineQueue();
+  const offlineWaybills = offlineQueue
+    .filter((item) => item.url === '/waybills' && item.method === 'POST' && item.data)
+    .map((item) => ({
+      ...item.data,
+      id: item.id,
+      waybill_number: 'PENDING-OFFLINE',
+      isOfflineQueued: true,
+      created_at: item.createdAt,
+      booking_date: item.data.booking_date || item.createdAt,
+      payment: item.data.payment || {
+        status: item.data.payment_mode === 'paid' ? 'paid' : 'pending',
+        payment_method: 'Cash',
+      },
+    }));
+
+  return [...offlineWaybills, ...serverWaybills];
 }
 
 export async function getWaybill(id) {
-  const { data } = await api.get(`/waybills/${id}`);
-  return data.waybill;
+  // Check if this is an offline-queued waybill
+  if (id && id.startsWith('off_')) {
+    const offlineQueue = getOfflineQueue();
+    const found = offlineQueue.find((item) => item.id === id);
+    if (found && found.data) {
+      return {
+        ...found.data,
+        id: found.id,
+        waybill_number: 'PENDING-OFFLINE',
+        isOfflineQueued: true,
+        created_at: found.createdAt,
+        booking_date: found.data.booking_date || found.createdAt,
+        payment: found.data.payment || {
+          status: found.data.payment_mode === 'paid' ? 'paid' : 'pending',
+          payment_method: 'Cash',
+        },
+        tracking: [
+          {
+            id: `trk_${found.id}`,
+            status: 'booked',
+            remarks: 'Saved locally in offline queue. Awaiting sync.',
+            timestamp: found.createdAt,
+          },
+        ],
+      };
+    }
+  }
+
+  try {
+    const { data } = await api.get(`/waybills/${id}`);
+    return data.waybill;
+  } catch (err) {
+    console.warn(`GET /waybills/${id} failed, checking local cache:`, err.message);
+    // Check cached waybills
+    try {
+      const raw = localStorage.getItem('swl_cached_waybills');
+      if (raw) {
+        const cached = JSON.parse(raw);
+        const match = cached.find((w) => w.id === id || w.waybill_number === id);
+        if (match) return match;
+      }
+    } catch {
+      // Ignore cache lookup errors
+    }
+    throw err;
+  }
 }
 
 export const updateWaybill = async (id, data) => {

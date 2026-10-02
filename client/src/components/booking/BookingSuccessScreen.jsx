@@ -1,10 +1,14 @@
-import { Printer, Plus, CheckCircle2, ArrowRight } from 'lucide-react';
+import { Printer, Plus, CheckCircle2, ArrowRight, ArrowLeft, ListFilter } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import Card from '../ui/Card';
 import { formatINR, formatDate } from '../../utils/formatters';
 
 export default function BookingSuccessScreen({ waybill, onNewBooking }) {
   const navigate = useNavigate();
+
+  const handleGoBack = () => {
+    navigate('/shipments');
+  };
 
   return (
     <>
@@ -20,21 +24,39 @@ export default function BookingSuccessScreen({ waybill, onNewBooking }) {
       `}</style>
 
       {/* Screen UI */}
-      <div className="max-w-xl mx-auto py-10 px-4 text-center print:hidden animate-in fade-in zoom-in-95 duration-200">
+      <div className="max-w-xl mx-auto py-6 md:py-8 px-4 text-center print:hidden animate-in fade-in zoom-in-95 duration-200">
+        {/* Top Back Navigation Bar */}
+        <div className="flex items-center justify-between mb-6">
+          <button
+            type="button"
+            onClick={handleGoBack}
+            className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#141B2E] border border-[#1E2A42] hover:border-[#22D3EE]/40 text-[#8A99B3] hover:text-[#EEF2F7] text-xs font-semibold transition-all cursor-pointer shadow-sm group"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-0.5" />
+            <span>Back to Shipments</span>
+          </button>
+        </div>
+
         {/* Success Icon */}
         <div className="w-16 h-16 rounded-full bg-[#34D399]/15 border-2 border-[#34D399]/40 flex items-center justify-center mx-auto mb-4 text-[#34D399] shadow-[0_0_24px_rgba(52,211,153,0.3)]">
           <CheckCircle2 className="w-8 h-8" />
         </div>
 
-        <h2 className="text-xl font-bold text-[#EEF2F7] tracking-tight">Booking Confirmed!</h2>
-        <p className="text-xs text-[#8A99B3] mt-1 mb-6">Waybill has been generated and saved to the ledger.</p>
+        <h2 className="text-xl font-bold text-[#EEF2F7] tracking-tight">
+          {waybill.isOffline ? 'Saved to Offline Queue!' : 'Booking Confirmed!'}
+        </h2>
+        <p className="text-xs text-[#8A99B3] mt-1 mb-6">
+          {waybill.isOffline
+            ? 'Waybill is saved locally on your device. It will automatically upload and assign its sequential number once online.'
+            : 'Waybill has been generated and saved to the ledger.'}
+        </p>
 
         {/* Waybill Number Callout */}
         <div className="bg-[#141B2E] border border-[#22D3EE]/40 rounded-2xl p-5 mb-6 shadow-xl">
           <span className="text-[10px] font-bold uppercase tracking-wider text-[#8A99B3] block mb-1">
-            Waybill Number
+            {waybill.isOffline ? 'Offline Status' : 'Waybill Number'}
           </span>
-          <span className="text-2xl md:text-3xl font-mono font-extrabold text-[#22D3EE] tracking-wider">
+          <span className={`text-2xl md:text-3xl font-mono font-extrabold tracking-wider ${waybill.isOffline ? 'text-amber-400' : 'text-[#22D3EE]'}`}>
             {waybill.waybill_number}
           </span>
         </div>
@@ -73,21 +95,21 @@ export default function BookingSuccessScreen({ waybill, onNewBooking }) {
           </div>
         </Card>
 
-        {/* Actions */}
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+        {/* Actions Grid */}
+        <div className="flex flex-col sm:flex-row flex-wrap items-center justify-center gap-3">
           <button
             type="button"
             onClick={() => window.print()}
-            className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-[#141B2E] border border-[#1E2A42] hover:border-[#22D3EE]/40 text-[#EEF2F7] font-semibold text-xs rounded-xl transition-all cursor-pointer shadow-sm"
+            className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2.5 bg-[#141B2E] border border-[#1E2A42] hover:border-[#22D3EE]/40 text-[#EEF2F7] font-semibold text-xs rounded-xl transition-all cursor-pointer shadow-sm"
           >
-            <Printer className="w-4 h-4" />
+            <Printer className="w-4 h-4 text-[#8A99B3]" />
             <span>Print Receipt</span>
           </button>
 
           <button
             type="button"
             onClick={() => navigate(`/waybills/${waybill.id}`)}
-            className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-[#141B2E] border border-[#1E2A42] hover:border-[#22D3EE]/40 text-[#22D3EE] font-semibold text-xs rounded-xl transition-all cursor-pointer shadow-sm"
+            className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2.5 bg-[#141B2E] border border-[#1E2A42] hover:border-[#22D3EE]/40 text-[#22D3EE] font-semibold text-xs rounded-xl transition-all cursor-pointer shadow-sm"
           >
             <span>View Waybill</span>
             <ArrowRight className="w-4 h-4" />
@@ -95,8 +117,17 @@ export default function BookingSuccessScreen({ waybill, onNewBooking }) {
 
           <button
             type="button"
+            onClick={handleGoBack}
+            className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2.5 bg-[#141B2E] border border-[#1E2A42] hover:border-[#22D3EE]/40 text-[#8A99B3] hover:text-[#EEF2F7] font-semibold text-xs rounded-xl transition-all cursor-pointer shadow-sm"
+          >
+            <ListFilter className="w-4 h-4 text-[#8A99B3]" />
+            <span>Shipments List</span>
+          </button>
+
+          <button
+            type="button"
             onClick={onNewBooking}
-            className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 bg-gradient-to-br from-[#22D3EE] to-[#0891b2] text-[#062028] font-bold text-xs rounded-xl shadow-[0_0_14px_rgba(34,211,238,0.25)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
+            className="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-gradient-to-br from-[#22D3EE] to-[#0891b2] text-[#062028] font-bold text-xs rounded-xl shadow-[0_0_14px_rgba(34,211,238,0.25)] hover:scale-105 active:scale-95 transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
             <span>Create Another Booking</span>
