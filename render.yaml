@@ -2,8 +2,11 @@ services:
   - type: web
     name: smart-way-logistics
     env: node
+    plan: free
+    branch: main
     buildCommand: npm install && npx prisma generate --schema=server/prisma/schema.prisma
     startCommand: node server/src/index.js
     envVars:
       - key: NODE_ENV
         value: production
+
