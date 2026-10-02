@@ -45,7 +45,7 @@ router.get('/summary', async (req, res) => {
     const sixMonthsStart = monthRanges[0].start;
 
     // Parallel fetch with resilient individual catches
-    const [currentMetrics, pastRegs, pastPaidWaybills, pastSettledPayments, popularRoutesRaw, recentWaybills] = await Promise.all([
+    const [currentMetrics, pastRegs, pastPaidWaybills, pastSettledPayments, popularRoutesRaw, recentWaybills, duplicateInvoicesRaw] = await Promise.all([
       getCollectionsMetrics({
         startDate: selectedMonthStart,
         endDate: selectedMonthEnd,
@@ -142,6 +142,15 @@ router.get('/summary', async (req, res) => {
         console.warn('[Dashboard:recentWaybills] error:', err.message);
         return [];
       }),
+      prisma.waybill.groupBy({
+        by: ['invoice_number'],
+        where: {
+          invoice_number: { not: null },
+          status: { not: 'returned' },
+        },
+        _count: { id: true },
+        having: { id: { _count: { gt: 1 } } }
+      }).catch(() => []),
     ]);
 
     const monthlyCollections = monthRanges.map((r) => {
@@ -205,6 +214,7 @@ router.get('/summary', async (req, res) => {
         creditOverdueCount: currentMetrics?.creditOverdueCount || 0,
       },
       paymentMix: currentMetrics?.paymentMix || { paid: 0, credit: 0, topay: 0, total: 0 },
+      duplicateClustersCount: (duplicateInvoicesRaw || []).length,
       monthlyCollections,
       popularRoutes,
       recentWaybills: recentWaybills || [],

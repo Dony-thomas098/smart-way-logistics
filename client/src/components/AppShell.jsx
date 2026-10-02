@@ -29,7 +29,7 @@ export default function AppShell({ children }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [badges, setBadges] = useState({ unassigned: 0, draftTrips: 0 });
+  const [badges, setBadges] = useState({ unassigned: 0, draftTrips: 0, duplicates: 0 });
 
   // Save active route to localStorage so page refresh resumes exact position
   useEffect(() => {
@@ -57,6 +57,7 @@ export default function AppShell({ children }) {
         setBadges({
           unassigned: data.unassigned || 0,
           draftTrips: data.draftTrips || 0,
+          duplicates: data.duplicates || 0,
         });
       }
     } catch {

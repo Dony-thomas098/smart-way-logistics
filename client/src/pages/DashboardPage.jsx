@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { hasRole } from '../utils/rbac';
 import { getDashboardSummary } from '../api/dashboardApi';
 import { getWaybills } from '../api/waybillsApi';
-import { Plus, AlertCircle, Search, SlidersHorizontal, X, Calendar, ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
+import { Plus, AlertCircle, Search, SlidersHorizontal, X, Calendar, ChevronLeft, ChevronRight, RotateCcw, Copy } from 'lucide-react';
 import { AreaChart, Area, Tooltip, ResponsiveContainer } from 'recharts';
 import PageHeader from '../components/ui/PageHeader';
 import Card from '../components/ui/Card';
@@ -356,6 +356,38 @@ export default function DashboardPage() {
       {/* Main Dashboard Content */}
       {!loading && (data || recentWaybills.length > 0) && (
         <div className="space-y-6">
+          {/* Duplicate Cluster Warning Banner */}
+          {Number(data?.duplicateClustersCount || 0) > 0 && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-200 shadow-sm animate-in fade-in duration-300">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+                  <Copy className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-bold text-sm sm:text-base text-amber-100">
+                      {data.duplicateClustersCount} Duplicate Invoice {data.duplicateClustersCount === 1 ? 'Cluster' : 'Clusters'} Detected
+                    </h3>
+                    <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/30 text-amber-300">
+                      Audit
+                    </span>
+                  </div>
+                  <p className="text-xs text-amber-300/80 mt-0.5">
+                    Waybills share identical invoice numbers. Review and resolve conflicts.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/duplicates')}
+                className="shrink-0 flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 text-[#062028] font-bold text-xs hover:bg-amber-400 active:scale-95 transition-all shadow-md shadow-amber-500/20 cursor-pointer self-end sm:self-center"
+              >
+                <span>Review Duplicates</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
           {/* 0. Accounting Period & Month Selector Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#141B2E] border border-[#1E2A42] rounded-2xl p-3 shadow-sm">
             <div className="flex items-center gap-3">

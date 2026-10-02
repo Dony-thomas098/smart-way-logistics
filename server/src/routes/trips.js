@@ -305,17 +305,24 @@ async function syncTripWithDailyCollection(tx, tripId, userId = null) {
 }
 
 // ─── GET /api/trips/badge-counts — sidebar badge data ─────────────────────────
-// Returns: { unassigned: N, draftTrips: N }
-// unassigned = waybills not yet on any trip (stop_item === null)
-// draftTrips  = trips in draft or open status
+// Returns: { unassigned: N, draftTrips: N, duplicates: N }
 
 router.get('/badge-counts', requireRole('admin', 'staff', 'accountant', 'viewer'), async (req, res) => {
   try {
-    const [unassigned, draftTrips] = await Promise.all([
+    const [unassigned, draftTrips, duplicateInvoices] = await Promise.all([
       prisma.waybill.count({ where: { stop_item: null, status: { not: 'delivered' } } }),
       prisma.trip.count({ where: { status: { in: ['draft', 'in_progress'] } } }),
+      prisma.waybill.groupBy({
+        by: ['invoice_number'],
+        where: {
+          invoice_number: { not: null },
+          status: { not: 'returned' },
+        },
+        _count: { id: true },
+        having: { id: { _count: { gt: 1 } } }
+      }),
     ]);
-    return res.json({ unassigned, draftTrips });
+    return res.json({ unassigned, draftTrips, duplicates: duplicateInvoices.length });
   } catch (err) {
     console.error('[trips:badge-counts]', err);
     return res.status(500).json({ error: 'Failed to fetch badge counts' });

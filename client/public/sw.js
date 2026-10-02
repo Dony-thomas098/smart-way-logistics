@@ -52,10 +52,11 @@ self.addEventListener('fetch', (event) => {
       fetch(event.request)
         .then((response) => {
           if (response && response.status === 200) {
-            const clone = response.clone();
+            const cloneReq = response.clone();
+            const cloneIndex = response.clone();
             caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, clone);
-              cache.put('/index.html', clone);
+              cache.put(event.request, cloneReq).catch(() => {});
+              cache.put('/index.html', cloneIndex).catch(() => {});
             });
           }
           return response;

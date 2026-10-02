@@ -1,13 +1,31 @@
-import { useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { NAV_ITEMS } from '../config/navConfig';
 import { canAccess } from '../utils/rbac';
+import { getTripBadgeCounts } from '../api/tripsApi';
 import { ChevronRight, ChevronLeft, LogOut, User } from 'lucide-react';
 
 export default function MoreMenuPage() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [badges, setBadges] = useState({ unassigned: 0, draftTrips: 0, duplicates: 0 });
+
+  useEffect(() => {
+    let isMounted = true;
+    getTripBadgeCounts()
+      .then(data => {
+        if (data && isMounted) {
+          setBadges({
+            unassigned: data.unassigned || 0,
+            draftTrips: data.draftTrips || 0,
+            duplicates: data.duplicates || 0,
+          });
+        }
+      })
+      .catch(() => {});
+    return () => { isMounted = false; };
+  }, []);
 
   // On desktop (md and above), /more is phone-only and redirects to /dashboard
   useEffect(() => {
@@ -85,6 +103,9 @@ export default function MoreMenuPage() {
             <div className="w-full bg-[#141B2E] border border-[#1E2A42] rounded-2xl overflow-hidden divide-y divide-[#1E2A42]">
               {group.items.map(item => {
                 const Icon = item.icon;
+                const count = item.badgeKey ? (badges[item.badgeKey] || 0) : 0;
+                const isDuplicateItem = item.id === 'duplicates';
+
                 return (
                   <Link
                     key={item.id}
@@ -99,8 +120,21 @@ export default function MoreMenuPage() {
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-sm font-semibold text-[#EEF2F7] leading-tight">
-                        {item.label}
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-[#EEF2F7] leading-tight">
+                          {item.label}
+                        </span>
+                        {count > 0 && (
+                          <span
+                            className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold tracking-wide ${
+                              isDuplicateItem
+                                ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                                : 'bg-[#22D3EE]/20 text-[#38BDF8] border border-[#22D3EE]/30'
+                            }`}
+                          >
+                            {count}
+                          </span>
+                        )}
                       </div>
                       {item.subtitle && (
                         <div className="text-[11px] text-[#8A99B3] leading-tight mt-0.5 truncate">

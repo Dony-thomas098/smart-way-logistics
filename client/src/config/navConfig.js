@@ -50,6 +50,7 @@ export const NAV_ITEMS = [
     subtitle: 'Invoice clashes & twin bookings',
     emoji: '📑',
     icon: Copy,
+    badgeKey: 'duplicates',
     roles: ['admin', 'staff', 'accountant', 'viewer'],
     matchPrefixes: ['/duplicates'],
     rail: false,

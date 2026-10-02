@@ -67,7 +67,11 @@ export default function BottomTabBar({ user, badges = {} }) {
         {tabs.map(tab => {
           const Icon = tab.icon;
           const isActive = tab.id === 'more' ? isMoreActive : activeNavId === tab.id;
-          const badgeCount = tab.badgeKey ? (badges[tab.badgeKey] || 0) : 0;
+          const isMoreTab = tab.id === 'more';
+          const badgeCount = isMoreTab
+            ? (badges.duplicates || 0)
+            : (tab.badgeKey ? (badges[tab.badgeKey] || 0) : 0);
+          const isAmberBadge = isMoreTab && badges.duplicates > 0;
 
           return (
             <NavLink
@@ -81,7 +85,11 @@ export default function BottomTabBar({ user, badges = {} }) {
               <div className="relative">
                 <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.2]' : 'stroke-[1.8]'}`} />
                 {badgeCount > 0 && (
-                  <span className="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-[#22D3EE] ring-2 ring-[#0F1626]" />
+                  <span
+                    className={`absolute -top-1 -right-1.5 w-2 h-2 rounded-full ring-2 ring-[#0F1626] ${
+                      isAmberBadge ? 'bg-amber-400' : 'bg-[#22D3EE]'
+                    }`}
+                  />
                 )}
               </div>
               <span className={`text-[10px] tracking-tight truncate ${isActive ? 'font-bold' : 'font-medium'}`}>
