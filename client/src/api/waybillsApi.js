@@ -24,3 +24,14 @@ export const deleteWaybill = async (id) => {
   const response = await api.delete(`/waybills/${id}`);
   return response.data;
 };
+
+export const getDuplicateWaybills = async (params = {}) => {
+  const response = await api.get('/waybills/duplicates', { params });
+  return response.data;
+};
+
+export const checkDuplicateWaybill = async (payload) => {
+  const response = await api.post('/waybills/check-duplicate', payload);
+  return response.data;
+};
+

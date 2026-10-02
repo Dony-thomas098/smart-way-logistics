@@ -181,3 +181,14 @@ export async function downloadWaybillPdf(id, isDuplicate = false) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   return blob;
 }
+
+export async function getDuplicateWaybills(params = {}) {
+  const { data } = await api.get('/waybills/duplicates', { params });
+  return data;
+}
+
+export async function checkDuplicateWaybill(payload) {
+  const { data } = await api.post('/waybills/check-duplicate', payload);
+  return data;
+}
+

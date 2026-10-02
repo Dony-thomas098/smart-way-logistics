@@ -325,10 +325,232 @@ router.post('/', requireRole('admin', 'staff', 'accountant'), [
   }
 });
 
+// ─── GET /api/waybills/duplicates ──────────────────────────────────────────────
+router.get('/duplicates', async (req, res) => {
+  try {
+    const { startDate, endDate } = req.query;
+
+    const where = {
+      status: { not: 'returned' }, // Ignore returned/cancelled
+    };
+    if (startDate || endDate) {
+      where.booking_date = {};
+      if (startDate) where.booking_date.gte = new Date(startDate);
+      if (endDate) where.booking_date.lte = new Date(endDate + 'T23:59:59.999Z');
+    }
+
+    const allWaybills = await prisma.waybill.findMany({
+      where,
+      orderBy: [{ booking_date: 'desc' }, { created_at: 'desc' }],
+      include: {
+        sender_company: { select: { id: true, name: true } },
+        receiver_company: { select: { id: true, name: true } },
+        billed_company: { select: { id: true, name: true } },
+        payment: true,
+        creator: { select: { id: true, name: true } },
+        assigned_staff: { select: { id: true, name: true } },
+      },
+    });
+
+    const clusters = [];
+    const seenPairMap = new Map();
+
+    // Group 1: By Sender + Invoice Number (for non-empty invoice_number)
+    const invoiceMap = new Map();
+    for (const wb of allWaybills) {
+      const inv = (wb.invoice_number || '').trim().toLowerCase();
+      if (!inv) continue;
+      const senderKey = wb.sender_company_id || (wb.consignor_name || '').trim().toLowerCase();
+      if (!senderKey) continue;
+      const key = `${senderKey}:::${inv}`;
+      if (!invoiceMap.has(key)) {
+        invoiceMap.set(key, []);
+      }
+      invoiceMap.get(key).push(wb);
+    }
+
+    invoiceMap.forEach((wbs, key) => {
+      if (wbs.length > 1) {
+        const clusterId = `inv_${key.replace(/[^a-zA-Z0-9]/g, '_')}`;
+        const senderName = wbs[0].sender_company?.name || wbs[0].consignor_name || 'Sender';
+        const invNo = wbs[0].invoice_number;
+        const totalAmt = wbs.reduce((acc, w) => acc + Number(w.grand_total || 0), 0);
+
+        clusters.push({
+          id: clusterId,
+          type: 'invoice_match',
+          confidence: 'high',
+          title: `Invoice #${invNo} used on ${wbs.length} waybills`,
+          subtitle: `Sender: ${senderName}`,
+          description: `${wbs.length} waybills share the exact same commercial Invoice #${invNo} under ${senderName}.`,
+          matchKey: key,
+          waybills: wbs.map(mapWaybillResponse),
+          totalAmount: totalAmt,
+          excessAmount: totalAmt - Number(wbs[0].grand_total || 0),
+          createdAt: wbs[0].created_at,
+        });
+
+        // Mark as grouped
+        for (let i = 0; i < wbs.length; i++) {
+          for (let j = i + 1; j < wbs.length; j++) {
+            seenPairMap.set(`${wbs[i].id}_${wbs[j].id}`, true);
+            seenPairMap.set(`${wbs[j].id}_${wbs[i].id}`, true);
+          }
+        }
+      }
+    });
+
+    // Group 2: By Same Day + Same Consignor + Same Consignee + Same Grand Total (specifically catches no-invoice duplicates)
+    const sameDayMap = new Map();
+    for (const wb of allWaybills) {
+      const bookingDateStr = wb.booking_date ? new Date(wb.booking_date).toISOString().split('T')[0] : '';
+      const consignor = (wb.consignor_name || '').trim().toLowerCase();
+      const consignee = (wb.consignee_name || '').trim().toLowerCase();
+      const amt = Number(wb.grand_total || 0).toFixed(2);
+
+      if (!consignor || !consignee) continue;
+      const key = `${bookingDateStr}:::${consignor}:::${consignee}:::${amt}`;
+
+      if (!sameDayMap.has(key)) {
+        sameDayMap.set(key, []);
+      }
+      sameDayMap.get(key).push(wb);
+    }
+
+    sameDayMap.forEach((wbs, key) => {
+      if (wbs.length > 1) {
+        // Only add if not already fully captured in invoice group
+        const isNewPair = wbs.some((w1, i) =>
+          wbs.some((w2, j) => i < j && !seenPairMap.has(`${w1.id}_${w2.id}`))
+        );
+
+        if (isNewPair) {
+          const clusterId = `sameday_${key.replace(/[^a-zA-Z0-9]/g, '_')}`;
+          const totalAmt = wbs.reduce((acc, w) => acc + Number(w.grand_total || 0), 0);
+          const hasInvoice = wbs.some(w => !!w.invoice_number);
+
+          clusters.push({
+            id: clusterId,
+            type: 'same_day_match',
+            confidence: hasInvoice ? 'medium' : 'high',
+            title: `Identical booking on ${wbs[0].booking_date ? new Date(wbs[0].booking_date).toLocaleDateString('en-IN') : 'same date'}`,
+            subtitle: `${wbs[0].consignor_name} ➡️ ${wbs[0].consignee_name} (₹${Number(wbs[0].grand_total || 0).toLocaleString('en-IN')})`,
+            description: `${wbs.length} bookings created for the exact same sender, receiver and amount (₹${Number(wbs[0].grand_total || 0).toLocaleString('en-IN')}) on the same day.`,
+            matchKey: key,
+            waybills: wbs.map(mapWaybillResponse),
+            totalAmount: totalAmt,
+            excessAmount: totalAmt - Number(wbs[0].grand_total || 0),
+            createdAt: wbs[0].created_at,
+          });
+        }
+      }
+    });
+
+    // Calculate Summary Stats
+    const totalClusters = clusters.length;
+    const totalDuplicateWaybills = clusters.reduce((acc, c) => acc + c.waybills.length, 0);
+    const totalExcessAmount = clusters.reduce((acc, c) => acc + c.excessAmount, 0);
+    const invoiceMatchesCount = clusters.filter(c => c.type === 'invoice_match').length;
+    const sameDayMatchesCount = clusters.filter(c => c.type === 'same_day_match').length;
+
+    return res.status(200).json({
+      stats: {
+        totalClusters,
+        totalDuplicateWaybills,
+        totalExcessAmount,
+        invoiceMatchesCount,
+        sameDayMatchesCount,
+      },
+      clusters,
+    });
+  } catch (err) {
+    console.error('[waybills:duplicates]', err);
+    return res.status(500).json({ error: 'Failed to scan duplicate waybills' });
+  }
+});
+
+// ─── POST /api/waybills/check-duplicate ────────────────────────────────────────
+router.post('/check-duplicate', async (req, res) => {
+  try {
+    const { consignor_name, sender_company_id, consignee_name, grand_total, freight, invoice_number, booking_date } = req.body;
+
+    const matches = [];
+
+    // Check 1: Invoice match (if invoice provided)
+    if (invoice_number && invoice_number.trim()) {
+      const inv = invoice_number.trim();
+      const whereSender = [];
+      if (sender_company_id) {
+        whereSender.push({ sender_company_id });
+      }
+      if (consignor_name && consignor_name.trim()) {
+        whereSender.push({ consignor_name: { equals: consignor_name.trim(), mode: 'insensitive' } });
+      }
+
+      const invMatches = await prisma.waybill.findMany({
+        where: {
+          invoice_number: { equals: inv, mode: 'insensitive' },
+          status: { not: 'returned' },
+          ...(whereSender.length > 0 ? { OR: whereSender } : {})
+        },
+        include: { payment: true, sender_company: { select: { id: true, name: true } } },
+        take: 3,
+      });
+
+      if (invMatches.length > 0) {
+        matches.push({
+          type: 'invoice_match',
+          message: `Invoice #${inv} is already registered on waybill ${invMatches.map(m => m.waybill_number).join(', ')}.`,
+          waybills: invMatches.map(mapWaybillResponse),
+        });
+      }
+    }
+
+    // Check 2: Same Day + Sender + Receiver + Amount (catches no-invoice duplicates)
+    if (consignor_name && consignee_name && (grand_total || freight)) {
+      const targetDate = booking_date ? new Date(booking_date) : new Date();
+      const startOfDay = new Date(targetDate);
+      startOfDay.setHours(0, 0, 0, 0);
+      const endOfDay = new Date(targetDate);
+      endOfDay.setHours(23, 59, 59, 999);
+
+      const amt = parseFloat(grand_total || freight);
+
+      const sameDayMatches = await prisma.waybill.findMany({
+        where: {
+          consignor_name: { equals: consignor_name.trim(), mode: 'insensitive' },
+          consignee_name: { equals: consignee_name.trim(), mode: 'insensitive' },
+          booking_date: { gte: startOfDay, lte: endOfDay },
+          grand_total: amt,
+          status: { not: 'returned' },
+        },
+        include: { payment: true },
+        take: 3,
+      });
+
+      if (sameDayMatches.length > 0) {
+        matches.push({
+          type: 'same_day_match',
+          message: `A matching booking for ${consignor_name} ➡️ ${consignee_name} for ₹${amt} was already created today (${sameDayMatches.map(m => m.waybill_number).join(', ')}).`,
+          waybills: sameDayMatches.map(mapWaybillResponse),
+        });
+      }
+    }
+
+    return res.status(200).json({
+      isDuplicate: matches.length > 0,
+      matches,
+    });
+  } catch (err) {
+    console.error('[waybills:check-duplicate]', err);
+    return res.status(500).json({ error: 'Failed to check duplicates' });
+  }
+});
+
 // ─── GET /api/waybills ────────────────────────────────────────────────────────
 
 router.get('/', async (req, res) => {
-  const { search, status, staffId, startDate, endDate, eway_missing, payment_mode, billed_company_id, invoice_number, waybill_number, limit, page, take: takeParam } = req.query;
+  const { search, status, staffId, startDate, endDate, eway_missing, missing_invoice, payment_mode, billed_company_id, invoice_number, waybill_number, limit, page, take: takeParam } = req.query;
   try {
     const where = {};
     if (invoice_number && invoice_number.trim()) {
@@ -348,6 +570,8 @@ router.get('/', async (req, res) => {
         { consignee_mobile: { contains: s, mode: 'insensitive' } },
         { from_location: { contains: s, mode: 'insensitive' } },
         { to_location: { contains: s, mode: 'insensitive' } },
+        { description: { contains: s, mode: 'insensitive' } },
+        { package_type: { contains: s, mode: 'insensitive' } },
       ];
     }
     if (status === 'in_transit') {
@@ -360,6 +584,10 @@ router.get('/', async (req, res) => {
     }
     if (billed_company_id) {
       where.billed_company_id = billed_company_id;
+    }
+    if (missing_invoice === 'true') {
+      where.OR = where.OR || [];
+      where.invoice_number = null;
     }
     if (eway_missing === 'true') {
       where.grand_total = { gte: EWAY_BILL_THRESHOLD };

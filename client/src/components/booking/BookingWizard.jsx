@@ -15,8 +15,9 @@ import {
   validateStep,
   calcGrandTotal,
 } from './bookingPayload';
-import { createWaybill, updateWaybill } from '../../api/waybillApi';
+import { createWaybill, updateWaybill, checkDuplicateWaybill } from '../../api/waybillApi';
 import { enqueueOfflineAction } from '../../utils/offlineQueue';
+
 
 const DRAFT_KEY = 'swl_draft_booking_v1';
 const DRAFT_EXPIRY_MS = 24 * 60 * 60 * 1000; // 24 hours
@@ -77,7 +78,9 @@ export default function BookingWizard({
   const [createdWaybill, setCreatedWaybill] = useState(null);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
   const [showEwayWarningModal, setShowEwayWarningModal] = useState(false);
+  const [duplicateWarning, setDuplicateWarning] = useState(null);
   const [toastMessage, setToastMessage] = useState('');
+
 
   // Sync initialData when passed for edit mode
   useEffect(() => {
@@ -276,15 +279,30 @@ export default function BookingWizard({
     }
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
+  const handleSubmit = async (e, overrideDuplicate = false) => {
+    if (e && e.preventDefault) e.preventDefault();
     const grandTotal = calcGrandTotal(form);
     if (grandTotal >= 50000 && !form.eway_bill_number?.trim() && !showEwayWarningModal) {
       setShowEwayWarningModal(true);
       return;
     }
+
+    if (mode === 'create' && !overrideDuplicate && typeof navigator !== 'undefined' && navigator.onLine) {
+      try {
+        const payload = buildBookingPayload(form);
+        const checkRes = await checkDuplicateWaybill(payload);
+        if (checkRes?.isDuplicate && checkRes?.matches?.length > 0) {
+          setDuplicateWarning(checkRes);
+          return;
+        }
+      } catch (err) {
+        console.warn('[BookingWizard] Duplicate check failed silently:', err.message);
+      }
+    }
+
     executeSubmit();
   };
+
 
   // If newly created in create mode, show the success & receipt screen
   if (createdWaybill && mode === 'create') {
@@ -473,6 +491,71 @@ export default function BookingWizard({
           setStep(3);
         }}
       />
+
+      {/* Potential Duplicate Warning Modal */}
+      {duplicateWarning && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-[#0F1626] border border-amber-500/40 rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-start gap-3.5">
+              <div className="p-3 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 shrink-0">
+                <AlertCircle className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-white">Potential Duplicate Booking</h3>
+                <p className="text-xs text-[#8A99B3] mt-1">
+                  {duplicateWarning.matches[0]?.message || 'A matching booking was already found in the system.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-[#0A0E17] border border-[#1E2A42] rounded-2xl p-3.5 text-xs space-y-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-amber-400">Existing Booking Details</div>
+              {duplicateWarning.matches[0]?.waybills?.map((wb) => (
+                <div key={wb.id} className="flex items-center justify-between text-[#8A99B3]">
+                  <span className="font-semibold text-white">{wb.waybill_number}</span>
+                  <span className="truncate max-w-[160px]">{wb.consignor_name} ➡️ {wb.consignee_name}</span>
+                  <span className="font-bold text-cyan-300">₹{Number(wb.grand_total || 0).toLocaleString('en-IN')}</span>
+                </div>
+              ))}
+            </div>
+
+            <p className="text-xs text-[#8A99B3]">
+              Is this a <strong>separate new parcel</strong> or an <strong>accidental duplicate</strong>?
+            </p>
+
+            <div className="flex flex-col sm:flex-row items-center gap-2.5 pt-2">
+              <button
+                type="button"
+                onClick={() => setDuplicateWarning(null)}
+                className="w-full sm:flex-1 py-2.5 px-4 rounded-xl bg-[#141B2E] border border-[#1E2A42] text-xs font-semibold text-[#8A99B3] hover:text-white hover:bg-[#1E2A42] transition-colors cursor-pointer"
+              >
+                Cancel / Review
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const wbId = duplicateWarning.matches[0]?.waybills[0]?.id;
+                  if (wbId) window.open(`/waybills/${wbId}`, '_blank');
+                }}
+                className="w-full sm:flex-1 py-2.5 px-4 rounded-xl bg-[#1E2A42] border border-[#22D3EE]/30 text-xs font-semibold text-cyan-300 hover:bg-cyan-950/30 transition-colors cursor-pointer"
+              >
+                View Existing
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDuplicateWarning(null);
+                  executeSubmit();
+                }}
+                className="w-full sm:flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 text-slate-950 text-xs font-bold hover:brightness-110 transition-all shadow-md cursor-pointer"
+              >
+                Yes, Save Parcel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+

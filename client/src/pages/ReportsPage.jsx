@@ -10,10 +10,11 @@ import {
   Building2,
   ExternalLink,
   ChevronRight,
-  CheckCircle2,
   AlertCircle,
-  ArrowUpRight
+  ArrowUpRight,
+  Copy
 } from 'lucide-react';
+
 import { AreaChart, Area, Tooltip, ResponsiveContainer } from 'recharts';
 import { getReportsSummary, getCompanyBillingReport } from '../api/reportsApi';
 import { getCompanies } from '../api/companiesApi';
@@ -257,7 +258,18 @@ export default function ReportsPage() {
               Key metrics and reconciliation
             </p>
           </div>
+          <div className="ml-auto">
+            <button
+              type="button"
+              onClick={() => navigate('/duplicates')}
+              className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 hover:bg-amber-500/25 text-xs font-semibold transition-all cursor-pointer shadow-sm"
+            >
+              <Copy className="w-3.5 h-3.5 text-amber-400" />
+              <span>Duplicate Audit</span>
+            </button>
+          </div>
         </div>
+
 
         {/* Top Metric Cards - Horizontal Snap Scroll on Mobile / 5-Grid on Desktop */}
         <div className="flex md:grid md:grid-cols-5 gap-3 overflow-x-auto md:overflow-visible hide-scrollbar snap-x snap-mandatory -mx-4 px-4 md:mx-0 md:px-0 pb-1 md:pb-0">

@@ -9,8 +9,21 @@ if (typeof window !== 'undefined') {
     e.preventDefault();
   });
 
-  // Register Service Worker for offline capability
-  if ('serviceWorker' in navigator && process.env.NODE_ENV !== 'test') {
+  // In development, unregister SW & clear CacheStorage so changes reflect instantly
+  if (import.meta.env.DEV) {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then((registrations) => {
+        for (const reg of registrations) {
+          reg.unregister();
+        }
+      });
+    }
+    if ('caches' in window) {
+      caches.keys().then((keys) => {
+        for (const k of keys) caches.delete(k);
+      });
+    }
+  } else if ('serviceWorker' in navigator && process.env.NODE_ENV !== 'test') {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('/sw.js').then((reg) => {
         reg.update();

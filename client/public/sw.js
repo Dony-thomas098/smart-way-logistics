@@ -34,8 +34,15 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
 
-  // 1. Skip API requests — let Axios interceptor handle API & offline queue
-  if (url.pathname.startsWith('/api')) {
+  // 1. Skip API requests & Vite development HMR modules
+  if (
+    url.pathname.startsWith('/api') ||
+    url.pathname.startsWith('/@') ||
+    url.pathname.startsWith('/src/') ||
+    url.pathname.startsWith('/node_modules/') ||
+    url.pathname.includes('vite') ||
+    url.search.includes('t=')
+  ) {
     return;
   }
 

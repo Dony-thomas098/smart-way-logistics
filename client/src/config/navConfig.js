@@ -9,8 +9,10 @@ import {
   Truck,
   Building2,
   Users,
-  Search
+  Search,
+  Copy
 } from 'lucide-react';
+
 
 /**
  * Single source of truth for navigation configuration and role-based visibility.
@@ -41,6 +43,20 @@ export const NAV_ITEMS = [
     tab: true, // Tab on mobile for accountant & viewer
     moreGroup: 'Overview',
   },
+  {
+    id: 'duplicates',
+    to: '/duplicates',
+    label: 'Duplicate Audit',
+    subtitle: 'Invoice clashes & twin bookings',
+    emoji: '📑',
+    icon: Copy,
+    roles: ['admin', 'staff', 'accountant', 'viewer'],
+    matchPrefixes: ['/duplicates'],
+    rail: false,
+    tab: false,
+    moreGroup: 'Overview',
+  },
+
   {
     id: 'track',
     to: '/track',

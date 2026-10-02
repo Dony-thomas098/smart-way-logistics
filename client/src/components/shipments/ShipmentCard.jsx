@@ -72,12 +72,16 @@ export default function ShipmentCard({ waybill }) {
             {waybill.no_of_packages} {waybill.package_type || 'Pkgs'}
           </span>
 
-          {waybill.invoice_number && (
+          {waybill.invoice_number ? (
             <span
               className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-[#A78BFA]/15 text-[#A78BFA] border border-[#A78BFA]/30 truncate max-w-[130px]"
               title={`Invoice Number: ${waybill.invoice_number}`}
             >
               Inv: #{waybill.invoice_number}
+            </span>
+          ) : (
+            <span className="px-1.5 py-0.5 rounded text-[9px] font-mono text-[#5C6B87] border border-[#1E2A42]">
+              No Inv
             </span>
           )}
 

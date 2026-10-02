@@ -59,6 +59,8 @@ const EditBookingPage      = safeLazy(() => import('./pages/EditBookingPage'));
 const CompaniesPage        = safeLazy(() => import('./pages/CompaniesPage'));
 const CompanyStatementPage = safeLazy(() => import('./pages/CompanyStatementPage'));
 const DailyLogsPage        = safeLazy(() => import('./pages/DailyLogsPage'));
+const DuplicatesReviewPage = safeLazy(() => import('./pages/DuplicatesReviewPage'));
+
 
 // Background preload all routes on idle so navigation works seamlessly offline
 if (typeof window !== 'undefined') {
@@ -142,6 +144,22 @@ export default function App() {
                   element={
                     <ProtectedRoute roles={getNavRoles('reports')}>
                       <ReportsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/duplicates"
+                  element={
+                    <ProtectedRoute roles={['admin', 'staff', 'accountant', 'viewer']}>
+                      <DuplicatesReviewPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/reports/duplicates"
+                  element={
+                    <ProtectedRoute roles={['admin', 'staff', 'accountant', 'viewer']}>
+                      <DuplicatesReviewPage />
                     </ProtectedRoute>
                   }
                 />

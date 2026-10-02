@@ -31,12 +31,16 @@ export default function ShipmentRow({ waybill }) {
         >
           {waybill.waybill_number}
         </Link>
-        {waybill.invoice_number && (
+        {waybill.invoice_number ? (
           <span
             className="inline-block mt-0.5 px-1 py-0.2 text-[9px] font-mono font-semibold rounded bg-[#A78BFA]/15 text-[#A78BFA] border border-[#A78BFA]/30 whitespace-nowrap max-w-[120px] truncate"
             title={`Invoice: ${waybill.invoice_number}`}
           >
             Inv: #{waybill.invoice_number}
+          </span>
+        ) : (
+          <span className="inline-block mt-0.5 px-1 py-0.2 text-[9px] font-mono text-[#5C6B87] border border-[#1E2A42] rounded whitespace-nowrap">
+            No Inv #
           </span>
         )}
         {waybill.eway_bill_required && !waybill.eway_bill_number && (
@@ -53,7 +57,7 @@ export default function ShipmentRow({ waybill }) {
 
       {/* Consignor */}
       <td className="px-4 py-3 border-b border-[#1E2A42]/60">
-        <div className="font-semibold text-[#EEF2F7] truncate max-w-[140px]">
+        <div className="font-semibold text-[#EEF2F7] truncate max-w-[140px]" title={waybill.consignor_name}>
           {waybill.consignor_name || '—'}
         </div>
         <div className="text-[10px] text-[#5C6B87] truncate">
@@ -63,11 +67,12 @@ export default function ShipmentRow({ waybill }) {
 
       {/* Consignee */}
       <td className="px-4 py-3 border-b border-[#1E2A42]/60">
-        <div className="font-semibold text-[#EEF2F7] truncate max-w-[140px]">
+        <div className="font-semibold text-[#EEF2F7] truncate max-w-[140px]" title={waybill.consignee_name}>
           {waybill.consignee_name}
         </div>
-        <div className="text-[10px] text-[#5C6B87] truncate">
+        <div className="text-[10px] text-[#5C6B87] truncate" title={waybill.description || ''}>
           {waybill.no_of_packages} {waybill.package_type || 'pkgs'}
+          {waybill.description && ` • ${waybill.description}`}
         </div>
       </td>
 

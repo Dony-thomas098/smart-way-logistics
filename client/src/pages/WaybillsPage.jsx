@@ -3,7 +3,20 @@ import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { getWaybills } from '../api/waybillsApi';
 import { useAuth } from '../context/AuthContext';
 import { hasRole } from '../utils/rbac';
-import { Search, Plus, Filter, AlertCircle, Calendar, X, ChevronDown } from 'lucide-react';
+import {
+  Search,
+  Plus,
+  Calendar,
+  X,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+  Copy
+} from 'lucide-react';
+
 import PageHeader from '../components/ui/PageHeader';
 import { Chip, ChipRail } from '../components/ui/Chip';
 import ViewToggle from '../components/ui/ViewToggle';
@@ -13,7 +26,7 @@ import ShipmentCard from '../components/shipments/ShipmentCard';
 import ShipmentRow from '../components/shipments/ShipmentRow';
 
 const STATUS_CHIPS = [
-  { id: '', label: 'All' },
+  { id: '', label: 'All Status' },
   { id: 'booked', label: 'Booked' },
   { id: 'in_transit', label: 'In Transit' },
   { id: 'delivered', label: 'Delivered' },
@@ -21,6 +34,14 @@ const STATUS_CHIPS = [
 ];
 
 const PAGE_SIZE = 15;
+
+function getTodayISO() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
 
 export default function WaybillsPage({ embedded = false }) {
   const { user } = useAuth();
@@ -30,6 +51,7 @@ export default function WaybillsPage({ embedded = false }) {
   const urlSearch = searchParams.get('search') || searchParams.get('q') || searchParams.get('invoice') || '';
   const initialStatus = searchParams.get('status') || '';
   const initialEwayMissing = searchParams.get('eway_missing') === 'true';
+  const initialMissingInvoice = searchParams.get('missing_invoice') === 'true';
 
   const viewKey = `swl_view_shipments_${user?.id || 'default'}`;
   const [view, setView] = useState(() => localStorage.getItem(viewKey) || 'cards');
@@ -46,19 +68,32 @@ export default function WaybillsPage({ embedded = false }) {
   const [waybills, setWaybills] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState(urlSearch);
-  const [searchMode, setSearchMode] = useState(searchParams.get('mode') || (searchParams.get('invoice') ? 'invoice' : 'all')); // 'all' | 'invoice' | 'waybill' | 'party'
+  const [searchMode, setSearchMode] = useState(
+    searchParams.get('mode') || (searchParams.get('invoice') ? 'invoice' : 'all')
+  ); // 'all' | 'invoice' | 'waybill' | 'party'
   const [status, setStatus] = useState(initialStatus);
-  const [dateRangePreset, setDateRangePreset] = useState('all'); // 'today' | 'yesterday' | 'week' | 'custom' | 'all'
+
+  // Date Filtering State
+  const [dateRangePreset, setDateRangePreset] = useState('all'); // 'all' | 'today' | 'yesterday' | 'week' | 'month' | 'single' | 'custom'
+  const [selectedSingleDate, setSelectedSingleDate] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  const [ewayMissing, setEwayMissing] = useState(initialEwayMissing);
   const [showCustomDate, setShowCustomDate] = useState(false);
+
+  // Missing Fields Flags
+  const [ewayMissing, setEwayMissing] = useState(initialEwayMissing);
+  const [missingInvoice, setMissingInvoice] = useState(initialMissingInvoice);
+
+  // Sorting State
+  const [sortColumn, setSortColumn] = useState('date'); // 'date' | 'waybill_number' | 'amount' | 'consignor' | 'status'
+  const [sortDirection, setSortDirection] = useState('desc'); // 'asc' | 'desc'
+
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   // Reset pagination when filters change
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [search, searchMode, status, startDate, endDate, ewayMissing, dateRangePreset]);
+  }, [search, searchMode, status, startDate, endDate, ewayMissing, missingInvoice, dateRangePreset, sortColumn, sortDirection]);
 
   useEffect(() => {
     const q = searchParams.get('search') || searchParams.get('q') || searchParams.get('invoice') || '';
@@ -68,37 +103,89 @@ export default function WaybillsPage({ embedded = false }) {
     setStatus(st);
     const ew = searchParams.get('eway_missing') === 'true';
     setEwayMissing(ew);
+    const mi = searchParams.get('missing_invoice') === 'true';
+    setMissingInvoice(mi);
   }, [searchParams]);
 
   // Quick Date Preset helper
   const handleDatePreset = (preset) => {
     setDateRangePreset(preset);
-    const now = new Date();
-    const todayStr = now.toISOString().slice(0, 10);
+    const todayStr = getTodayISO();
 
     if (preset === 'today') {
+      setSelectedSingleDate(todayStr);
       setStartDate(todayStr);
       setEndDate(todayStr);
       setShowCustomDate(false);
     } else if (preset === 'yesterday') {
       const y = new Date();
       y.setDate(y.getDate() - 1);
-      const yStr = y.toISOString().slice(0, 10);
+      const yStr = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+      setSelectedSingleDate(yStr);
       setStartDate(yStr);
       setEndDate(yStr);
       setShowCustomDate(false);
     } else if (preset === 'week') {
       const w = new Date();
       w.setDate(w.getDate() - 7);
-      setStartDate(w.toISOString().slice(0, 10));
+      const wStr = `${w.getFullYear()}-${String(w.getMonth() + 1).padStart(2, '0')}-${String(w.getDate()).padStart(2, '0')}`;
+      setSelectedSingleDate('');
+      setStartDate(wStr);
+      setEndDate(todayStr);
+      setShowCustomDate(false);
+    } else if (preset === 'month') {
+      const now = new Date();
+      const firstDay = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+      setSelectedSingleDate('');
+      setStartDate(firstDay);
       setEndDate(todayStr);
       setShowCustomDate(false);
     } else if (preset === 'custom') {
       setShowCustomDate(true);
     } else {
+      // All time
+      setSelectedSingleDate('');
       setStartDate('');
       setEndDate('');
       setShowCustomDate(false);
+    }
+  };
+
+  // Step Single Date by +/- N days
+  const stepDate = (offsetDays) => {
+    const baseDate = selectedSingleDate ? new Date(selectedSingleDate) : new Date();
+    baseDate.setDate(baseDate.getDate() + offsetDays);
+    const year = baseDate.getFullYear();
+    const month = String(baseDate.getMonth() + 1).padStart(2, '0');
+    const day = String(baseDate.getDate()).padStart(2, '0');
+    const newDateStr = `${year}-${month}-${day}`;
+
+    setSelectedSingleDate(newDateStr);
+    setStartDate(newDateStr);
+    setEndDate(newDateStr);
+    setDateRangePreset('single');
+    setShowCustomDate(false);
+  };
+
+  // Direct Date input change
+  const handleSingleDateSelect = (dateStr) => {
+    if (!dateStr) {
+      handleDatePreset('all');
+      return;
+    }
+    setSelectedSingleDate(dateStr);
+    setStartDate(dateStr);
+    setEndDate(dateStr);
+    setDateRangePreset('single');
+    setShowCustomDate(false);
+  };
+
+  const handleSort = (column) => {
+    if (sortColumn === column) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortColumn(column);
+      setSortDirection(column === 'date' || column === 'amount' ? 'desc' : 'asc');
     }
   };
 
@@ -110,6 +197,7 @@ export default function WaybillsPage({ embedded = false }) {
         startDate,
         endDate,
         eway_missing: ewayMissing,
+        missing_invoice: missingInvoice,
       };
 
       if (search && search.trim()) {
@@ -137,17 +225,18 @@ export default function WaybillsPage({ embedded = false }) {
       loadData();
     }, 300);
     return () => clearTimeout(delayDebounce);
-  }, [search, searchMode, status, startDate, endDate, ewayMissing]);
+  }, [search, searchMode, status, startDate, endDate, ewayMissing, missingInvoice]);
 
-  // Client-side Strict Filtering Guarantee
+  // Client-side Strict Filtering & Sorting Guarantee
   const filteredWaybills = useMemo(() => {
     if (!waybills || !Array.isArray(waybills)) return [];
-    
-    let result = waybills;
+
+    let result = [...waybills];
     const query = (search || '').trim().toLowerCase();
 
+    // 1. Text Search Filter
     if (query) {
-      result = result.filter(wb => {
+      result = result.filter((wb) => {
         const inv = (wb.invoice_number || '').toLowerCase();
         const wbNo = (wb.waybill_number || '').toLowerCase();
         const consignor = (wb.consignor_name || '').toLowerCase();
@@ -155,6 +244,10 @@ export default function WaybillsPage({ embedded = false }) {
         const eway = (wb.eway_bill_number || '').toLowerCase();
         const fromLoc = (wb.from_location || '').toLowerCase();
         const toLoc = (wb.to_location || '').toLowerCase();
+        const desc = (wb.description || '').toLowerCase();
+        const pkgType = (wb.package_type || '').toLowerCase();
+        const consignorContact = (wb.consignor_contact || '').toLowerCase();
+        const consigneeMobile = (wb.consignee_mobile || '').toLowerCase();
 
         if (searchMode === 'invoice') {
           return inv.includes(query);
@@ -165,32 +258,78 @@ export default function WaybillsPage({ embedded = false }) {
         if (searchMode === 'party') {
           return consignor.includes(query) || consignee.includes(query);
         }
-        return inv.includes(query) ||
+        return (
+          inv.includes(query) ||
           wbNo.includes(query) ||
           consignor.includes(query) ||
           consignee.includes(query) ||
           eway.includes(query) ||
           fromLoc.includes(query) ||
-          toLoc.includes(query);
+          toLoc.includes(query) ||
+          desc.includes(query) ||
+          pkgType.includes(query) ||
+          consignorContact.includes(query) ||
+          consigneeMobile.includes(query)
+        );
       });
     }
 
+    // 2. Status Filter
     if (status) {
       if (status === 'in_transit') {
-        result = result.filter(wb => ['loaded', 'in_transit', 'arrived', 'out_for_delivery'].includes(wb.status));
+        result = result.filter((wb) =>
+          ['loaded', 'in_transit', 'arrived', 'out_for_delivery'].includes(wb.status)
+        );
       } else {
-        result = result.filter(wb => wb.status === status);
+        result = result.filter((wb) => wb.status === status);
       }
     }
 
+    // 3. Missing Invoice Filter
+    if (missingInvoice) {
+      result = result.filter((wb) => !wb.invoice_number || !wb.invoice_number.trim());
+    }
+
+    // 4. Missing E-Way Bill Filter
     if (ewayMissing) {
-      result = result.filter(wb => 
-        parseFloat(wb.grand_total) >= 50000 && !wb.eway_bill_number && wb.status !== 'delivered'
+      result = result.filter(
+        (wb) => parseFloat(wb.grand_total) >= 50000 && !wb.eway_bill_number && wb.status !== 'delivered'
       );
     }
 
+    // 5. Sorting
+    result.sort((a, b) => {
+      let valA, valB;
+      if (sortColumn === 'date') {
+        valA = new Date(a.booking_date || a.created_at).getTime();
+        valB = new Date(b.booking_date || b.created_at).getTime();
+      } else if (sortColumn === 'amount') {
+        valA = parseFloat(a.grand_total || 0);
+        valB = parseFloat(b.grand_total || 0);
+      } else if (sortColumn === 'waybill_number') {
+        valA = (a.waybill_number || '').toLowerCase();
+        valB = (b.waybill_number || '').toLowerCase();
+      } else if (sortColumn === 'consignor') {
+        valA = (a.consignor_name || '').toLowerCase();
+        valB = (b.consignor_name || '').toLowerCase();
+      } else if (sortColumn === 'consignee') {
+        valA = (a.consignee_name || '').toLowerCase();
+        valB = (b.consignee_name || '').toLowerCase();
+      } else if (sortColumn === 'status') {
+        valA = (a.status || '').toLowerCase();
+        valB = (b.status || '').toLowerCase();
+      } else {
+        valA = a[sortColumn];
+        valB = b[sortColumn];
+      }
+
+      if (valA < valB) return sortDirection === 'asc' ? -1 : 1;
+      if (valA > valB) return sortDirection === 'asc' ? 1 : -1;
+      return 0;
+    });
+
     return result;
-  }, [waybills, search, searchMode, status, ewayMissing]);
+  }, [waybills, search, searchMode, status, missingInvoice, ewayMissing, sortColumn, sortDirection]);
 
   // Paginated visible waybills (loads 15 at a time)
   const displayedWaybills = useMemo(() => {
@@ -239,7 +378,16 @@ export default function WaybillsPage({ embedded = false }) {
     if (searchMode === 'invoice') return 'Search by Customer Invoice Number (e.g. 2560)...';
     if (searchMode === 'waybill') return 'Search by Consignment # (e.g. SWL530)...';
     if (searchMode === 'party') return 'Search by Consignor or Consignee Business Name...';
-    return 'Search by waybill #, invoice #, consignee, consignor, or route...';
+    return 'Search by waybill #, invoice #, cargo item, party, or route...';
+  };
+
+  const getSortIcon = (col) => {
+    if (sortColumn !== col) return <ArrowUpDown className="w-3 h-3 text-[#5C6B87] opacity-60 ml-1" />;
+    return sortDirection === 'asc' ? (
+      <ArrowUp className="w-3 h-3 text-[#22D3EE] ml-1" />
+    ) : (
+      <ArrowDown className="w-3 h-3 text-[#22D3EE] ml-1" />
+    );
   };
 
   return (
@@ -253,7 +401,16 @@ export default function WaybillsPage({ embedded = false }) {
             subtitle="Manage, track, and monitor all booked waybills"
             backTo="/dashboard"
             rightAction={
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 sm:gap-3">
+                <button
+                  type="button"
+                  onClick={() => navigate('/duplicates')}
+                  className="flex items-center gap-1.5 px-3 py-2 bg-amber-500/10 border border-amber-500/20 text-amber-300 hover:bg-amber-500/20 text-xs font-semibold rounded-xl transition-all cursor-pointer"
+                  title="Scan for duplicate waybills and invoice clashes"
+                >
+                  <Copy className="w-3.5 h-3.5 text-amber-400" />
+                  <span className="hidden md:inline">Duplicates</span>
+                </button>
                 <ViewToggle view={view} onChange={handleViewChange} />
                 {canBook && (
                   <button
@@ -267,55 +424,120 @@ export default function WaybillsPage({ embedded = false }) {
                 )}
               </div>
             }
+
           />
         )}
 
-        {/* Date Filter Chips Rail */}
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <ChipRail>
-            <Chip
-              variant="date"
-              active={dateRangePreset === 'all'}
+        {/* ── Interactive Date Selector & Day Navigation Bar ──────────────────────── */}
+        <div className="flex items-center justify-between gap-2.5 flex-wrap bg-[#141B2E]/90 border border-[#1E2A42] rounded-2xl p-2 sm:p-2.5 shadow-sm">
+          {/* Day Stepper & Inline Calendar Input */}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              type="button"
+              onClick={() => stepDate(-1)}
+              title="Previous Day"
+              className="p-1.5 rounded-xl bg-[#0F1626] border border-[#1E2A42] text-[#8A99B3] hover:text-[#EEF2F7] hover:border-[#22D3EE]/40 active:scale-95 transition-all cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+
+            {/* Direct Date Input Styled Box */}
+            <div className="relative flex items-center bg-[#0F1626] border border-[#1E2A42] rounded-xl px-2.5 py-1 text-xs text-[#EEF2F7] hover:border-[#22D3EE]/50 focus-within:border-[#22D3EE] transition-all">
+              <Calendar className="w-3.5 h-3.5 text-[#22D3EE] mr-1.5 shrink-0" />
+              <input
+                type="date"
+                value={selectedSingleDate}
+                onChange={(e) => handleSingleDateSelect(e.target.value)}
+                className="bg-transparent text-xs text-[#EEF2F7] focus:outline-none [color-scheme:dark] cursor-pointer"
+                title="Select specific date"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => stepDate(1)}
+              title="Next Day"
+              className="p-1.5 rounded-xl bg-[#0F1626] border border-[#1E2A42] text-[#8A99B3] hover:text-[#EEF2F7] hover:border-[#22D3EE]/40 active:scale-95 transition-all cursor-pointer"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+
+            {selectedSingleDate && (
+              <button
+                type="button"
+                onClick={() => handleDatePreset('all')}
+                className="text-[11px] text-[#8A99B3] hover:text-red-400 p-1 flex items-center gap-1 cursor-pointer"
+                title="Clear date filter"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Reset Date</span>
+              </button>
+            )}
+          </div>
+
+          {/* Quick Date Presets */}
+          <div className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar">
+            <button
+              type="button"
               onClick={() => handleDatePreset('all')}
+              className={`px-2.5 py-1 rounded-xl text-[11px] font-semibold transition-all cursor-pointer ${
+                dateRangePreset === 'all'
+                  ? 'bg-[#22D3EE] text-[#062028] shadow-[0_0_8px_rgba(34,211,238,0.25)]'
+                  : 'bg-[#0F1626] text-[#8A99B3] hover:text-[#EEF2F7] border border-[#1E2A42]'
+              }`}
             >
               All Time
-            </Chip>
-            <Chip
-              variant="date"
-              active={dateRangePreset === 'today'}
+            </button>
+            <button
+              type="button"
               onClick={() => handleDatePreset('today')}
+              className={`px-2.5 py-1 rounded-xl text-[11px] font-semibold transition-all cursor-pointer ${
+                dateRangePreset === 'today'
+                  ? 'bg-[#22D3EE] text-[#062028] shadow-[0_0_8px_rgba(34,211,238,0.25)]'
+                  : 'bg-[#0F1626] text-[#8A99B3] hover:text-[#EEF2F7] border border-[#1E2A42]'
+              }`}
             >
               Today
-            </Chip>
-            <Chip
-              variant="date"
-              active={dateRangePreset === 'yesterday'}
+            </button>
+            <button
+              type="button"
               onClick={() => handleDatePreset('yesterday')}
+              className={`px-2.5 py-1 rounded-xl text-[11px] font-semibold transition-all cursor-pointer ${
+                dateRangePreset === 'yesterday'
+                  ? 'bg-[#22D3EE] text-[#062028] shadow-[0_0_8px_rgba(34,211,238,0.25)]'
+                  : 'bg-[#0F1626] text-[#8A99B3] hover:text-[#EEF2F7] border border-[#1E2A42]'
+              }`}
             >
               Yesterday
-            </Chip>
-            <Chip
-              variant="date"
-              active={dateRangePreset === 'week'}
+            </button>
+            <button
+              type="button"
               onClick={() => handleDatePreset('week')}
+              className={`px-2.5 py-1 rounded-xl text-[11px] font-semibold transition-all cursor-pointer ${
+                dateRangePreset === 'week'
+                  ? 'bg-[#22D3EE] text-[#062028] shadow-[0_0_8px_rgba(34,211,238,0.25)]'
+                  : 'bg-[#0F1626] text-[#8A99B3] hover:text-[#EEF2F7] border border-[#1E2A42]'
+              }`}
             >
-              This Week
-            </Chip>
-            <Chip
-              variant="date"
-              active={dateRangePreset === 'custom'}
+              7 Days
+            </button>
+            <button
+              type="button"
               onClick={() => handleDatePreset('custom')}
+              className={`px-2.5 py-1 rounded-xl text-[11px] font-semibold transition-all cursor-pointer ${
+                dateRangePreset === 'custom' || showCustomDate
+                  ? 'bg-[#22D3EE] text-[#062028] shadow-[0_0_8px_rgba(34,211,238,0.25)]'
+                  : 'bg-[#0F1626] text-[#8A99B3] hover:text-[#EEF2F7] border border-[#1E2A42]'
+              }`}
             >
-              Custom
-            </Chip>
-          </ChipRail>
-
-          {embedded && <ViewToggle view={view} onChange={handleViewChange} />}
+              Custom Range
+            </button>
+          </div>
         </div>
 
         {/* Custom Date Range Picker Accordion */}
         {showCustomDate && (
-          <div className="bg-[#141B2E] border border-[#1E2A42] rounded-2xl p-4 flex items-center gap-3 flex-wrap animate-in fade-in duration-150">
+          <div className="bg-[#141B2E] border border-[#1E2A42] rounded-2xl p-3.5 flex items-center gap-3 flex-wrap animate-in fade-in duration-150">
             <div className="flex items-center gap-2">
               <span className="text-xs text-[#8A99B3]">From:</span>
               <input
@@ -393,9 +615,11 @@ export default function WaybillsPage({ embedded = false }) {
 
           {/* Input Bar */}
           <div className="relative w-full">
-            <Search className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors ${
-              searchMode === 'invoice' ? 'text-[#A78BFA]' : 'text-[#5C6B87]'
-            }`} />
+            <Search
+              className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors ${
+                searchMode === 'invoice' ? 'text-[#A78BFA]' : 'text-[#5C6B87]'
+              }`}
+            />
             <input
               type="text"
               value={search}
@@ -420,54 +644,94 @@ export default function WaybillsPage({ embedded = false }) {
           </div>
         </div>
 
-        {/* Status Chips Rail & Active Filters Indicator */}
+        {/* Status & Compliance Filter Chips Rail */}
         <div className="space-y-2">
-          <ChipRail>
-            {STATUS_CHIPS.map((chip) => {
-              const isActive = status === chip.id;
-              return (
-                <Chip
-                  key={chip.id}
-                  active={isActive}
-                  onClick={() => {
-                    setStatus(chip.id);
-                    setSearchParams((prev) => {
-                      if (chip.id) prev.set('status', chip.id);
-                      else prev.delete('status');
-                      return prev;
-                    });
-                  }}
-                >
-                  {chip.label}
-                </Chip>
-              );
-            })}
-          </ChipRail>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <ChipRail>
+              {STATUS_CHIPS.map((chip) => {
+                const isActive = status === chip.id;
+                return (
+                  <Chip
+                    key={chip.id}
+                    active={isActive}
+                    onClick={() => {
+                      setStatus(chip.id);
+                      setSearchParams((prev) => {
+                        if (chip.id) prev.set('status', chip.id);
+                        else prev.delete('status');
+                        return prev;
+                      });
+                    }}
+                  >
+                    {chip.label}
+                  </Chip>
+                );
+              })}
+
+              {/* Missing Invoice # Quick Filter */}
+              <Chip
+                active={missingInvoice}
+                onClick={() => {
+                  setMissingInvoice((prev) => !prev);
+                  setSearchParams((prev) => {
+                    if (!missingInvoice) prev.set('missing_invoice', 'true');
+                    else prev.delete('missing_invoice');
+                    return prev;
+                  });
+                }}
+              >
+                <span className="flex items-center gap-1">
+                  <span>📄</span>
+                  <span>Missing Invoice #</span>
+                </span>
+              </Chip>
+
+              {/* Missing E-Way Bill Quick Filter */}
+              <Chip
+                active={ewayMissing}
+                onClick={() => {
+                  setEwayMissing((prev) => !prev);
+                  setSearchParams((prev) => {
+                    if (!ewayMissing) prev.set('eway_missing', 'true');
+                    else prev.delete('eway_missing');
+                    return prev;
+                  });
+                }}
+              >
+                Missing E-Way
+              </Chip>
+            </ChipRail>
+
+            {embedded && <ViewToggle view={view} onChange={handleViewChange} />}
+          </div>
 
           {/* Active Filter Indicators */}
-          {(search || searchMode !== 'all' || ewayMissing) && (
+          {(search || searchMode !== 'all' || ewayMissing || missingInvoice || selectedSingleDate) && (
             <div className="flex items-center gap-2 flex-wrap pt-1 text-xs">
               <span className="text-[#8A99B3] text-[11px]">Active Filters:</span>
-              {search && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#141B2E] border border-[#1E2A42] text-[#EEF2F7] text-[11px]">
-                  <span>{searchMode === 'invoice' ? 'Invoice' : 'Search'}: <strong className="text-[#22D3EE] font-mono">"{search}"</strong></span>
-                  <button
-                    type="button"
-                    onClick={() => setSearch('')}
-                    className="hover:text-red-400 p-0.5"
-                  >
+              {selectedSingleDate && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#22D3EE]/15 border border-[#22D3EE]/30 text-[#22D3EE] text-[11px]">
+                  <span>Date: <strong>{selectedSingleDate}</strong></span>
+                  <button type="button" onClick={() => handleDatePreset('all')} className="hover:text-red-400 p-0.5">
                     <X className="w-3 h-3" />
                   </button>
                 </span>
               )}
-              {searchMode !== 'all' && (
+              {missingInvoice && (
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#A78BFA]/15 border border-[#A78BFA]/30 text-[#A78BFA] text-[11px]">
-                  <span>Mode: <strong>{searchMode === 'invoice' ? 'Invoice Filter' : searchMode}</strong></span>
-                  <button
-                    type="button"
-                    onClick={() => setSearchMode('all')}
-                    className="hover:text-red-400 p-0.5"
-                  >
+                  <span>Missing Invoice</span>
+                  <button type="button" onClick={() => setMissingInvoice(false)} className="hover:text-red-400 p-0.5">
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
+              {search && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#141B2E] border border-[#1E2A42] text-[#EEF2F7] text-[11px]">
+                  <span>
+                    {searchMode === 'invoice' ? 'Invoice' : 'Search'}:{' '}
+                    <strong className="text-[#22D3EE] font-mono">"{search}"</strong>
+                  </span>
+                  <button type="button" onClick={() => setSearch('')} className="hover:text-red-400 p-0.5">
                     <X className="w-3 h-3" />
                   </button>
                 </span>
@@ -479,6 +743,8 @@ export default function WaybillsPage({ embedded = false }) {
                   setSearchMode('all');
                   setStatus('');
                   setEwayMissing(false);
+                  setMissingInvoice(false);
+                  handleDatePreset('all');
                   setSearchParams({});
                 }}
                 className="text-[11px] text-[#8A99B3] hover:text-[#EEF2F7] underline ml-1 cursor-pointer"
@@ -488,26 +754,6 @@ export default function WaybillsPage({ embedded = false }) {
             </div>
           )}
         </div>
-
-        {/* Missing E-Way Bill Notice Filter */}
-        {ewayMissing && (
-          <div className="bg-[#22D3EE]/10 border border-[#22D3EE]/30 text-[#22D3EE] text-xs px-4 py-2.5 rounded-2xl flex justify-between items-center">
-            <span>Filtering by <strong>Missing E-Way Bills (Transit compliance risk)</strong></span>
-            <button
-              type="button"
-              onClick={() => {
-                setEwayMissing(false);
-                setSearchParams((prev) => {
-                  prev.delete('eway_missing');
-                  return prev;
-                });
-              }}
-              className="font-bold underline hover:text-cyan-300 cursor-pointer"
-            >
-              Show All
-            </button>
-          </div>
-        )}
       </div>
 
       {/* Content Rendering: Loading / Empty / Cards / List */}
@@ -544,7 +790,7 @@ export default function WaybillsPage({ embedded = false }) {
             <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
               {searchMode === 'invoice'
                 ? 'Check if the invoice number was entered during booking or search across all fields.'
-                : 'Try adjusting your search query, status filters, or date range.'}
+                : 'Try adjusting your search query, status filters, or selected date.'}
             </p>
           </div>
 
@@ -558,13 +804,14 @@ export default function WaybillsPage({ embedded = false }) {
                 Search across all fields
               </button>
             )}
-            {(search || status || dateRangePreset !== 'all') && (
+            {(search || status || dateRangePreset !== 'all' || missingInvoice) && (
               <button
                 type="button"
                 onClick={() => {
                   setSearch('');
                   setSearchMode('all');
                   setStatus('');
+                  setMissingInvoice(false);
                   handleDatePreset('all');
                 }}
                 className="px-4 py-2 bg-[#0F1626] border border-[#1E2A42] text-slate-300 hover:text-white font-semibold text-xs rounded-xl hover:bg-[#1E2A42] transition-colors cursor-pointer"
@@ -604,7 +851,9 @@ export default function WaybillsPage({ embedded = false }) {
                 className="flex items-center gap-2 px-6 py-3 bg-[#141B2E] border border-[#22D3EE]/40 hover:border-[#22D3EE] text-[#22D3EE] hover:bg-[#22D3EE]/10 font-bold text-xs rounded-2xl shadow-[0_0_15px_rgba(34,211,238,0.15)] transition-all cursor-pointer hover:scale-105 active:scale-95"
               >
                 <ChevronDown className="w-4 h-4 text-[#22D3EE] animate-bounce" />
-                <span>Load More Waybills ({Math.min(PAGE_SIZE, filteredWaybills.length - visibleCount)} remaining)</span>
+                <span>
+                  Load More Waybills ({Math.min(PAGE_SIZE, filteredWaybills.length - visibleCount)} remaining)
+                </span>
               </button>
             </div>
           )}
@@ -619,17 +868,63 @@ export default function WaybillsPage({ embedded = false }) {
         <div className="space-y-4">
           <div className="bg-[#141B2E] border border-[#1E2A42] rounded-2xl overflow-x-auto">
             <table className="w-full text-left text-xs border-separate border-spacing-0">
-              <thead className="bg-[#0F1626] text-[10px] uppercase font-bold text-[#8A99B3] tracking-wider">
+              <thead className="bg-[#0F1626] text-[10px] uppercase font-bold text-[#8A99B3] tracking-wider select-none">
                 <tr>
-                  <th className="sticky left-0 z-20 bg-[#0F1626] px-4 py-3 border-b border-r border-[#1E2A42] shadow-[3px_0_6px_rgba(0,0,0,0.35)] whitespace-nowrap">
-                    Waybill #
+                  <th
+                    onClick={() => handleSort('waybill_number')}
+                    className="sticky left-0 z-20 bg-[#0F1626] px-4 py-3 border-b border-r border-[#1E2A42] shadow-[3px_0_6px_rgba(0,0,0,0.35)] whitespace-nowrap cursor-pointer hover:text-[#EEF2F7] transition-colors"
+                  >
+                    <div className="flex items-center">
+                      <span>Waybill #</span>
+                      {getSortIcon('waybill_number')}
+                    </div>
                   </th>
-                  <th className="px-4 py-3 border-b border-[#1E2A42] whitespace-nowrap">Date</th>
-                  <th className="px-4 py-3 border-b border-[#1E2A42] whitespace-nowrap">Consignor</th>
-                  <th className="px-4 py-3 border-b border-[#1E2A42] whitespace-nowrap">Consignee</th>
+                  <th
+                    onClick={() => handleSort('date')}
+                    className="px-4 py-3 border-b border-[#1E2A42] whitespace-nowrap cursor-pointer hover:text-[#EEF2F7] transition-colors"
+                  >
+                    <div className="flex items-center">
+                      <span>Date</span>
+                      {getSortIcon('date')}
+                    </div>
+                  </th>
+                  <th
+                    onClick={() => handleSort('consignor')}
+                    className="px-4 py-3 border-b border-[#1E2A42] whitespace-nowrap cursor-pointer hover:text-[#EEF2F7] transition-colors"
+                  >
+                    <div className="flex items-center">
+                      <span>Consignor</span>
+                      {getSortIcon('consignor')}
+                    </div>
+                  </th>
+                  <th
+                    onClick={() => handleSort('consignee')}
+                    className="px-4 py-3 border-b border-[#1E2A42] whitespace-nowrap cursor-pointer hover:text-[#EEF2F7] transition-colors"
+                  >
+                    <div className="flex items-center">
+                      <span>Consignee</span>
+                      {getSortIcon('consignee')}
+                    </div>
+                  </th>
                   <th className="px-4 py-3 border-b border-[#1E2A42] whitespace-nowrap">Route</th>
-                  <th className="px-4 py-3 border-b border-[#1E2A42] text-right whitespace-nowrap">Amount</th>
-                  <th className="px-4 py-3 border-b border-[#1E2A42] text-center whitespace-nowrap">Status</th>
+                  <th
+                    onClick={() => handleSort('amount')}
+                    className="px-4 py-3 border-b border-[#1E2A42] text-right whitespace-nowrap cursor-pointer hover:text-[#EEF2F7] transition-colors"
+                  >
+                    <div className="flex items-center justify-end">
+                      <span>Amount</span>
+                      {getSortIcon('amount')}
+                    </div>
+                  </th>
+                  <th
+                    onClick={() => handleSort('status')}
+                    className="px-4 py-3 border-b border-[#1E2A42] text-center whitespace-nowrap cursor-pointer hover:text-[#EEF2F7] transition-colors"
+                  >
+                    <div className="flex items-center justify-center">
+                      <span>Status</span>
+                      {getSortIcon('status')}
+                    </div>
+                  </th>
                   <th className="px-4 py-3 border-b border-[#1E2A42] text-right whitespace-nowrap">Action</th>
                 </tr>
               </thead>
@@ -654,7 +949,9 @@ export default function WaybillsPage({ embedded = false }) {
                 className="flex items-center gap-2 px-6 py-3 bg-[#141B2E] border border-[#22D3EE]/40 hover:border-[#22D3EE] text-[#22D3EE] hover:bg-[#22D3EE]/10 font-bold text-xs rounded-2xl shadow-[0_0_15px_rgba(34,211,238,0.15)] transition-all cursor-pointer hover:scale-105 active:scale-95"
               >
                 <ChevronDown className="w-4 h-4 text-[#22D3EE] animate-bounce" />
-                <span>Load More Waybills ({Math.min(PAGE_SIZE, filteredWaybills.length - visibleCount)} remaining)</span>
+                <span>
+                  Load More Waybills ({Math.min(PAGE_SIZE, filteredWaybills.length - visibleCount)} remaining)
+                </span>
               </button>
             </div>
           )}
