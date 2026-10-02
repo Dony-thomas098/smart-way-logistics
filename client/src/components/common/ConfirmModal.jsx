@@ -1,4 +1,5 @@
 import React from 'react';
+import useModalBackHandler from '../../utils/useModalBackHandler';
 
 export default function ConfirmModal({
   isOpen,
@@ -12,6 +13,8 @@ export default function ConfirmModal({
   isAlert = false,
   isLoading = false,
 }) {
+  useModalBackHandler(isOpen, onCancel || onConfirm, !isLoading);
+
   if (!isOpen) return null;
 
   const iconColors = {

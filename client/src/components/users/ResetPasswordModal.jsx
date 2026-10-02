@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, KeyRound, RefreshCw, X, Check, AlertCircle } from 'lucide-react';
 import { resetUserPassword } from '../../api/usersApi';
+import useModalBackHandler from '../../utils/useModalBackHandler';
 
 export default function ResetPasswordModal({ user, isOpen, onClose, onSuccess }) {
+  useModalBackHandler(isOpen, onClose, !loading);
+
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  getTrip, createTrip, updateTrip,
+  getTrip, createTrip, updateTrip, deleteTrip,
   addWaybillToTrip, reorderStop as apiReorderStop, removeStop as apiRemoveStop,
   getUnassignedWaybillsByDistrict, getWaybillDistricts,
 } from '../api/tripsApi';
@@ -15,12 +15,14 @@ import {
   removeStop as localRemoveStop,
 } from '../utils/tripLogic';
 import { useAuth } from '../context/AuthContext';
+import { hasRole } from '../utils/rbac';
 import { ArrowLeft, Plus, Trash2, ArrowUp, ArrowDown, MapPin, Truck, User, Calendar, CheckCircle2, AlertCircle, Search, Package } from 'lucide-react';
 import PageHeader from '../components/ui/PageHeader';
 import Card from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
 import { Chip } from '../components/ui/Chip';
 import Field from '../components/ui/Field';
+import ConfirmModal from '../components/common/ConfirmModal';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const pct = (load, cap) => cap > 0 ? Math.min(100, Math.round((load / cap) * 100)) : 0;
@@ -34,7 +36,9 @@ const formatDate = (d) => {
 };
 
 export default function TripBuilderPage() {
-  const { id } = useParams();   // undefined = new trip
+  const { id: pathId } = useParams();
+  const [searchParams] = useSearchParams();
+  const id = pathId || searchParams.get('id');   // supports both /trips/:id and /trips/builder?id=
   const navigate = useNavigate();
   const { user: authUser } = useAuth();
   const isNew = !id;
@@ -59,9 +63,27 @@ export default function TripBuilderPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [confirmDeleteTrip, setConfirmDeleteTrip] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [selectedWaybills, setSelectedWaybills] = useState([]);
+
+  const canDelete = hasRole(authUser, 'admin', 'staff');
+
+  async function handleDeleteTrip() {
+    if (!trip?.id) return;
+    setIsDeleting(true);
+    setError('');
+    try {
+      await deleteTrip(trip.id);
+      setConfirmDeleteTrip(false);
+      navigate('/trips');
+    } catch (err) {
+      setError(err?.message || 'Failed to delete trip.');
+      setIsDeleting(false);
+    }
+  }
 
   // Close suggestions on click outside
   useEffect(() => {
@@ -293,7 +315,19 @@ export default function TripBuilderPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 flex-wrap sm:flex-nowrap">
+            {!isNew && canDelete && (
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteTrip(true)}
+                disabled={isDeleting || saving}
+                className="px-3.5 py-2 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-[#F87171] border border-red-500/30 text-xs sm:text-sm font-bold flex items-center gap-1.5 transition-all"
+                title="Delete this trip"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>Delete</span>
+              </button>
+            )}
             {!isNew && (
               <select
                 value={header.status}
@@ -744,6 +778,19 @@ export default function TripBuilderPage() {
             Configure vehicle, driver, date, and district above, then click <strong className="text-[#EEF2F7]">Create Trip</strong> to start building your route stops.
           </Card>
         )}
+
+        {/* Delete Confirmation Modal */}
+        <ConfirmModal
+          isOpen={confirmDeleteTrip}
+          title="Delete Trip"
+          message={`Are you sure you want to delete this trip (${trip?.district || 'route'})? All stop assignments will be unlinked and returned to the unassigned pool.`}
+          confirmText="Delete Trip"
+          cancelText="Cancel"
+          type="danger"
+          isLoading={isDeleting}
+          onConfirm={handleDeleteTrip}
+          onCancel={() => !isDeleting && setConfirmDeleteTrip(false)}
+        />
       </div>
     </div>
   );

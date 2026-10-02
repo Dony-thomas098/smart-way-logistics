@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { createVehicle, updateVehicle } from '../../api/vehiclesApi';
+import useModalBackHandler from '../../utils/useModalBackHandler';
 
 const EMPTY_FORM = {
   vehicle_number: '',
@@ -11,6 +12,8 @@ const EMPTY_FORM = {
 };
 
 export default function VehicleFormModal({ isOpen, onClose, onSaved, vehicle = null }) {
+  useModalBackHandler(isOpen, onClose);
+
   const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');

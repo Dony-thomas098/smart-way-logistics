@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { NetworkProvider } from './context/NetworkContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import AppShell from './components/AppShell';
 import { NAV_ITEMS } from './config/navConfig';
@@ -109,164 +110,173 @@ function RootRedirect() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
-        <Suspense fallback={<PageLoader />}>
-          <Routes>
-            {/* ── Public & Hybrid Routes ──────────────────────────────────── */}
-            <Route path="/login"                element={<LoginPage />} />
-            <Route path="/setup"                element={<InitialSetupPage />} />
-            <Route path="/track"                element={<TrackingRoute />} />
-            <Route path="/track/:waybill_number" element={<TrackingRoute />} />
+      <NetworkProvider>
+        <AuthProvider>
+          <Suspense fallback={<PageLoader />}>
+            <Routes>
+              {/* ── Public & Hybrid Routes ──────────────────────────────────── */}
+              <Route path="/login"                element={<LoginPage />} />
+              <Route path="/setup"                element={<InitialSetupPage />} />
+              <Route path="/track"                element={<TrackingRoute />} />
+              <Route path="/track/:waybill_number" element={<TrackingRoute />} />
 
-            {/* ── Protected Persistent Layout Route ──────────────────────── */}
-            <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
-              {/* Overview */}
-              <Route path="/dashboard" element={<DashboardPage />} />
-              <Route
-                path="/reports"
-                element={
-                  <ProtectedRoute roles={getNavRoles('reports')}>
-                    <ReportsPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/reports/companies/:companyId"
-                element={
-                  <ProtectedRoute roles={getNavRoles('reports')}>
-                    <CompanyStatementPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/companies/:companyId"
-                element={
-                  <ProtectedRoute roles={getNavRoles('companies')}>
-                    <CompanyStatementPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/companies/:companyId/statement"
-                element={
-                  <ProtectedRoute roles={getNavRoles('companies')}>
-                    <CompanyStatementPage />
-                  </ProtectedRoute>
-                }
-              />
+              {/* ── Protected Persistent Layout Route ──────────────────────── */}
+              <Route element={<ProtectedRoute><AppShell /></ProtectedRoute>}>
+                {/* Overview */}
+                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route
+                  path="/reports"
+                  element={
+                    <ProtectedRoute roles={getNavRoles('reports')}>
+                      <ReportsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/reports/companies/:companyId"
+                  element={
+                    <ProtectedRoute roles={getNavRoles('reports')}>
+                      <CompanyStatementPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/companies/:companyId"
+                  element={
+                    <ProtectedRoute roles={getNavRoles('companies')}>
+                      <CompanyStatementPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/companies/:companyId/statement"
+                  element={
+                    <ProtectedRoute roles={getNavRoles('companies')}>
+                      <CompanyStatementPage />
+                    </ProtectedRoute>
+                  }
+                />
 
-              {/* Operations */}
-              <Route
-                path="/shipments"
-                element={
-                  <ProtectedRoute roles={getNavRoles('shipments')}>
-                    <ShipmentsPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/bookings/edit/:id"
-                element={
-                  <ProtectedRoute roles={getNavRoles('shipments')}>
-                    <EditBookingPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/trips"
-                element={
-                  <ProtectedRoute roles={getNavRoles('trips')}>
-                    <TripsPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/trips/new"
-                element={
-                  <ProtectedRoute roles={getNavRoles('trips')}>
-                    <TripBuilderPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/trips/:id"
-                element={
-                  <ProtectedRoute roles={getNavRoles('trips')}>
-                    <TripBuilderPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/trips/builder/:id"
-                element={
-                  <ProtectedRoute roles={getNavRoles('trips')}>
-                    <TripBuilderPage />
-                  </ProtectedRoute>
-                }
-              />
+                {/* Operations */}
+                <Route
+                  path="/shipments"
+                  element={
+                    <ProtectedRoute roles={getNavRoles('shipments')}>
+                      <ShipmentsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/bookings/edit/:id"
+                  element={
+                    <ProtectedRoute roles={getNavRoles('shipments')}>
+                      <EditBookingPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/trips"
+                  element={
+                    <ProtectedRoute roles={getNavRoles('trips')}>
+                      <TripsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/trips/new"
+                  element={
+                    <ProtectedRoute roles={getNavRoles('trips')}>
+                      <TripBuilderPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/trips/:id"
+                  element={
+                    <ProtectedRoute roles={getNavRoles('trips')}>
+                      <TripBuilderPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/trips/builder/:id"
+                  element={
+                    <ProtectedRoute roles={getNavRoles('trips')}>
+                      <TripBuilderPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/trips/builder"
+                  element={
+                    <ProtectedRoute roles={getNavRoles('trips')}>
+                      <TripBuilderPage />
+                    </ProtectedRoute>
+                  }
+                />
 
-              {/* Fleet & Staff */}
-              <Route path="/fleet-staff" element={<FleetStaffPage />} />
-              <Route path="/staff/:id"   element={<StaffDetailsPage />} />
+                {/* Fleet & Staff */}
+                <Route path="/fleet-staff" element={<FleetStaffPage />} />
+                <Route path="/staff/:id"   element={<StaffDetailsPage />} />
 
-              {/* Daily Logs */}
-              <Route path="/daily-logs" element={<DailyLogsPage />} />
+                {/* Daily Logs */}
+                <Route path="/daily-logs" element={<DailyLogsPage />} />
 
-              {/* Finance */}
-              <Route path="/payments" element={<PaymentsLedgerPage />} />
-              <Route
-                path="/payroll"
-                element={
-                  <ProtectedRoute roles={getNavRoles('payroll')}>
-                    <SalariesPage />
-                  </ProtectedRoute>
-                }
-              />
+                {/* Finance */}
+                <Route path="/payments" element={<PaymentsLedgerPage />} />
+                <Route
+                  path="/payroll"
+                  element={
+                    <ProtectedRoute roles={getNavRoles('payroll')}>
+                      <SalariesPage />
+                    </ProtectedRoute>
+                  }
+                />
 
-              {/* Clients */}
-              <Route
-                path="/companies"
-                element={
-                  <ProtectedRoute roles={getNavRoles('companies')}>
-                    <CompaniesPage />
-                  </ProtectedRoute>
-                }
-              />
+                {/* Clients */}
+                <Route
+                  path="/companies"
+                  element={
+                    <ProtectedRoute roles={getNavRoles('companies')}>
+                      <CompaniesPage />
+                    </ProtectedRoute>
+                  }
+                />
 
-              {/* Admin */}
-              <Route
-                path="/users"
-                element={
-                  <ProtectedRoute roles={getNavRoles('users')}>
-                    <UserManagementPage />
-                  </ProtectedRoute>
-                }
-              />
+                {/* Admin */}
+                <Route
+                  path="/users"
+                  element={
+                    <ProtectedRoute roles={getNavRoles('users')}>
+                      <UserManagementPage />
+                    </ProtectedRoute>
+                  }
+                />
 
-              {/* Waybills / Shipments Detail */}
-              <Route path="/waybills/:id" element={<WaybillDetailsPage />} />
+                {/* Waybills / Shipments Detail */}
+                <Route path="/waybills/:id" element={<WaybillDetailsPage />} />
 
-              {/* Mobile More Menu */}
-              <Route path="/more" element={<MoreMenuPage />} />
+                {/* Mobile More Menu */}
+                <Route path="/more" element={<MoreMenuPage />} />
 
-              {/* Legacy Route Redirects */}
-              <Route path="/staff"             element={<Navigate to="/fleet-staff?tab=staff" replace />} />
-              <Route path="/vehicles"          element={<Navigate to="/fleet-staff?tab=vehicles" replace />} />
-              <Route path="/bookings/new"      element={<Navigate to="/shipments?tab=create" replace />} />
-              <Route path="/waybills"          element={<Navigate to="/shipments" replace />} />
-              <Route path="/trips/builder"      element={<Navigate to="/trips/new" replace />} />
-              <Route path="/salaries"          element={<Navigate to="/payroll" replace />} />
-              <Route path="/daily-collections" element={<Navigate to="/payments?tab=inflow" replace />} />
-              <Route path="/pending-payments"  element={<Navigate to="/payments?tab=outflow" replace />} />
-              <Route path="/assign-trips"      element={<Navigate to="/trips" replace />} />
-            </Route>
+                {/* Legacy Route Redirects */}
+                <Route path="/staff"             element={<Navigate to="/fleet-staff?tab=staff" replace />} />
+                <Route path="/vehicles"          element={<Navigate to="/fleet-staff?tab=vehicles" replace />} />
+                <Route path="/bookings/new"      element={<Navigate to="/shipments?tab=create" replace />} />
+                <Route path="/waybills"          element={<Navigate to="/shipments" replace />} />
+                <Route path="/salaries"          element={<Navigate to="/payroll" replace />} />
+                <Route path="/daily-collections" element={<Navigate to="/payments?tab=inflow" replace />} />
+                <Route path="/pending-payments"  element={<Navigate to="/payments?tab=outflow" replace />} />
+                <Route path="/assign-trips"      element={<Navigate to="/trips" replace />} />
+              </Route>
 
-            {/* ── Fallbacks ──────────────────────────────────────────────── */}
-            <Route path="/"  element={<RootRedirect />} />
-            <Route path="*"  element={<RootRedirect />} />
-          </Routes>
-        </Suspense>
-      </AuthProvider>
+              {/* ── Fallbacks ──────────────────────────────────────────────── */}
+              <Route path="/"  element={<RootRedirect />} />
+              <Route path="*"  element={<RootRedirect />} />
+            </Routes>
+          </Suspense>
+        </AuthProvider>
+      </NetworkProvider>
     </BrowserRouter>
   );
 }

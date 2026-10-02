@@ -52,7 +52,7 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Cache successful GET responses
+// Cache successful GET responses & handle 401 / offline errors
 api.interceptors.response.use(
   (response) => {
     if (
@@ -69,7 +69,36 @@ api.interceptors.response.use(
     }
     return response;
   },
-  (error) => Promise.reject(error)
+  (error) => {
+    if (error.response?.status === 401) {
+      // Clear invalid/stale session token
+      localStorage.removeItem('swl_token');
+      localStorage.removeItem('swl_user');
+      getCache.clear();
+      if (!window.location.pathname.startsWith('/login')) {
+        window.location.href = '/login';
+      }
+      return Promise.reject(error);
+    }
+
+    // If network error (offline or server unreachable) on a GET request, fallback to stale cache if available
+    const isNetworkError = !error.response || error.code === 'ERR_NETWORK' || (typeof navigator !== 'undefined' && !navigator.onLine);
+    if (isNetworkError && error.config?.method?.toLowerCase() === 'get') {
+      const key = `${error.config.url}?${JSON.stringify(error.config.params || {})}`;
+      const cached = getCache.get(key);
+      if (cached) {
+        return Promise.resolve({
+          data: cached.data,
+          status: 200,
+          statusText: 'OK (Offline Cache)',
+          headers: { ...cached.headers, 'x-swl-offline-cached': 'true' },
+          config: error.config,
+        });
+      }
+    }
+
+    return Promise.reject(error);
+  }
 );
 
 // ─── Auth API ────────────────────────────────────────────────────────────────

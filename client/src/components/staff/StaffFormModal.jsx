@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { createstaff, updatestaff } from '../../api/staffApi';
+import useModalBackHandler from '../../utils/useModalBackHandler';
 
 const EMPTY_FORM = {
   name: '',
@@ -20,6 +21,8 @@ const EMPTY_FORM = {
  *  - initialData — optional default values (e.g. for quick-add)
  */
 export default function StaffFormModal({ isOpen, onClose, onSaved, staff = null, initialData = null }) {
+  useModalBackHandler(isOpen, onClose);
+
   const [form, setForm] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');

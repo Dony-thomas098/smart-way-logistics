@@ -6,7 +6,7 @@ export const getPendingPayments = async (params = {}) => {
 };
 
 export const getSenderPaymentHistory = async (senderId) => {
-  const response = await api.get(`/senders/${senderId}/payments`);
+  const response = await api.get(`/payments/senders/${senderId}/payments`);
   return response.data.payments;
 };
 

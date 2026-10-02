@@ -47,7 +47,7 @@ export default function TripsPage() {
   const [confirmDeleteTripId, setConfirmDeleteTripId] = useState(null);
 
   const canCreate = hasRole(user, 'admin', 'staff');
-  const canDelete = hasRole(user, 'admin');
+  const canDelete = hasRole(user, 'admin', 'staff');
 
   async function loadTrips() {
     setLoading(true);
@@ -313,11 +313,25 @@ export default function TripsPage() {
                     {totalStops} {totalStops === 1 ? 'stop' : 'stops'} configured
                   </span>
                   <div className="flex items-center gap-3">
+                    {canDelete && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setConfirmDeleteTripId(trip.id);
+                        }}
+                        className="text-xs font-bold text-[#F87171]/80 hover:text-[#F87171] transition-colors flex items-center gap-1"
+                        title="Delete Trip"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        navigate(`/trips/builder?id=${trip.id}`);
+                        navigate(`/trips/${trip.id}`);
                       }}
                       className="text-xs font-bold text-[#8A99B3] hover:text-[#22D3EE] transition-colors"
                     >

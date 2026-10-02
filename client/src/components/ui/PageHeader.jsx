@@ -50,9 +50,9 @@ export default function PageHeader({
             type="button"
             onClick={handleBack}
             aria-label="Go back"
-            className="w-9 h-9 rounded-xl bg-[#141B2E] border border-[#1E2A42] flex items-center justify-center text-[#8A99B3] hover:text-[#EEF2F7] hover:border-[#22D3EE]/40 transition-colors shrink-0 cursor-pointer touch-manipulation select-none active:scale-95"
+            className="w-10 h-10 md:w-9 md:h-9 rounded-xl bg-[#141B2E] border border-[#1E2A42] flex items-center justify-center text-[#8A99B3] hover:text-[#EEF2F7] hover:border-[#22D3EE]/40 transition-colors shrink-0 cursor-pointer touch-manipulation select-none active:scale-95"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-5 h-5 md:w-4 md:h-4" />
           </button>
         )}
         <div className="min-w-0">

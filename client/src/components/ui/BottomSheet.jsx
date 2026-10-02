@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
+import useModalBackHandler from '../../utils/useModalBackHandler';
 
 /**
  * Responsive Modal / Bottom Sheet shell
@@ -18,6 +19,9 @@ export default function BottomSheet({
   className = '',
 }) {
   const sheetRef = useRef(null);
+
+  // Close on mobile/browser back button
+  useModalBackHandler(isOpen, onClose);
 
   // Close on Escape key
   useEffect(() => {

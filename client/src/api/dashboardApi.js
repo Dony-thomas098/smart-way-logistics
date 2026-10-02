@@ -1,7 +1,7 @@
 import api from './authApi';
 
 export const getDashboardSummary = async (month = 'auto') => {
-  const response = await api.get('/dashboard/summary', { params: { month }, bypassCache: true });
+  const response = await api.get('/dashboard/summary', { params: { month } });
   return response.data;
 };
 

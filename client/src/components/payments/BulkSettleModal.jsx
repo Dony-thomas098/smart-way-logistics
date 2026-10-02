@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { getPendingPayments, settleBulkPayments } from '../../api/paymentsApi';
+import useModalBackHandler from '../../utils/useModalBackHandler';
 
 const INR = (amount) => Number(amount || 0).toLocaleString('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -14,6 +15,8 @@ export default function BulkSettleModal({ isOpen, onClose, onComplete, companyId
   const todayStr = new Date().toISOString().slice(0, 10);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  useModalBackHandler(isOpen, onClose, !submitting);
   const [error, setError] = useState('');
   const [waybills, setWaybills] = useState([]);
   const [selectedIds, setSelectedIds] = useState(new Set());

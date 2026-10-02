@@ -73,6 +73,12 @@ export default function LoginPage() {
           </div>
           <h1 className="text-2xl font-bold text-white tracking-tight">Smart Way Logistics</h1>
           <p className="text-slate-400 text-sm mt-1">Sign in to your account</p>
+          {(window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' || window.location.hostname.startsWith('192.168.')) && (
+            <div className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-semibold">
+              <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+              <span>DEV SANDBOX (Safe for Testing)</span>
+            </div>
+          )}
         </div>
 
         {/* Card */}

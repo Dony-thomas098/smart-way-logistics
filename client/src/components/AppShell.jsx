@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { getTripBadgeCounts } from '../api/tripsApi';
 import Sidebar from './navigation/Sidebar';
 import BottomTabBar from './navigation/BottomTabBar';
+import OfflineBanner from './common/OfflineBanner';
 import { Eye } from 'lucide-react';
 
 /**
@@ -75,6 +76,7 @@ export default function AppShell({ children }) {
   };
 
   const isViewer = user?.role === 'viewer';
+  const isDev = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' || window.location.hostname.startsWith('192.168.');
 
   return (
     <div className="flex min-h-screen bg-[#0B1220] text-[#EEF2F7] print:bg-white print:text-black print:min-h-0 print:h-auto print:block print:w-full print:p-0 print:m-0">
@@ -83,6 +85,19 @@ export default function AppShell({ children }) {
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-x-clip print:overflow-visible print:block print:w-full print:p-0 print:m-0">
+        {/* Dev Mode Banner */}
+        {isDev && (
+          <aside
+            aria-label="Dev environment indicator"
+            className="bg-amber-500/10 border-b border-amber-500/20 px-4 py-1.5 flex items-center justify-between text-xs text-amber-300 shrink-0 print:hidden z-20"
+          >
+            <div className="flex items-center gap-2 font-semibold">
+              <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+              <span>DEV SANDBOX: Connected to isolated test database. Real live data is safe.</span>
+            </div>
+          </aside>
+        )}
+
         {/* Viewer Mode Banner */}
         {isViewer && (
           <aside
@@ -97,6 +112,9 @@ export default function AppShell({ children }) {
             </div>
           </aside>
         )}
+
+        {/* Offline & Sync Status Banner */}
+        <OfflineBanner />
 
         {/* Page Body with safe bottom padding for mobile tab bar & floating action button */}
         <main id="main-content" className="flex-1 flex flex-col min-w-0 pb-28 md:pb-8 print:pb-0 print:p-0 print:m-0 print:min-h-0 print:overflow-visible">

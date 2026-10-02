@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { settlePayment, settleBulkPayments } from '../../api/paymentsApi';
 import { X, CheckCircle2, AlertCircle } from 'lucide-react';
 import { formatINR } from '../../utils/formatters';
+import useModalBackHandler from '../../utils/useModalBackHandler';
 
 export default function SettlePaymentModal({ isOpen, onClose, onComplete, payment, payments = [] }) {
   const todayStr = new Date().toISOString().slice(0, 10);
@@ -11,6 +12,8 @@ export default function SettlePaymentModal({ isOpen, onClose, onComplete, paymen
   const [customMethod, setCustomMethod] = useState('');
   const [paidDate, setPaidDate] = useState(todayStr);
   const [reference, setReference] = useState('');
+
+  useModalBackHandler(isOpen, onClose, !loading);
 
   // Determine items to settle (either single payment or array of payments)
   const items = payments && payments.length > 0 

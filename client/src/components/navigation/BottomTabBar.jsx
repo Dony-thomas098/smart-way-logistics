@@ -73,6 +73,7 @@ export default function BottomTabBar({ user, badges = {} }) {
             <NavLink
               key={tab.id}
               to={tab.to}
+              replace
               className={`flex-1 flex flex-col items-center justify-center py-1 gap-1 min-w-0 transition-colors ${
                 isActive ? 'text-[#22D3EE]' : 'text-[#5C6B87] hover:text-[#8A99B3]'
               }`}
