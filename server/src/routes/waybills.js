@@ -272,28 +272,6 @@ router.post('/', requireRole('admin', 'staff', 'accountant'), [
         paymentData.payment_method = null;
       }
 
-      // Validate uniqueness of invoice_number if provided
-      if (invoice_number && invoice_number.trim()) {
-        const invNumbers = invoice_number.split(',').map(s => s.trim()).filter(Boolean);
-        for (const inv of invNumbers) {
-          const existingInv = await tx.waybill.findFirst({
-            where: {
-              invoice_number: { contains: inv, mode: 'insensitive' },
-            },
-            select: { id: true, waybill_number: true, invoice_number: true },
-          });
-          if (existingInv) {
-            const splitExisting = (existingInv.invoice_number || '').split(',').map(s => s.trim().toLowerCase());
-            if (splitExisting.includes(inv.toLowerCase())) {
-              throw Object.assign(
-                new Error(`Invoice number "${inv}" is already registered on Waybill #${existingInv.waybill_number}. Invoice numbers must be unique.`),
-                { code: 'INVOICE_EXISTS' }
-              );
-            }
-          }
-        }
-      }
-
       const waybill_number = await nextWaybillNumber(tx);
       return tx.waybill.create({
         data: {
@@ -509,28 +487,6 @@ router.put('/:id', requireRole('admin', 'staff', 'accountant'), async (req, res)
       payment_status, payment_due_date, payment_paid_date, payment_method,
       sender_company_id, receiver_company_id, billed_company_id,
       consignor_name, consignor_contact, consignor_address, consignor_gst, assigned_staff_ids } = req.body;
-
-    // Validate uniqueness of invoice_number if provided / changed
-    if (invoice_number && invoice_number.trim()) {
-      const invNumbers = invoice_number.split(',').map(s => s.trim()).filter(Boolean);
-      for (const inv of invNumbers) {
-        const existingInv = await prisma.waybill.findFirst({
-          where: {
-            id: { not: targetId },
-            invoice_number: { contains: inv, mode: 'insensitive' },
-          },
-          select: { id: true, waybill_number: true, invoice_number: true },
-        });
-        if (existingInv) {
-          const splitExisting = (existingInv.invoice_number || '').split(',').map(s => s.trim().toLowerCase());
-          if (splitExisting.includes(inv.toLowerCase())) {
-            return res.status(400).json({
-              error: `Invoice number "${inv}" is already registered on Waybill #${existingInv.waybill_number}. Invoice numbers must be unique.`
-            });
-          }
-        }
-      }
-    }
 
     // Do not allow changing charges or mode after the payment is paid (unless admin)
     if (existing.payment?.status === 'paid' && req.user.role !== 'admin') {
