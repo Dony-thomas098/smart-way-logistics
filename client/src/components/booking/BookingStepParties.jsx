@@ -49,14 +49,16 @@ export default function BookingStepParties({ form, onChange, onBatchUpdate, erro
 
   return (
     <div className="space-y-5 animate-in fade-in duration-150">
-      {/* Consignor (Sender) */}
-      <Card className="p-5">
-        <div className="flex items-center gap-2 mb-4 pb-3 border-b border-[#1E2A42]">
-          <Building2 className="w-4 h-4 text-[#22D3EE]" />
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[#EEF2F7]">
-            Consignor (Sender Business)
-          </h3>
-        </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* Consignor (Sender) */}
+        <Card className="p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center gap-2 mb-4 pb-3 border-b border-[#1E2A42]">
+              <Building2 className="w-4 h-4 text-[#22D3EE]" />
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#EEF2F7]">
+                Consignor (Sender Business)
+              </h3>
+            </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Field label="Business Name" required error={errors.consignor_name}>
@@ -108,71 +110,75 @@ export default function BookingStepParties({ form, onChange, onBatchUpdate, erro
             />
           </Field>
         </div>
-      </Card>
+      </div>
+    </Card>
 
-      {/* Consignee (Receiver) */}
-      <Card className="p-5">
-        <div className="flex items-center gap-2 mb-4 pb-3 border-b border-[#1E2A42]">
-          <User className="w-4 h-4 text-[#22D3EE]" />
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[#EEF2F7]">
-            Consignee (Receiver)
-          </h3>
-        </div>
+        {/* Consignee (Receiver) */}
+        <Card className="p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center gap-2 mb-4 pb-3 border-b border-[#1E2A42]">
+              <User className="w-4 h-4 text-[#22D3EE]" />
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#EEF2F7]">
+                Consignee (Receiver)
+              </h3>
+            </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Field label="Receiver / Business Name" required error={errors.consignee_name}>
-            <CompanyAutocomplete
-              name="consignee_name"
-              value={form.consignee_name || ''}
-              partyType="consignee"
-              onChange={(e) => onChange('consignee_name', e.target.value)}
-              onSelectCompany={handleConsigneeCompanySelect}
-              placeholder="Search or type name..."
-              className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-4 py-2.5 text-sm text-[#EEF2F7] placeholder-[#5C6B87] focus:outline-none focus:border-[#22D3EE]/50 transition-all"
-            />
-          </Field>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Field label="Receiver / Business Name" required error={errors.consignee_name}>
+                <CompanyAutocomplete
+                  name="consignee_name"
+                  value={form.consignee_name || ''}
+                  partyType="consignee"
+                  onChange={(e) => onChange('consignee_name', e.target.value)}
+                  onSelectCompany={handleConsigneeCompanySelect}
+                  placeholder="Search or type name..."
+                  className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-4 py-2.5 text-sm text-[#EEF2F7] placeholder-[#5C6B87] focus:outline-none focus:border-[#22D3EE]/50 transition-all"
+                />
+              </Field>
 
-          <Field
-            label="Mobile Number (Optional)"
-            error={errors.consignee_mobile}
-          >
-            <input
-              type="tel"
-              name="consignee_mobile"
-              value={form.consignee_mobile || ''}
-              onChange={(e) => onChange('consignee_mobile', e.target.value)}
-              placeholder="10-digit mobile"
-              className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-4 py-2.5 text-sm text-[#EEF2F7] placeholder-[#5C6B87] focus:outline-none focus:border-[#22D3EE]/50 transition-all"
-            />
-          </Field>
-        </div>
+              <Field
+                label="Mobile Number (Optional)"
+                error={errors.consignee_mobile}
+              >
+                <input
+                  type="tel"
+                  name="consignee_mobile"
+                  value={form.consignee_mobile || ''}
+                  onChange={(e) => onChange('consignee_mobile', e.target.value)}
+                  placeholder="10-digit mobile"
+                  className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-4 py-2.5 text-sm text-[#EEF2F7] placeholder-[#5C6B87] focus:outline-none focus:border-[#22D3EE]/50 transition-all"
+                />
+              </Field>
+            </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
-          <div className="sm:col-span-2">
-            <Field label="Delivery Address" required error={errors.consignee_address}>
-              <input
-                type="text"
-                name="consignee_address"
-                value={form.consignee_address || ''}
-                onChange={(e) => onChange('consignee_address', e.target.value)}
-                placeholder="Full address"
-                className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-4 py-2.5 text-sm text-[#EEF2F7] placeholder-[#5C6B87] focus:outline-none focus:border-[#22D3EE]/50 transition-all"
-              />
-            </Field>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
+              <div className="sm:col-span-2">
+                <Field label="Delivery Address" required error={errors.consignee_address}>
+                  <input
+                    type="text"
+                    name="consignee_address"
+                    value={form.consignee_address || ''}
+                    onChange={(e) => onChange('consignee_address', e.target.value)}
+                    placeholder="Full address"
+                    className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-4 py-2.5 text-sm text-[#EEF2F7] placeholder-[#5C6B87] focus:outline-none focus:border-[#22D3EE]/50 transition-all"
+                  />
+                </Field>
+              </div>
+
+              <Field label="GST Number (Optional)">
+                <input
+                  type="text"
+                  name="consignee_gst"
+                  value={form.consignee_gst || ''}
+                  onChange={(e) => onChange('consignee_gst', e.target.value.toUpperCase())}
+                  placeholder="32AAAAA0000A1Z5"
+                  className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-4 py-2.5 text-sm text-[#EEF2F7] placeholder-[#5C6B87] uppercase focus:outline-none focus:border-[#22D3EE]/50 transition-all"
+                />
+              </Field>
+            </div>
           </div>
-
-          <Field label="GST Number (Optional)">
-            <input
-              type="text"
-              name="consignee_gst"
-              value={form.consignee_gst || ''}
-              onChange={(e) => onChange('consignee_gst', e.target.value.toUpperCase())}
-              placeholder="32AAAAA0000A1Z5"
-              className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-4 py-2.5 text-sm text-[#EEF2F7] placeholder-[#5C6B87] uppercase focus:outline-none focus:border-[#22D3EE]/50 transition-all"
-            />
-          </Field>
-        </div>
-      </Card>
+        </Card>
+      </div>
     </div>
   );
 }

@@ -45,14 +45,16 @@ export default function BookingStepParcel({ form, onChange, errors = {} }) {
 
   return (
     <div className="space-y-5 animate-in fade-in duration-150">
-      {/* 1. Parcel Details */}
-      <Card className="p-5">
-        <div className="flex items-center gap-2 mb-4 pb-3 border-b border-[#1E2A42]">
-          <Package className="w-4 h-4 text-[#22D3EE]" />
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[#EEF2F7]">
-            Parcel & Goods Details
-          </h3>
-        </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* 1. Parcel Details */}
+        <Card className="p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center gap-2 mb-4 pb-3 border-b border-[#1E2A42]">
+              <Package className="w-4 h-4 text-[#22D3EE]" />
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#EEF2F7]">
+                Parcel & Goods Details
+              </h3>
+            </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <Field label="No. of Packages" required error={errors.no_of_packages}>
@@ -158,16 +160,18 @@ export default function BookingStepParcel({ form, onChange, errors = {} }) {
             />
           </Field>
         </div>
+        </div>
       </Card>
 
       {/* 2. Payment Mode & Charges */}
-      <Card className="p-5">
-        <div className="flex items-center gap-2 mb-4 pb-3 border-b border-[#1E2A42]">
-          <CreditCard className="w-4 h-4 text-[#22D3EE]" />
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[#EEF2F7]">
-            Payment Mode & Freight
-          </h3>
-        </div>
+      <Card className="p-5 sm:p-6 flex flex-col justify-between">
+        <div>
+          <div className="flex items-center gap-2 mb-4 pb-3 border-b border-[#1E2A42]">
+            <CreditCard className="w-4 h-4 text-[#22D3EE]" />
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#EEF2F7]">
+              Payment Mode & Freight
+            </h3>
+          </div>
 
         {/* 3 Selectable Payment Mode Cards */}
         <div className="grid grid-cols-3 gap-3 mb-5">
@@ -312,10 +316,12 @@ export default function BookingStepParcel({ form, onChange, errors = {} }) {
             {formatINR(grandTotal, true)}
           </span>
         </div>
+        </div>
       </Card>
+      </div>
 
       {/* 3. Optional Invoice & E-Way Bill Details */}
-      <Card className="p-5">
+      <Card className="p-5 sm:p-6">
         <div
           onClick={() => setShowInvoiceSection((p) => !p)}
           className="flex items-center justify-between cursor-pointer select-none"

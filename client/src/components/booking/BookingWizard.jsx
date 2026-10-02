@@ -308,12 +308,12 @@ export default function BookingWizard({
   const title = mode === 'edit' ? `Edit Booking ${waybillNumber ? `(${waybillNumber})` : ''}` : 'New Booking';
 
   return (
-    <div className="w-full max-w-2xl mx-auto px-4 py-4 md:py-6 pb-24">
+    <div className="w-full px-4 sm:px-6 lg:px-8 py-4 md:py-6 pb-24">
       {/* Toast */}
       {toastMessage && <Toast message={toastMessage} onClose={() => setToastMessage('')} />}
 
       {/* Top Bar with Back, Title, Step counter & Stepper (Fixed/Sticky on Scroll) */}
-      <div className="sticky top-0 z-30 bg-[#0B1220]/95 backdrop-blur-md pt-3 pb-3 mb-4 -mx-4 px-4 border-b border-[#1E2A42]/60 shadow-lg transition-all">
+      <div className="sticky top-0 z-30 bg-[#0B1220]/95 backdrop-blur-md pt-3 pb-3 mb-4 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 border-b border-[#1E2A42]/60 shadow-lg transition-all">
         <div className="flex items-center justify-between gap-4 mb-3">
           <div className="flex items-center gap-3">
             <button

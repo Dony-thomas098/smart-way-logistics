@@ -37,58 +37,60 @@ export default function BookingStepReview({ form }) {
         </div>
       )}
 
-      {/* 1. Route & Schedule */}
-      <Card className="p-5">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-[#8A99B3] mb-3 pb-2 border-b border-[#1E2A42]">
-          Route & Date
-        </h3>
-        <div className="space-y-0.5">
-          <SummaryRow label="Origin" value={form.from_location} />
-          <SummaryRow label="Destination" value={form.to_location} />
-          <SummaryRow label="Booking Date" value={formatDate(form.booking_date)} isMono />
-        </div>
-      </Card>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        {/* 1. Route & Schedule */}
+        <Card className="p-5 sm:p-6">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-[#8A99B3] mb-3 pb-2 border-b border-[#1E2A42]">
+            Route & Date
+          </h3>
+          <div className="space-y-0.5">
+            <SummaryRow label="Origin" value={form.from_location} />
+            <SummaryRow label="Destination" value={form.to_location} />
+            <SummaryRow label="Booking Date" value={formatDate(form.booking_date)} isMono />
+          </div>
+        </Card>
 
-      {/* 2. Parties */}
-      <Card className="p-5">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-[#8A99B3] mb-3 pb-2 border-b border-[#1E2A42]">
-          Sender & Receiver
-        </h3>
-        <div className="space-y-0.5">
-          <SummaryRow label="Consignor (Sender)" value={form.consignor_name} />
-          {form.consignor_contact && <SummaryRow label="Sender Contact" value={form.consignor_contact} />}
-          <SummaryRow label="Consignee (Receiver)" value={form.consignee_name} />
-          {form.consignee_mobile && <SummaryRow label="Receiver Mobile" value={form.consignee_mobile} isMono />}
-          <SummaryRow label="Delivery Address" value={form.consignee_address} />
-        </div>
-      </Card>
+        {/* 2. Parties */}
+        <Card className="p-5 sm:p-6">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-[#8A99B3] mb-3 pb-2 border-b border-[#1E2A42]">
+            Sender & Receiver
+          </h3>
+          <div className="space-y-0.5">
+            <SummaryRow label="Consignor (Sender)" value={form.consignor_name} />
+            {form.consignor_contact && <SummaryRow label="Sender Contact" value={form.consignor_contact} />}
+            <SummaryRow label="Consignee (Receiver)" value={form.consignee_name} />
+            {form.consignee_mobile && <SummaryRow label="Receiver Mobile" value={form.consignee_mobile} isMono />}
+            <SummaryRow label="Delivery Address" value={form.consignee_address} />
+          </div>
+        </Card>
 
-      {/* 3. Parcel Details & Payment Summary */}
-      <Card className="p-5">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-[#8A99B3] mb-3 pb-2 border-b border-[#1E2A42]">
-          Goods & Financial Summary
-        </h3>
-        <div className="space-y-0.5">
-          <SummaryRow label="Packages" value={`${form.no_of_packages} × ${form.package_type}`} />
-          {form.description && <SummaryRow label="Description" value={form.description} />}
-          <SummaryRow label="Payment Mode" value={(form.payment_mode || 'PAID').toUpperCase()} />
-          {form.payment_mode === 'paid' && (
-            <SummaryRow label="Payment Method" value={form.payment_method || 'Cash'} />
-          )}
-          <SummaryRow label="Freight Charge" value={formatINR(form.freight, true)} isMono />
-          {Number(form.handling_charges) > 0 && (
-            <SummaryRow label="Handling Charges" value={formatINR(form.handling_charges, true)} isMono />
-          )}
-          {Number(form.sgst) > 0 && <SummaryRow label="SGST" value={formatINR(form.sgst, true)} isMono />}
-          {Number(form.cgst) > 0 && <SummaryRow label="CGST" value={formatINR(form.cgst, true)} isMono />}
-          {Number(form.igst) > 0 && <SummaryRow label="IGST" value={formatINR(form.igst, true)} isMono />}
-          <SummaryRow label="Grand Total" value={formatINR(grandTotal, true)} highlight isMono />
-        </div>
-      </Card>
+        {/* 3. Parcel Details & Payment Summary */}
+        <Card className="p-5 sm:p-6">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-[#8A99B3] mb-3 pb-2 border-b border-[#1E2A42]">
+            Goods & Financial Summary
+          </h3>
+          <div className="space-y-0.5">
+            <SummaryRow label="Packages" value={`${form.no_of_packages} × ${form.package_type}`} />
+            {form.description && <SummaryRow label="Description" value={form.description} />}
+            <SummaryRow label="Payment Mode" value={(form.payment_mode || 'PAID').toUpperCase()} />
+            {form.payment_mode === 'paid' && (
+              <SummaryRow label="Payment Method" value={form.payment_method || 'Cash'} />
+            )}
+            <SummaryRow label="Freight Charge" value={formatINR(form.freight, true)} isMono />
+            {Number(form.handling_charges) > 0 && (
+              <SummaryRow label="Handling Charges" value={formatINR(form.handling_charges, true)} isMono />
+            )}
+            {Number(form.sgst) > 0 && <SummaryRow label="SGST" value={formatINR(form.sgst, true)} isMono />}
+            {Number(form.cgst) > 0 && <SummaryRow label="CGST" value={formatINR(form.cgst, true)} isMono />}
+            {Number(form.igst) > 0 && <SummaryRow label="IGST" value={formatINR(form.igst, true)} isMono />}
+            <SummaryRow label="Grand Total" value={formatINR(grandTotal, true)} highlight isMono />
+          </div>
+        </Card>
+      </div>
 
       {/* 4. Compliance & Invoices */}
       {(form.invoice_number || form.eway_bill_number) && (
-        <Card className="p-5">
+        <Card className="p-5 sm:p-6">
           <h3 className="text-xs font-bold uppercase tracking-wider text-[#8A99B3] mb-3 pb-2 border-b border-[#1E2A42]">
             Compliance & Invoices
           </h3>

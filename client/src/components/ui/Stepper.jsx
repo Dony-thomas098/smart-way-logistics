@@ -52,7 +52,7 @@ export default function Stepper({
       </div>
 
       {/* Step labels */}
-      <div className="flex justify-between items-center mt-2 px-0.5">
+      <div className="grid grid-cols-4 mt-2">
         {stepLabels.map((label, idx) => {
           const stepNum = idx + 1;
           const isCurrent = stepNum === currentStep;
@@ -62,6 +62,8 @@ export default function Stepper({
             <span
               key={label}
               className={`text-[10px] font-bold tracking-wider uppercase transition-colors ${
+                idx === 0 ? 'text-left' : idx === stepLabels.length - 1 ? 'text-right' : 'text-center'
+              } ${
                 isCurrent
                   ? 'text-[#22D3EE]'
                   : isPassed

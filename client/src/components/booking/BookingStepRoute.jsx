@@ -32,53 +32,56 @@ export default function BookingStepRoute({ form, onChange, errors = {} }) {
           </h3>
         </div>
 
-        {/* From / Swap / To */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 relative">
-          <Field label="From Location" required error={errors.from_location}>
-            <input
-              type="text"
-              name="from_location"
-              value={form.from_location || ''}
-              onChange={(e) => onChange('from_location', e.target.value)}
-              placeholder="e.g. Ernakulam"
-              className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-4 py-2.5 text-sm text-[#EEF2F7] placeholder-[#5C6B87] focus:outline-none focus:border-[#22D3EE]/50 focus:ring-1 focus:ring-[#22D3EE]/50 transition-all"
-            />
-          </Field>
-
-          <Field label="To Location" required error={errors.to_location}>
-            <div className="flex items-center gap-2">
+        {/* From / Swap / To / Date */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+          <div className="md:col-span-4">
+            <Field label="From Location" required error={errors.from_location}>
               <input
                 type="text"
-                name="to_location"
-                value={form.to_location || ''}
-                onChange={(e) => onChange('to_location', e.target.value)}
-                placeholder="e.g. Trivandrum"
+                name="from_location"
+                value={form.from_location || ''}
+                onChange={(e) => onChange('from_location', e.target.value)}
+                placeholder="e.g. Ernakulam"
                 className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-4 py-2.5 text-sm text-[#EEF2F7] placeholder-[#5C6B87] focus:outline-none focus:border-[#22D3EE]/50 focus:ring-1 focus:ring-[#22D3EE]/50 transition-all"
               />
-              <button
-                type="button"
-                onClick={handleSwap}
-                aria-label="Swap locations"
-                title="Swap locations"
-                className="w-10 h-10 rounded-xl bg-[#0F1626] border border-[#1E2A42] flex items-center justify-center text-[#8A99B3] hover:text-[#22D3EE] hover:border-[#22D3EE]/40 transition-colors shrink-0 cursor-pointer"
-              >
-                <ArrowLeftRight className="w-4 h-4" />
-              </button>
-            </div>
-          </Field>
-        </div>
+            </Field>
+          </div>
 
-        {/* Booking Date */}
-        <div className="mt-4">
-          <Field label="Booking Date" required error={errors.booking_date}>
-            <input
-              type="date"
-              name="booking_date"
-              value={form.booking_date || ''}
-              onChange={(e) => onChange('booking_date', e.target.value)}
-              className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-4 py-2.5 text-sm text-[#EEF2F7] focus:outline-none focus:border-[#22D3EE]/50 focus:ring-1 focus:ring-[#22D3EE]/50 [color-scheme:dark]"
-            />
-          </Field>
+          <div className="md:col-span-5">
+            <Field label="To Location" required error={errors.to_location}>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  name="to_location"
+                  value={form.to_location || ''}
+                  onChange={(e) => onChange('to_location', e.target.value)}
+                  placeholder="e.g. Trivandrum"
+                  className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-4 py-2.5 text-sm text-[#EEF2F7] placeholder-[#5C6B87] focus:outline-none focus:border-[#22D3EE]/50 focus:ring-1 focus:ring-[#22D3EE]/50 transition-all"
+                />
+                <button
+                  type="button"
+                  onClick={handleSwap}
+                  aria-label="Swap locations"
+                  title="Swap locations"
+                  className="w-10 h-10 rounded-xl bg-[#0F1626] border border-[#1E2A42] flex items-center justify-center text-[#8A99B3] hover:text-[#22D3EE] hover:border-[#22D3EE]/40 transition-colors shrink-0 cursor-pointer"
+                >
+                  <ArrowLeftRight className="w-4 h-4" />
+                </button>
+              </div>
+            </Field>
+          </div>
+
+          <div className="md:col-span-3">
+            <Field label="Booking Date" required error={errors.booking_date}>
+              <input
+                type="date"
+                name="booking_date"
+                value={form.booking_date || ''}
+                onChange={(e) => onChange('booking_date', e.target.value)}
+                className="w-full bg-[#0F1626] border border-[#1E2A42] rounded-xl px-4 py-2.5 text-sm text-[#EEF2F7] focus:outline-none focus:border-[#22D3EE]/50 focus:ring-1 focus:ring-[#22D3EE]/50 [color-scheme:dark]"
+              />
+            </Field>
+          </div>
         </div>
 
         {/* Recent / Quick Routes */}
