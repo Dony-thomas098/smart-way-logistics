@@ -49,10 +49,44 @@ export default function WaybillsPage({ embedded = false }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const urlSearch = searchParams.get('search') || searchParams.get('q') || searchParams.get('invoice') || '';
-  const initialStatus = searchParams.get('status') || '';
-  const initialEwayMissing = searchParams.get('eway_missing') === 'true';
-  const initialMissingInvoice = searchParams.get('missing_invoice') === 'true';
+  const getSavedState = () => {
+    try {
+      const raw = sessionStorage.getItem('waybills_page_state');
+      if (raw) return JSON.parse(raw);
+    } catch {
+      // ignore
+    }
+    return null;
+  };
+
+  const savedStateRef = useRef(getSavedState());
+
+  const hasExplicitUrlParams =
+    searchParams.has('search') ||
+    searchParams.has('q') ||
+    searchParams.has('invoice') ||
+    searchParams.has('status') ||
+    searchParams.has('eway_missing') ||
+    searchParams.has('missing_invoice') ||
+    searchParams.has('date') ||
+    searchParams.has('startDate') ||
+    searchParams.has('endDate') ||
+    searchParams.has('mode');
+
+  const saved = savedStateRef.current;
+
+  const initialSearch = (searchParams.get('search') || searchParams.get('q') || searchParams.get('invoice')) ?? (hasExplicitUrlParams ? '' : (saved?.search || ''));
+  const initialSearchMode = searchParams.get('mode') || (searchParams.get('invoice') ? 'invoice' : (hasExplicitUrlParams ? 'all' : (saved?.searchMode || 'all')));
+  const initialStatus = searchParams.get('status') ?? (hasExplicitUrlParams ? '' : (saved?.status || ''));
+  const initialEwayMissing = searchParams.get('eway_missing') ? searchParams.get('eway_missing') === 'true' : (hasExplicitUrlParams ? false : Boolean(saved?.ewayMissing));
+  const initialMissingInvoice = searchParams.get('missing_invoice') ? searchParams.get('missing_invoice') === 'true' : (hasExplicitUrlParams ? false : Boolean(saved?.missingInvoice));
+  const initialDateRangePreset = (hasExplicitUrlParams ? 'all' : (saved?.dateRangePreset || 'all'));
+  const initialSelectedSingleDate = searchParams.get('date') || (hasExplicitUrlParams ? '' : (saved?.selectedSingleDate || ''));
+  const initialStartDate = searchParams.get('startDate') || (hasExplicitUrlParams ? '' : (saved?.startDate || ''));
+  const initialEndDate = searchParams.get('endDate') || (hasExplicitUrlParams ? '' : (saved?.endDate || ''));
+  const initialShowCustomDate = Boolean(saved?.showCustomDate);
+  const initialSortColumn = saved?.sortColumn || 'date';
+  const initialSortDirection = saved?.sortDirection || 'desc';
 
   const viewKey = `swl_view_shipments_${user?.id || 'default'}`;
   const [view, setView] = useState(() => localStorage.getItem(viewKey) || 'cards');
@@ -68,29 +102,63 @@ export default function WaybillsPage({ embedded = false }) {
 
   const [waybills, setWaybills] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState(urlSearch);
-  const [searchMode, setSearchMode] = useState(
-    searchParams.get('mode') || (searchParams.get('invoice') ? 'invoice' : 'all')
-  ); // 'all' | 'invoice' | 'waybill' | 'party'
+  const [search, setSearch] = useState(initialSearch);
+  const [searchMode, setSearchMode] = useState(initialSearchMode); // 'all' | 'invoice' | 'waybill' | 'party'
   const [status, setStatus] = useState(initialStatus);
 
   // Date Filtering State
-  const [dateRangePreset, setDateRangePreset] = useState('all'); // 'all' | 'today' | 'yesterday' | 'week' | 'month' | 'single' | 'custom'
-  const [selectedSingleDate, setSelectedSingleDate] = useState('');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [showCustomDate, setShowCustomDate] = useState(false);
+  const [dateRangePreset, setDateRangePreset] = useState(initialDateRangePreset); // 'all' | 'today' | 'yesterday' | 'week' | 'month' | 'single' | 'custom'
+  const [selectedSingleDate, setSelectedSingleDate] = useState(initialSelectedSingleDate);
+  const [startDate, setStartDate] = useState(initialStartDate);
+  const [endDate, setEndDate] = useState(initialEndDate);
+  const [showCustomDate, setShowCustomDate] = useState(initialShowCustomDate);
 
   // Missing Fields Flags
   const [ewayMissing, setEwayMissing] = useState(initialEwayMissing);
   const [missingInvoice, setMissingInvoice] = useState(initialMissingInvoice);
 
   // Sorting State
-  const [sortColumn, setSortColumn] = useState('date'); // 'date' | 'waybill_number' | 'amount' | 'consignor' | 'status'
-  const [sortDirection, setSortDirection] = useState('desc'); // 'asc' | 'desc'
+  const [sortColumn, setSortColumn] = useState(initialSortColumn); // 'date' | 'waybill_number' | 'amount' | 'consignor' | 'status'
+  const [sortDirection, setSortDirection] = useState(initialSortDirection); // 'asc' | 'desc'
 
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [duplicateCount, setDuplicateCount] = useState(0);
+
+  // Save search & filter state to sessionStorage whenever any filter changes
+  useEffect(() => {
+    const stateToSave = {
+      search,
+      searchMode,
+      status,
+      dateRangePreset,
+      selectedSingleDate,
+      startDate,
+      endDate,
+      showCustomDate,
+      missingInvoice,
+      ewayMissing,
+      sortColumn,
+      sortDirection,
+    };
+    try {
+      sessionStorage.setItem('waybills_page_state', JSON.stringify(stateToSave));
+    } catch {
+      // ignore
+    }
+  }, [
+    search,
+    searchMode,
+    status,
+    dateRangePreset,
+    selectedSingleDate,
+    startDate,
+    endDate,
+    showCustomDate,
+    missingInvoice,
+    ewayMissing,
+    sortColumn,
+    sortDirection,
+  ]);
 
   // Check for duplicate clusters in background for the notification badge
   useEffect(() => {
@@ -104,21 +172,32 @@ export default function WaybillsPage({ embedded = false }) {
   }, []);
 
   // Reset pagination when filters change
-
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
   }, [search, searchMode, status, startDate, endDate, ewayMissing, missingInvoice, dateRangePreset, sortColumn, sortDirection]);
 
   useEffect(() => {
-    const q = searchParams.get('search') || searchParams.get('q') || searchParams.get('invoice') || '';
-    if (q) setSearch(q);
+    const q = searchParams.get('search') || searchParams.get('q') || searchParams.get('invoice');
+    if (q !== null && q !== undefined) setSearch(q);
     if (searchParams.get('invoice')) setSearchMode('invoice');
-    const st = searchParams.get('status') || '';
-    setStatus(st);
-    const ew = searchParams.get('eway_missing') === 'true';
-    setEwayMissing(ew);
-    const mi = searchParams.get('missing_invoice') === 'true';
-    setMissingInvoice(mi);
+    else if (searchParams.get('mode')) setSearchMode(searchParams.get('mode'));
+
+    const st = searchParams.get('status');
+    if (st !== null && st !== undefined) setStatus(st);
+
+    const ew = searchParams.get('eway_missing');
+    if (ew !== null && ew !== undefined) setEwayMissing(ew === 'true');
+
+    const mi = searchParams.get('missing_invoice');
+    if (mi !== null && mi !== undefined) setMissingInvoice(mi === 'true');
+
+    const dt = searchParams.get('date');
+    if (dt !== null && dt !== undefined) {
+      setSelectedSingleDate(dt);
+      setStartDate(dt);
+      setEndDate(dt);
+      setDateRangePreset('single');
+    }
   }, [searchParams]);
 
   // Quick Date Preset helper

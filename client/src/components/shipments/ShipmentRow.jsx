@@ -1,8 +1,9 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import Badge from '../ui/Badge';
 import { formatINR, formatDate } from '../../utils/formatters';
 
 export default function ShipmentRow({ waybill }) {
+  const location = useLocation();
   const paymentTag = (waybill.payment_mode || 'paid').toUpperCase();
   let tagColor = 'text-[#34D399]';
   if (paymentTag === 'TOPAY') tagColor = 'text-[#F87171]';
@@ -26,6 +27,7 @@ export default function ShipmentRow({ waybill }) {
       <td className="sticky left-0 z-10 bg-[#141B2E] group-hover:bg-[#182138] px-4 py-3 font-mono font-bold border-r border-b border-[#1E2A42]/60 shadow-[3px_0_6px_rgba(0,0,0,0.35)] transition-colors">
         <Link
           to={`/waybills/${waybill.id}`}
+          state={{ from: `${location.pathname}${location.search}` }}
           onClick={handleClick}
           className="text-[#EEF2F7] hover:text-[#22D3EE] transition-colors whitespace-nowrap block"
         >

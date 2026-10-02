@@ -1,8 +1,9 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import Badge from '../ui/Badge';
 import { formatINR, formatDate } from '../../utils/formatters';
 
 export default function ShipmentCard({ waybill }) {
+  const location = useLocation();
   const paymentTag = (waybill.payment_mode || 'paid').toUpperCase();
   let tagColor = 'text-[#34D399]';
   if (paymentTag === 'TOPAY') tagColor = 'text-[#F87171]';
@@ -22,6 +23,7 @@ export default function ShipmentCard({ waybill }) {
   return (
     <Link
       to={`/waybills/${waybill.id}`}
+      state={{ from: `${location.pathname}${location.search}` }}
       id={`waybill-item-${waybill.id}`}
       onClick={handleClick}
       className="bg-[#141B2E] border border-[#1E2A42] rounded-2xl p-4 flex flex-col justify-between hover:border-[#22D3EE]/40 active:bg-[#141B2E]/80 transition-all select-none block overflow-hidden"
