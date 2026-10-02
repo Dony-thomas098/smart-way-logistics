@@ -150,8 +150,8 @@ export default function DuplicatesReviewPage() {
       )}
 
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-[#1E2A42] pb-6">
-        <div className="flex items-start gap-3.5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 border-b border-[#1E2A42] pb-4 sm:pb-5">
+        <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => {
@@ -161,94 +161,117 @@ export default function DuplicatesReviewPage() {
                 navigate('/shipments');
               }
             }}
-            className="w-10 h-10 rounded-xl bg-[#0F1626] border border-[#1E2A42] flex items-center justify-center text-[#8A99B3] hover:text-white hover:border-[#22D3EE]/40 transition-colors shadow-sm active:scale-95 cursor-pointer shrink-0 mt-0.5"
+            className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#141B2E] border border-[#1E2A42] flex items-center justify-center text-[#8A99B3] hover:text-white hover:border-[#22D3EE]/40 transition-colors shadow-sm active:scale-95 cursor-pointer shrink-0"
             aria-label="Back"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
           <div>
-            <div className="flex items-center gap-2.5 mb-1">
-              <span className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400">
-                <Copy className="w-5 h-5" />
+            <div className="flex items-center gap-2">
+              <span className="p-1.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400">
+                <Copy className="w-4 h-4" />
               </span>
-              <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-white flex items-center gap-3">
+              <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-white">
                 Duplicate Entries & Audit
               </h1>
             </div>
-            <p className="text-sm text-[#8A99B3]">
-              Automatic detection for duplicate customer invoices, identical same-day bookings, and potential cash double-counts.
+            <p className="text-xs text-[#8A99B3] mt-0.5 hidden sm:block">
+              Detection for duplicate customer invoices, identical same-day bookings, and potential cash double-counts.
             </p>
           </div>
         </div>
 
-
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 self-end sm:self-center">
           <button
             onClick={loadDuplicates}
             disabled={loading}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0F1626] border border-[#1E2A42] text-xs font-semibold text-[#8A99B3] hover:text-white hover:border-[#22D3EE]/40 transition-all cursor-pointer shadow-sm"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#141B2E] border border-[#1E2A42] text-xs font-semibold text-[#8A99B3] hover:text-white hover:border-[#22D3EE]/40 transition-all cursor-pointer shadow-sm active:scale-95"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#22D3EE]' : ''}`} />
-            Re-scan Database
+            <span>Re-scan</span>
           </button>
         </div>
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         {/* Total Duplicate Clusters */}
-        <div className="bg-[#0F1626]/80 border border-[#1E2A42] rounded-2xl p-4 relative overflow-hidden backdrop-blur-md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold tracking-wider text-[#8A99B3] uppercase">Suspicious Clusters</span>
-            <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400">
-              <AlertTriangle className="w-4 h-4" />
+        <div className="bg-[#141B2E] border border-[#1E2A42] rounded-2xl p-3 sm:p-4 flex flex-col justify-between transition-all duration-200 hover:border-amber-500/40">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-[11px] font-semibold tracking-wider text-[#8A99B3] uppercase truncate">
+              Suspicious Clusters
+            </span>
+            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-3.5 h-3.5" />
             </div>
           </div>
-          <div className="mt-3">
-            <div className="text-2xl font-bold text-white tracking-tight">{dynamicStats.totalClusters}</div>
-            <div className="text-[11px] text-[#8A99B3] mt-0.5">Groups requiring review</div>
+          <div className="mt-2 sm:mt-3">
+            <div className="text-xl sm:text-2xl font-bold text-[#EEF2F7] font-mono tracking-tight">
+              {dynamicStats.totalClusters}
+            </div>
+            <div className="text-[10px] sm:text-xs font-semibold text-amber-400 mt-0.5 truncate">
+              Requires review
+            </div>
           </div>
         </div>
 
         {/* Potential Excess Billing / Double Counting */}
-        <div className="bg-[#0F1626]/80 border border-[#1E2A42] rounded-2xl p-4 relative overflow-hidden backdrop-blur-md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold tracking-wider text-[#8A99B3] uppercase">Value at Risk</span>
-            <div className="p-2 rounded-xl bg-red-500/10 text-red-400">
-              <DollarSign className="w-4 h-4" />
+        <div className="bg-[#141B2E] border border-[#1E2A42] rounded-2xl p-3 sm:p-4 flex flex-col justify-between transition-all duration-200 hover:border-red-500/40">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-[11px] font-semibold tracking-wider text-[#8A99B3] uppercase truncate">
+              Value at Risk
+            </span>
+            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-red-500/10 text-red-400 flex items-center justify-center shrink-0">
+              <DollarSign className="w-3.5 h-3.5" />
             </div>
           </div>
-          <div className="mt-3">
-            <div className="text-2xl font-bold text-red-400 tracking-tight">{INR(dynamicStats.totalExcess)}</div>
-            <div className="text-[11px] text-[#8A99B3] mt-0.5">Potential double-billed amount</div>
+          <div className="mt-2 sm:mt-3">
+            <div className="text-xl sm:text-2xl font-bold text-red-400 font-mono tracking-tight truncate">
+              {INR(dynamicStats.totalExcess)}
+            </div>
+            <div className="text-[10px] sm:text-xs font-semibold text-red-400/80 mt-0.5 truncate">
+              Potential excess
+            </div>
           </div>
         </div>
 
         {/* Invoice Number Clashes */}
-        <div className="bg-[#0F1626]/80 border border-[#1E2A42] rounded-2xl p-4 relative overflow-hidden backdrop-blur-md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold tracking-wider text-[#8A99B3] uppercase">Invoice Clashes</span>
-            <div className="p-2 rounded-xl bg-cyan-500/10 text-[#22D3EE]">
-              <FileText className="w-4 h-4" />
+        <div className="bg-[#141B2E] border border-[#1E2A42] rounded-2xl p-3 sm:p-4 flex flex-col justify-between transition-all duration-200 hover:border-cyan-500/40">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-[11px] font-semibold tracking-wider text-[#8A99B3] uppercase truncate">
+              Invoice Clashes
+            </span>
+            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-cyan-500/10 text-[#22D3EE] flex items-center justify-center shrink-0">
+              <FileText className="w-3.5 h-3.5" />
             </div>
           </div>
-          <div className="mt-3">
-            <div className="text-2xl font-bold text-[#22D3EE] tracking-tight">{dynamicStats.invoiceCount}</div>
-            <div className="text-[11px] text-[#8A99B3] mt-0.5">Same invoice used multiple times</div>
+          <div className="mt-2 sm:mt-3">
+            <div className="text-xl sm:text-2xl font-bold text-[#22D3EE] font-mono tracking-tight">
+              {dynamicStats.invoiceCount}
+            </div>
+            <div className="text-[10px] sm:text-xs font-semibold text-[#22D3EE]/80 mt-0.5 truncate">
+              Shared invoices
+            </div>
           </div>
         </div>
 
         {/* Same Day Identical Shipments */}
-        <div className="bg-[#0F1626]/80 border border-[#1E2A42] rounded-2xl p-4 relative overflow-hidden backdrop-blur-md">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold tracking-wider text-[#8A99B3] uppercase">Same-Day Twins</span>
-            <div className="p-2 rounded-xl bg-purple-500/10 text-purple-400">
-              <Layers className="w-4 h-4" />
+        <div className="bg-[#141B2E] border border-[#1E2A42] rounded-2xl p-3 sm:p-4 flex flex-col justify-between transition-all duration-200 hover:border-purple-500/40">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[10px] sm:text-[11px] font-semibold tracking-wider text-[#8A99B3] uppercase truncate">
+              Same-Day Twins
+            </span>
+            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center shrink-0">
+              <Layers className="w-3.5 h-3.5" />
             </div>
           </div>
-          <div className="mt-3">
-            <div className="text-2xl font-bold text-purple-400 tracking-tight">{dynamicStats.sameDayCount}</div>
-            <div className="text-[11px] text-[#8A99B3] mt-0.5">Identical sender, receiver & amount</div>
+          <div className="mt-2 sm:mt-3">
+            <div className="text-xl sm:text-2xl font-bold text-purple-400 font-mono tracking-tight">
+              {dynamicStats.sameDayCount}
+            </div>
+            <div className="text-[10px] sm:text-xs font-semibold text-purple-400/80 mt-0.5 truncate">
+              Identical shipments
+            </div>
           </div>
         </div>
       </div>

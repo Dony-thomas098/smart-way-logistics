@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, AlertCircle, RotateCcw, Save } from 'lucide-react';
 import Stepper from '../ui/Stepper';
@@ -80,7 +80,11 @@ export default function BookingWizard({
   const [showEwayWarningModal, setShowEwayWarningModal] = useState(false);
   const [duplicateWarning, setDuplicateWarning] = useState(null);
   const [toastMessage, setToastMessage] = useState('');
+  const stepChangedAtRef = useRef(Date.now());
 
+  useEffect(() => {
+    stepChangedAtRef.current = Date.now();
+  }, [step]);
 
   // Sync initialData when passed for edit mode
   useEffect(() => {
@@ -281,6 +285,10 @@ export default function BookingWizard({
 
   const handleSubmit = async (e, overrideDuplicate = false) => {
     if (e && e.preventDefault) e.preventDefault();
+    if (step !== 4) return;
+    // Guard against touch double-tap bleeding through from Step 3 "Continue" button
+    if (Date.now() - stepChangedAtRef.current < 350) return;
+
     const grandTotal = calcGrandTotal(form);
     if (grandTotal >= 50000 && !form.eway_bill_number?.trim() && !showEwayWarningModal) {
       setShowEwayWarningModal(true);
@@ -388,7 +396,7 @@ export default function BookingWizard({
       )}
 
       {/* Step Content */}
-      <form onSubmit={step === 4 ? handleSubmit : (e) => { e.preventDefault(); goToNextStep(); }}>
+      <form onSubmit={(e) => e.preventDefault()}>
         {step === 1 && (
           <BookingStepRoute form={form} onChange={handleChange} errors={errors} />
         )}
@@ -438,7 +446,8 @@ export default function BookingWizard({
             </button>
           ) : (
             <button
-              type="submit"
+              type="button"
+              onClick={handleSubmit}
               disabled={loading}
               className="flex-2 md:flex-1 py-3 px-6 rounded-xl bg-gradient-to-br from-[#22D3EE] to-[#0891b2] text-[#062028] font-bold text-xs flex items-center justify-center gap-2 shadow-[0_0_14px_rgba(34,211,238,0.25)] hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed transition-all cursor-pointer"
             >
