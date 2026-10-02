@@ -316,6 +316,28 @@ export default function WaybillsPage({ embedded = false }) {
   useEffect(() => {
     const delayDebounce = setTimeout(() => {
       loadData();
+
+      // Keep URL searchParams synchronized so browser history and direct links retain it
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (search && search.trim()) {
+            next.set('search', search.trim());
+            if (searchMode && searchMode !== 'all') {
+              next.set('mode', searchMode);
+            } else {
+              next.delete('mode');
+            }
+          } else {
+            next.delete('search');
+            next.delete('q');
+            next.delete('invoice');
+            next.delete('mode');
+          }
+          return next;
+        },
+        { replace: true }
+      );
     }, 300);
     return () => clearTimeout(delayDebounce);
   }, [search, searchMode, status, startDate, endDate, ewayMissing, missingInvoice]);
