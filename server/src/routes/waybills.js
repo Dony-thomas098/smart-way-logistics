@@ -559,21 +559,26 @@ router.get('/', async (req, res) => {
     if (waybill_number && waybill_number.trim()) {
       where.waybill_number = { contains: waybill_number.trim(), mode: 'insensitive' };
     }
+    const andConditions = [];
+
     if (search && search.trim()) {
       const s = search.trim();
-      where.OR = [
-        { waybill_number: { contains: s, mode: 'insensitive' } },
-        { consignee_name: { contains: s, mode: 'insensitive' } },
-        { consignor_name: { contains: s, mode: 'insensitive' } },
-        { invoice_number: { contains: s, mode: 'insensitive' } },
-        { eway_bill_number: { contains: s, mode: 'insensitive' } },
-        { consignee_mobile: { contains: s, mode: 'insensitive' } },
-        { from_location: { contains: s, mode: 'insensitive' } },
-        { to_location: { contains: s, mode: 'insensitive' } },
-        { description: { contains: s, mode: 'insensitive' } },
-        { package_type: { contains: s, mode: 'insensitive' } },
-      ];
+      andConditions.push({
+        OR: [
+          { waybill_number: { contains: s, mode: 'insensitive' } },
+          { consignee_name: { contains: s, mode: 'insensitive' } },
+          { consignor_name: { contains: s, mode: 'insensitive' } },
+          { invoice_number: { contains: s, mode: 'insensitive' } },
+          { eway_bill_number: { contains: s, mode: 'insensitive' } },
+          { consignee_mobile: { contains: s, mode: 'insensitive' } },
+          { from_location: { contains: s, mode: 'insensitive' } },
+          { to_location: { contains: s, mode: 'insensitive' } },
+          { description: { contains: s, mode: 'insensitive' } },
+          { package_type: { contains: s, mode: 'insensitive' } },
+        ]
+      });
     }
+
     if (status === 'in_transit') {
       where.status = { in: ['loaded', 'in_transit', 'arrived', 'out_for_delivery'] };
     } else if (status) {
@@ -586,13 +591,25 @@ router.get('/', async (req, res) => {
       where.billed_company_id = billed_company_id;
     }
     if (missing_invoice === 'true') {
-      where.OR = where.OR || [];
-      where.invoice_number = null;
+      andConditions.push({
+        OR: [
+          { invoice_number: null },
+          { invoice_number: '' }
+        ]
+      });
     }
     if (eway_missing === 'true') {
       where.grand_total = { gte: EWAY_BILL_THRESHOLD };
-      where.eway_bill_number = null;
       where.status = { not: 'delivered' };
+      andConditions.push({
+        OR: [
+          { eway_bill_number: null },
+          { eway_bill_number: '' }
+        ]
+      });
+    }
+    if (andConditions.length > 0) {
+      where.AND = andConditions;
     }
     if (staffId) where.assigned_staff = { some: { id: staffId } };
     if (startDate || endDate) {

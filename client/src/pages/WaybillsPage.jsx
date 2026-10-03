@@ -408,7 +408,7 @@ export default function WaybillsPage({ embedded = false }) {
     // 4. Missing E-Way Bill Filter
     if (ewayMissing) {
       result = result.filter(
-        (wb) => parseFloat(wb.grand_total) >= 50000 && !wb.eway_bill_number && wb.status !== 'delivered'
+        (wb) => parseFloat(wb.grand_total) >= 50000 && (!wb.eway_bill_number || !wb.eway_bill_number.trim()) && wb.status !== 'delivered'
       );
     }
 
