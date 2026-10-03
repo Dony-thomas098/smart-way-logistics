@@ -48,9 +48,27 @@ export default function DuplicatesReviewPage() {
       setError(null);
       const res = await getDuplicateWaybills();
       setData(res || { stats: {}, clusters: [] });
-      if (Array.isArray(res?.dismissedClusterIds)) {
-        setDismissedClusters(res.dismissedClusterIds);
+      
+      let serverDismissed = Array.isArray(res?.dismissedClusterIds) ? res.dismissedClusterIds : [];
+
+      // Check if this browser has previously accepted clusters in localStorage to sync to server
+      try {
+        const localSaved = JSON.parse(localStorage.getItem('swl_dismissed_duplicate_clusters') || '[]');
+        if (Array.isArray(localSaved) && localSaved.length > 0) {
+          const missingOnServer = localSaved.filter(id => !serverDismissed.includes(id));
+          if (missingOnServer.length > 0) {
+            // Push any previously accepted local clusters to the server so other devices get them
+            for (const id of missingOnServer) {
+              await dismissDuplicateCluster(id, 'dismiss').catch(() => {});
+            }
+            serverDismissed = [...new Set([...serverDismissed, ...missingOnServer])];
+          }
+        }
+      } catch (e) {
+        // ignore localStorage parse issues
       }
+
+      setDismissedClusters(serverDismissed);
     } catch (err) {
       console.error('Failed to load duplicate waybills:', err);
       setError(err?.response?.data?.error || err.message || 'Failed to scan duplicates');
