@@ -1,61 +1,70 @@
-const fs = require('fs');
-const path = require('path');
+const prisma = require('./prisma');
 
-const DATA_FILE = path.join(__dirname, '..', '..', 'data', 'dismissed_duplicates.json');
-
-function ensureDataDir() {
-  const dir = path.dirname(DATA_FILE);
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
-}
-
-function getDismissedClusters() {
+async function getDismissedClusters() {
   try {
-    ensureDataDir();
-    if (!fs.existsSync(DATA_FILE)) {
-      return [];
-    }
-    const raw = fs.readFileSync(DATA_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    const records = await prisma.activityLog.findMany({
+      where: {
+        module: 'duplicate_review',
+        action: 'DISMISS',
+      },
+      select: { record_id: true },
+    });
+    return records.map(r => r.record_id);
   } catch (err) {
-    console.warn('[duplicateDismissals:read]', err.message);
+    console.warn('[duplicateDismissals:get]', err.message);
     return [];
   }
 }
 
-function dismissCluster(clusterId) {
-  if (!clusterId) return getDismissedClusters();
+async function dismissCluster(clusterId, user = null) {
+  if (!clusterId) return await getDismissedClusters();
   try {
-    ensureDataDir();
-    const current = getDismissedClusters();
-    if (!current.includes(clusterId)) {
-      current.push(clusterId);
-      fs.writeFileSync(DATA_FILE, JSON.stringify(current, null, 2), 'utf8');
+    const existing = await prisma.activityLog.findFirst({
+      where: {
+        module: 'duplicate_review',
+        action: 'DISMISS',
+        record_id: clusterId,
+      },
+    });
+
+    if (!existing) {
+      await prisma.activityLog.create({
+        data: {
+          module: 'duplicate_review',
+          action: 'DISMISS',
+          record_id: clusterId,
+          description: 'Marked duplicate cluster as legitimate / approved',
+          user_id: user?.id || null,
+          user_name: user?.name || null,
+        },
+      });
     }
-    return current;
+
+    return await getDismissedClusters();
   } catch (err) {
     console.warn('[duplicateDismissals:dismiss]', err.message);
-    return getDismissedClusters();
+    return await getDismissedClusters();
   }
 }
 
-function restoreCluster(clusterId) {
-  if (!clusterId) return getDismissedClusters();
+async function restoreCluster(clusterId) {
+  if (!clusterId) return await getDismissedClusters();
   try {
-    ensureDataDir();
-    const current = getDismissedClusters().filter(id => id !== clusterId);
-    fs.writeFileSync(DATA_FILE, JSON.stringify(current, null, 2), 'utf8');
-    return current;
+    await prisma.activityLog.deleteMany({
+      where: {
+        module: 'duplicate_review',
+        record_id: clusterId,
+      },
+    });
+    return await getDismissedClusters();
   } catch (err) {
     console.warn('[duplicateDismissals:restore]', err.message);
-    return getDismissedClusters();
+    return await getDismissedClusters();
   }
 }
 
 module.exports = {
   getDismissedClusters,
   dismissCluster,
-  restoreCluster
+  restoreCluster,
 };

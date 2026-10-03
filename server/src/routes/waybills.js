@@ -478,8 +478,8 @@ router.get('/duplicates', async (req, res) => {
       }
     });
 
-    // Read server-side dismissed/legitimate cluster list
-    const dismissedClusterIds = getDismissedClusters();
+    // Read server-side dismissed/legitimate cluster list from PostgreSQL
+    const dismissedClusterIds = await getDismissedClusters();
 
     const annotatedClusters = clusters.map(c => ({
       ...c,
@@ -517,7 +517,7 @@ router.post('/duplicates/dismiss', async (req, res) => {
   try {
     const { clusterId, action = 'dismiss' } = req.body;
     if (!clusterId) return res.status(400).json({ error: 'clusterId is required' });
-    const list = action === 'restore' ? restoreCluster(clusterId) : dismissCluster(clusterId);
+    const list = action === 'restore' ? await restoreCluster(clusterId) : await dismissCluster(clusterId, req.user);
     return res.status(200).json({ message: 'Cluster dismissal updated', dismissedClusterIds: list });
   } catch (err) {
     console.error('[waybills:duplicates:dismiss]', err);
