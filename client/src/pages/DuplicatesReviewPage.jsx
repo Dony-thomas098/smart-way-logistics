@@ -21,7 +21,7 @@ import {
   DollarSign
 } from 'lucide-react';
 
-import { getDuplicateWaybills, deleteWaybill } from '../api/waybillsApi';
+import { getDuplicateWaybills, deleteWaybill, dismissDuplicateCluster } from '../api/waybillsApi';
 
 const INR = (amount) => '₹' + Number(amount || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 
@@ -34,14 +34,7 @@ export default function DuplicatesReviewPage() {
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState('all'); // 'all' | 'invoice_match' | 'same_day_match'
   const [actionLoading, setActionLoading] = useState({});
-  const [dismissedClusters, setDismissedClusters] = useState(() => {
-    try {
-      const saved = localStorage.getItem('swl_dismissed_duplicate_clusters');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [dismissedClusters, setDismissedClusters] = useState([]);
   const [toastMessage, setToastMessage] = useState(null);
 
   const showToast = (msg) => {
@@ -49,33 +42,57 @@ export default function DuplicatesReviewPage() {
     setTimeout(() => setToastMessage(null), 4000);
   };
 
-  const loadDuplicates = async () => {
+  const loadDuplicates = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       setError(null);
       const res = await getDuplicateWaybills();
       setData(res || { stats: {}, clusters: [] });
+      if (Array.isArray(res?.dismissedClusterIds)) {
+        setDismissedClusters(res.dismissedClusterIds);
+      }
     } catch (err) {
       console.error('Failed to load duplicate waybills:', err);
       setError(err?.response?.data?.error || err.message || 'Failed to scan duplicates');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     loadDuplicates();
+
+    const handleFocus = () => {
+      loadDuplicates(true);
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        loadDuplicates(true);
+      }
+    };
+
+    window.addEventListener('focus', handleFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, []);
 
-  const handleDismissCluster = (clusterId) => {
+  const handleDismissCluster = async (clusterId) => {
     const updated = [...dismissedClusters, clusterId];
     setDismissedClusters(updated);
+    showToast('Marked as legitimate (both waybills kept across all devices).');
+
     try {
-      localStorage.setItem('swl_dismissed_duplicate_clusters', JSON.stringify(updated));
+      await dismissDuplicateCluster(clusterId, 'dismiss');
+      // Reload server stats
+      await loadDuplicates(true);
     } catch (e) {
-      console.warn('Storage error', e);
+      console.warn('Failed to sync dismissal to server', e);
     }
-    showToast('Marked as legitimate (both waybills kept).');
   };
 
   const handleCancelWaybill = async (clusterId, waybillId, waybillNumber) => {

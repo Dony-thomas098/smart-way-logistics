@@ -122,8 +122,6 @@ function RootRedirect() {
   return <Navigate to="/dashboard" replace />;
 }
 
-// Single source of truth for role arrays based on navConfig
-const getNavRoles = (id) => NAV_ITEMS.find(item => item.id === id)?.roles || undefined;
 
 export default function App() {
   return (

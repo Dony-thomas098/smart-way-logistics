@@ -81,6 +81,7 @@ export default function BookingWizard({
   const [duplicateWarning, setDuplicateWarning] = useState(null);
   const [toastMessage, setToastMessage] = useState('');
   const stepChangedAtRef = useRef(Date.now());
+  const isSubmittingRef = useRef(false);
 
   useEffect(() => {
     stepChangedAtRef.current = Date.now();
@@ -198,6 +199,8 @@ export default function BookingWizard({
   };
 
   const executeSubmit = async () => {
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     setLoading(true);
     setServerError('');
     const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
@@ -250,8 +253,9 @@ export default function BookingWizard({
         setToastMessage('Waybill created successfully!');
       }
     } catch (err) {
-      const isNetworkError = !err.response || err.code === 'ERR_NETWORK' || (typeof navigator !== 'undefined' && !navigator.onLine);
-      if (isNetworkError && mode === 'create') {
+      // ONLY fallback to offline queue if client browser is explicitly OFFLINE
+      const isExplicitlyOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+      if (isExplicitlyOffline && mode === 'create') {
         const payload = buildBookingPayload(form);
         const queued = enqueueOfflineAction({
           url: '/waybills',
@@ -280,12 +284,13 @@ export default function BookingWizard({
       );
     } finally {
       setLoading(false);
+      isSubmittingRef.current = false;
     }
   };
 
   const handleSubmit = async (e, overrideDuplicate = false) => {
     if (e && e.preventDefault) e.preventDefault();
-    if (step !== 4) return;
+    if (step !== 4 || isSubmittingRef.current || loading) return;
     // Guard against touch double-tap bleeding through from Step 3 "Continue" button
     if (Date.now() - stepChangedAtRef.current < 350) return;
 

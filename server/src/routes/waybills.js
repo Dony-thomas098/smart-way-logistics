@@ -4,6 +4,7 @@ const prisma = require('../lib/prisma');
 const { authenticateToken, requireRole } = require('../middleware/auth');
 const { generateWaybillHtml } = require('../lib/waybillPdfTemplate');
 const { logActivity } = require('../lib/logger');
+const { getDismissedClusters, dismissCluster, restoreCluster } = require('../lib/duplicateDismissals');
 
 const router = express.Router();
 router.use(authenticateToken);
@@ -240,6 +241,37 @@ router.post('/', requireRole('admin', 'staff', 'accountant'), [
       }
     }
 
+    // Check for accidental duplicate submission within last 15 seconds (e.g. double click or rapid network retry)
+    const recentDuplicate = await prisma.waybill.findFirst({
+      where: {
+        created_by: req.user.id,
+        from_location: from_location.trim(),
+        to_location: to_location.trim(),
+        consignor_name: consignor_name.trim(),
+        consignee_name: consignee_name.trim(),
+        grand_total,
+        no_of_packages: parseInt(no_of_packages),
+        package_type: package_type.trim(),
+        freight: parseFloat(freight),
+        payment_mode,
+        created_at: {
+          gte: new Date(Date.now() - 15000),
+        },
+      },
+      include: {
+        assigned_staff: true,
+        creator: { select: { id: true, name: true } },
+        payment: true,
+        daily_collection: { include: { staff: true, helper: true } },
+        billed_company: { select: { id: true, name: true } },
+      },
+    });
+
+    if (recentDuplicate) {
+      console.log(`[waybills:create] Accidental duplicate detected within 15s for waybill ${recentDuplicate.waybill_number}. Returning existing.`);
+      return res.status(200).json({ message: 'Waybill already created', waybill: mapWaybillResponse(recentDuplicate) });
+    }
+
     const waybill = await prisma.$transaction(async (tx) => {
       // Validate all staff exist
       if (assigned_staff_ids && assigned_staff_ids.length > 0) {
@@ -446,12 +478,22 @@ router.get('/duplicates', async (req, res) => {
       }
     });
 
-    // Calculate Summary Stats
-    const totalClusters = clusters.length;
-    const totalDuplicateWaybills = clusters.reduce((acc, c) => acc + c.waybills.length, 0);
-    const totalExcessAmount = clusters.reduce((acc, c) => acc + c.excessAmount, 0);
-    const invoiceMatchesCount = clusters.filter(c => c.type === 'invoice_match').length;
-    const sameDayMatchesCount = clusters.filter(c => c.type === 'same_day_match').length;
+    // Read server-side dismissed/legitimate cluster list
+    const dismissedClusterIds = getDismissedClusters();
+
+    const annotatedClusters = clusters.map(c => ({
+      ...c,
+      isDismissed: dismissedClusterIds.includes(c.id),
+    }));
+
+    const activeClusters = annotatedClusters.filter(c => !c.isDismissed);
+
+    // Calculate Summary Stats based on active non-dismissed clusters
+    const totalClusters = activeClusters.length;
+    const totalDuplicateWaybills = activeClusters.reduce((acc, c) => acc + c.waybills.length, 0);
+    const totalExcessAmount = activeClusters.reduce((acc, c) => acc + c.excessAmount, 0);
+    const invoiceMatchesCount = activeClusters.filter(c => c.type === 'invoice_match').length;
+    const sameDayMatchesCount = activeClusters.filter(c => c.type === 'same_day_match').length;
 
     return res.status(200).json({
       stats: {
@@ -461,11 +503,25 @@ router.get('/duplicates', async (req, res) => {
         invoiceMatchesCount,
         sameDayMatchesCount,
       },
-      clusters,
+      clusters: annotatedClusters,
+      dismissedClusterIds,
     });
   } catch (err) {
     console.error('[waybills:duplicates]', err);
     return res.status(500).json({ error: 'Failed to scan duplicate waybills' });
+  }
+});
+
+// ─── POST /api/waybills/duplicates/dismiss ─────────────────────────────────────
+router.post('/duplicates/dismiss', async (req, res) => {
+  try {
+    const { clusterId, action = 'dismiss' } = req.body;
+    if (!clusterId) return res.status(400).json({ error: 'clusterId is required' });
+    const list = action === 'restore' ? restoreCluster(clusterId) : dismissCluster(clusterId);
+    return res.status(200).json({ message: 'Cluster dismissal updated', dismissedClusterIds: list });
+  } catch (err) {
+    console.error('[waybills:duplicates:dismiss]', err);
+    return res.status(500).json({ error: 'Failed to update dismissal' });
   }
 });
 
