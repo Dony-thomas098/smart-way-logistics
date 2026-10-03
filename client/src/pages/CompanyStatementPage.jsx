@@ -3,6 +3,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { getCompanyStatement, getCompanies } from '../api/companiesApi';
 import BulkSettleModal from '../components/payments/BulkSettleModal';
 import GstTaxInvoice from '../components/common/GstTaxInvoice';
+import MonthSwitcher, { getCurrentMonthKey, getMonthDateRange } from '../components/common/MonthSwitcher';
 
 const formatPackageText = (count, type) => {
   if (!count && !type) return '';
@@ -237,6 +238,7 @@ export default function CompanyStatementPage() {
   const firstDay = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().substring(0, 10);
   const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0).toISOString().substring(0, 10);
   
+  const [selectedMonth, setSelectedMonth] = useState(getCurrentMonthKey());
   const [from, setFrom] = useState(firstDay);
   const [to, setTo] = useState(lastDay);
   const [searchQuery, setSearchQuery] = useState('');

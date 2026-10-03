@@ -12,6 +12,7 @@ import SettlePaymentModal from '../components/payments/SettlePaymentModal';
 import { useAuth } from '../context/AuthContext';
 import ActivityHistory from '../components/common/ActivityHistory';
 import ConfirmModal from '../components/common/ConfirmModal';
+import MonthSwitcher, { getCurrentMonthKey, getMonthDateRange } from '../components/common/MonthSwitcher';
 
 export default function StaffDetailsPage() {
   const navigate = useNavigate();
@@ -22,8 +23,21 @@ export default function StaffDetailsPage() {
   const [advances, setAdvances] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [selectedMonth, setSelectedMonth] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+
+  const handleMonthChange = (newMonthKey) => {
+    setSelectedMonth(newMonthKey);
+    if (!newMonthKey) {
+      setStartDate('');
+      setEndDate('');
+    } else {
+      const range = getMonthDateRange(newMonthKey);
+      setStartDate(range.startDate);
+      setEndDate(range.endDate);
+    }
+  };
 
   const [activeTab, setActiveTab] = useState('salary'); // We can add more tabs later (e.g. attendance, trips)
   
@@ -322,23 +336,19 @@ export default function StaffDetailsPage() {
                 <h3 className="text-lg font-semibold text-white">Salary History</h3>
                 
                 <div className="flex flex-wrap items-center gap-3">
-                  <div className="flex items-center gap-2 bg-slate-900/60 border border-slate-700/50 rounded-xl p-1">
-                    <input 
-                      type="date" 
-                      value={startDate} 
-                      onChange={e => setStartDate(e.target.value)}
-                      className="bg-transparent text-white text-xs px-2 py-1 focus:outline-none [color-scheme:dark]"
-                      title="From Date"
-                    />
-                    <span className="text-slate-500 text-xs">to</span>
-                    <input 
-                      type="date" 
-                      value={endDate} 
-                      onChange={e => setEndDate(e.target.value)}
-                      className="bg-transparent text-white text-xs px-2 py-1 focus:outline-none [color-scheme:dark]"
-                      title="To Date"
-                    />
-                  </div>
+                  <MonthSwitcher 
+                    value={selectedMonth || getCurrentMonthKey()} 
+                    onChange={handleMonthChange} 
+                  />
+                  {selectedMonth && (
+                    <button
+                      type="button"
+                      onClick={() => handleMonthChange('')}
+                      className="text-xs text-slate-400 hover:text-white underline cursor-pointer px-1"
+                    >
+                      Show All
+                    </button>
+                  )}
                   {user?.role !== 'viewer' && (
                     <button
                       onClick={() => setShowCreateWeekModal(true)}

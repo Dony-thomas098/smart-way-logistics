@@ -140,12 +140,25 @@ router.get('/summary', async (req, res) => {
   }
 
   try {
-    const now = new Date();
-    const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    const currentMonthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
-    const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
+    const { month, year } = req.query;
+    let baseYear = new Date().getFullYear();
+    let baseMonth = new Date().getMonth();
+
+    if (month && typeof month === 'string' && /^\d{4}-\d{2}$/.test(month.trim())) {
+      const [y, m] = month.trim().split('-').map(Number);
+      baseYear = y;
+      baseMonth = m - 1;
+    } else {
+      if (year) baseYear = parseInt(year, 10);
+      if (month) baseMonth = parseInt(month, 10) - 1;
+    }
+
+    const currentMonthStart = new Date(baseYear, baseMonth, 1);
+    const currentMonthEnd = new Date(baseYear, baseMonth + 1, 0, 23, 59, 59, 999);
+    const lastMonthStart = new Date(baseYear, baseMonth - 1, 1);
+    const lastMonthEnd = new Date(baseYear, baseMonth, 0, 23, 59, 59, 999);
     
+    const now = new Date();
     const weekStart = new Date(now);
     weekStart.setDate(now.getDate() - now.getDay()); // Sunday
     weekStart.setHours(0,0,0,0);
@@ -155,8 +168,8 @@ router.get('/summary', async (req, res) => {
 
     const trendRanges = Array.from({ length: 6 }, (_, idx) => {
       const i = 5 - idx;
-      const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59, 999);
+      const start = new Date(baseYear, baseMonth - i, 1);
+      const end = new Date(baseYear, baseMonth - i + 1, 0, 23, 59, 59, 999);
       return { start, end };
     });
 

@@ -427,6 +427,43 @@ router.post('/merge', authenticateToken, requireRole('admin', 'staff'), async (r
   }
 });
 
+// ─── DELETE /api/companies/:id ────────────────────────────────────────────────
+router.delete('/:id', authenticateToken, requireRole('admin', 'staff'), async (req, res) => {
+  try {
+    const companyId = req.params.id;
+    const company = await prisma.company.findUnique({
+      where: { id: companyId },
+    });
+    if (!company) {
+      return res.status(404).json({ error: 'Company not found' });
+    }
+
+    // Safely unbind foreign key references on waybills before deleting company
+    await prisma.$transaction([
+      prisma.waybill.updateMany({
+        where: { sender_company_id: companyId },
+        data: { sender_company_id: null },
+      }),
+      prisma.waybill.updateMany({
+        where: { receiver_company_id: companyId },
+        data: { receiver_company_id: null },
+      }),
+      prisma.waybill.updateMany({
+        where: { billed_company_id: companyId },
+        data: { billed_company_id: null },
+      }),
+      prisma.company.delete({
+        where: { id: companyId },
+      }),
+    ]);
+
+    return res.json({ success: true, message: 'Company deleted successfully' });
+  } catch (error) {
+    console.error('[companies:delete]', error);
+    return res.status(500).json({ error: 'Failed to delete company' });
+  }
+});
+
 // ─── GET /api/companies/:id/statement ─────────────────────────────────────────
 // Complete historical running ledger and aging breakdown for account companies
 router.get('/:id/statement', authenticateToken, requireRole('admin', 'accountant', 'viewer'), async (req, res) => {

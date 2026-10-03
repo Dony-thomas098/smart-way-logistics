@@ -55,7 +55,7 @@ function calculateFields(data) {
 
 // ─── GET /api/daily-collections ────────────────────────────────────────────────
 router.get('/', async (req, res) => {
-  const { startDate, endDate, vehicleId } = req.query;
+  const { startDate, endDate, month, vehicleId } = req.query;
   try {
     const where = {};
     if (vehicleId) {
@@ -65,6 +65,13 @@ router.get('/', async (req, res) => {
       where.date = {};
       if (startDate) where.date.gte = new Date(startDate);
       if (endDate) where.date.lte = new Date(endDate + 'T23:59:59.999Z');
+    } else if (month) {
+      if (month.includes('-')) {
+        const [y, m] = month.split('-').map(Number);
+        const start = new Date(y, m - 1, 1);
+        const end = new Date(y, m, 0, 23, 59, 59, 999);
+        where.date = { gte: start, lte: end };
+      }
     }
 
     const collections = await prisma.dailyCollection.findMany({

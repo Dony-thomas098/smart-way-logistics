@@ -100,7 +100,20 @@ export default function WaybillsPage({ embedded = false }) {
     }
   };
 
+  const viewKey = `swl_view_shipments_${user?.id || 'default'}`;
+  const [view, setView] = useState(() => localStorage.getItem(viewKey) || 'cards');
+
+  const handleViewChange = (nextView) => {
+    setView(nextView);
+    try {
+      localStorage.setItem(viewKey, nextView);
+    } catch {
+      // ignore
+    }
+  };
+
   const [waybills, setWaybills] = useState([]);
+  const [duplicateCount, setDuplicateCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState(initialSearch);
   const [searchMode, setSearchMode] = useState(initialSearchMode); // 'all' | 'invoice' | 'waybill' | 'party'
@@ -505,6 +518,37 @@ export default function WaybillsPage({ embedded = false }) {
     );
   };
 
+  // Scroll Restoration when returning from a Waybill Details page
+  useEffect(() => {
+    if (!loading && waybills.length > 0) {
+      const savedPos = sessionStorage.getItem('waybills_scroll_pos');
+      const lastId = sessionStorage.getItem('last_viewed_waybill');
+
+      if (lastId || savedPos) {
+        const timer = setTimeout(() => {
+          if (lastId) {
+            const el = document.getElementById(`waybill-item-${lastId}`);
+            if (el) {
+              el.scrollIntoView({ block: 'center', behavior: 'instant' });
+              sessionStorage.removeItem('last_viewed_waybill');
+              sessionStorage.removeItem('waybills_scroll_pos');
+              return;
+            }
+          }
+          if (savedPos) {
+            window.scrollTo({ top: Number(savedPos), behavior: 'instant' });
+            sessionStorage.removeItem('waybills_scroll_pos');
+            sessionStorage.removeItem('last_viewed_waybill');
+          }
+        }, 50);
+
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [loading, waybills]);
+
+  const canBook = hasRole(user, 'admin', 'staff');
+
   return (
     <div className="w-full px-4 md:px-6 lg:px-8 py-4 md:py-6 space-y-4">
       {/* Permanent Sticky Top Header & Filters Panel */}
@@ -659,6 +703,7 @@ export default function WaybillsPage({ embedded = false }) {
             </button>
           </div>
         </div>
+      )}
 
         {/* Custom Date Range Picker Accordion */}
         {showCustomDate && (
