@@ -12,7 +12,7 @@ router.use(authenticateToken);
 // Split by mode (?mode=topay|credit), filterable by company and month
 router.get('/pending', async (req, res) => {
   try {
-    const { mode, companyId, month, overdueOnly } = req.query;
+    const { mode, companyId, month, startDate, endDate, overdueOnly } = req.query;
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -37,7 +37,23 @@ router.get('/pending', async (req, res) => {
       };
     }
 
-    if (month && /^\d{4}-\d{2}$/.test(month)) {
+    if (startDate || endDate) {
+      const dateFilter = {};
+      if (startDate) {
+        const s = new Date(startDate);
+        s.setHours(0, 0, 0, 0);
+        dateFilter.gte = s;
+      }
+      if (endDate) {
+        const e = new Date(endDate);
+        e.setHours(23, 59, 59, 999);
+        dateFilter.lte = e;
+      }
+      where.waybill = {
+        ...(where.waybill || {}),
+        booking_date: dateFilter
+      };
+    } else if (month && /^\d{4}-\d{2}$/.test(month)) {
       const [year, m] = month.split('-').map(Number);
       const mStart = new Date(year, m - 1, 1);
       const mEnd = new Date(year, m, 0, 23, 59, 59, 999);

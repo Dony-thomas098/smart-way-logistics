@@ -1,10 +1,10 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getPendingPayments } from '../api/paymentsApi';
 import SettlePaymentModal from '../components/payments/SettlePaymentModal';
 import { useAuth } from '../context/AuthContext';
 import { hasRole } from '../utils/rbac';
-import { Search, CheckCircle2, AlertCircle, Clock, CreditCard, DollarSign, Filter, ArrowRight } from 'lucide-react';
+import { Search, CheckCircle2, AlertCircle, Clock, CreditCard, DollarSign, Filter, ArrowRight, Calendar, X, RotateCcw } from 'lucide-react';
 import Card from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
 import { Chip, ChipRail } from '../components/ui/Chip';
@@ -20,15 +20,50 @@ const MODE_CHIPS = [
   { id: 'overdue', label: 'Overdue Only' },
 ];
 
+const DATE_PRESETS = [
+  { id: 'all', label: 'All Dates' },
+  { id: 'today', label: 'Today' },
+  { id: 'yesterday', label: 'Yesterday' },
+  { id: 'week', label: 'This Week' },
+  { id: 'this_month', label: 'This Month' },
+  { id: 'last_month', label: 'Last Month' },
+  { id: 'custom', label: 'Custom Range' },
+];
+
+function getMonthOptions() {
+  const options = [{ value: 'all', label: 'All Months' }];
+  const d = new Date();
+  for (let i = 0; i < 12; i++) {
+    const y = d.getFullYear();
+    const m = d.getMonth() + 1;
+    const value = `${y}-${String(m).padStart(2, '0')}`;
+    const label = d.toLocaleString('en-IN', { month: 'long', year: 'numeric' });
+    options.push({ value, label });
+    d.setMonth(d.getMonth() - 1);
+  }
+  return options;
+}
+
 export default function PendingPaymentsPage({ embedded = false }) {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialMode = searchParams.get('mode') || searchParams.get('filter') || 'all';
+  const initialMonth = searchParams.get('month') || 'all';
+  
   const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [selectedFilter, setSelectedFilter] = useState(initialMode);
+  
+  // Date & Month filtering state
+  const [selectedMonth, setSelectedMonth] = useState(initialMonth);
+  const [datePreset, setDatePreset] = useState('all');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [showFilterPanel, setShowFilterPanel] = useState(false);
+
+  const monthOptions = useMemo(() => getMonthOptions(), []);
 
   useEffect(() => {
     const mode = searchParams.get('mode') || searchParams.get('filter');
@@ -55,22 +90,98 @@ export default function PendingPaymentsPage({ embedded = false }) {
 
   const canSettle = hasRole(user, 'admin', 'accountant');
 
-  async function loadPayments() {
+  const loadPayments = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const data = await getPendingPayments();
+      const params = {};
+      if (selectedMonth && selectedMonth !== 'all') {
+        params.month = selectedMonth;
+      }
+      if (startDate) {
+        params.startDate = startDate;
+      }
+      if (endDate) {
+        params.endDate = endDate;
+      }
+
+      const data = await getPendingPayments(params);
       setPayments(data || []);
     } catch (err) {
       setError('Failed to load pending payments.');
     } finally {
       setLoading(false);
     }
-  }
+  }, [selectedMonth, startDate, endDate]);
 
   useEffect(() => {
     loadPayments();
-  }, []);
+  }, [loadPayments]);
+
+  const handleDatePreset = (preset) => {
+    setDatePreset(preset);
+    const now = new Date();
+    if (preset === 'today') {
+      const d = now.toISOString().slice(0, 10);
+      setStartDate(d);
+      setEndDate(d);
+      setSelectedMonth('all');
+    } else if (preset === 'yesterday') {
+      const y = new Date(now);
+      y.setDate(y.getDate() - 1);
+      const d = y.toISOString().slice(0, 10);
+      setStartDate(d);
+      setEndDate(d);
+      setSelectedMonth('all');
+    } else if (preset === 'week') {
+      const w = new Date(now);
+      w.setDate(w.getDate() - 7);
+      setStartDate(w.toISOString().slice(0, 10));
+      setEndDate(now.toISOString().slice(0, 10));
+      setSelectedMonth('all');
+    } else if (preset === 'this_month') {
+      const y = now.getFullYear();
+      const m = now.getMonth() + 1;
+      const monthVal = `${y}-${String(m).padStart(2, '0')}`;
+      setSelectedMonth(monthVal);
+      setStartDate('');
+      setEndDate('');
+    } else if (preset === 'last_month') {
+      const lastM = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const y = lastM.getFullYear();
+      const m = lastM.getMonth() + 1;
+      const monthVal = `${y}-${String(m).padStart(2, '0')}`;
+      setSelectedMonth(monthVal);
+      setStartDate('');
+      setEndDate('');
+    } else if (preset === 'all') {
+      setStartDate('');
+      setEndDate('');
+      setSelectedMonth('all');
+    }
+  };
+
+  const handleMonthSelect = (m) => {
+    setSelectedMonth(m);
+    setStartDate('');
+    setEndDate('');
+    if (m === 'all') {
+      setDatePreset('all');
+    } else {
+      setDatePreset('custom');
+    }
+  };
+
+  const resetAllFilters = () => {
+    setSelectedFilter('all');
+    setSelectedMonth('all');
+    setDatePreset('all');
+    setStartDate('');
+    setEndDate('');
+    setSearch('');
+  };
+
+  const hasActiveFilters = selectedFilter !== 'all' || selectedMonth !== 'all' || startDate || endDate || search.trim();
 
   // Compute stats
   const totalPendingAmt = payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
@@ -204,7 +315,7 @@ export default function PendingPaymentsPage({ embedded = false }) {
         </Card>
       </div>
 
-      {/* Controls: Search, Filter Chips, View Toggle */}
+      {/* Controls: Search, Filter Toggle, View Toggle, Batch Settle */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         {/* Search */}
         <div className="relative flex-1 max-w-md">
@@ -218,7 +329,39 @@ export default function PendingPaymentsPage({ embedded = false }) {
           />
         </div>
 
-        <div className="flex items-center gap-2 justify-between sm:justify-end">
+        <div className="flex items-center gap-2 justify-between sm:justify-end flex-wrap">
+          {/* Month Selector Dropdown */}
+          <div className="relative flex items-center">
+            <Calendar className="w-3.5 h-3.5 absolute left-3 text-[#22D3EE] pointer-events-none" />
+            <select
+              value={selectedMonth}
+              onChange={(e) => handleMonthSelect(e.target.value)}
+              className="bg-[#141B2E] border border-[#1E2A42] hover:border-[#22D3EE]/50 text-[#EEF2F7] text-xs rounded-xl pl-8 pr-7 py-2 font-medium focus:outline-none focus:border-[#22D3EE] transition-all cursor-pointer appearance-none shadow-sm"
+            >
+              {monthOptions.map(opt => (
+                <option key={opt.value} value={opt.value} className="bg-[#0F1626] text-[#EEF2F7]">
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <div className="absolute right-2.5 pointer-events-none text-[#8A99B3] text-[10px]">▼</div>
+          </div>
+
+          {/* Filter Toggle Button */}
+          <button
+            type="button"
+            onClick={() => setShowFilterPanel(prev => !prev)}
+            className={`px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+              showFilterPanel || startDate || endDate || datePreset !== 'all'
+                ? 'bg-[#22D3EE]/15 border-[#22D3EE] text-[#22D3EE]'
+                : 'bg-[#141B2E] border-[#1E2A42] text-[#8A99B3] hover:text-[#EEF2F7]'
+            }`}
+            title="Toggle Date Filters"
+          >
+            <Filter className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Date Filters</span>
+          </button>
+
           {/* View Toggle */}
           <ViewToggle view={view} onChange={handleViewChange} />
 
@@ -235,17 +378,93 @@ export default function PendingPaymentsPage({ embedded = false }) {
         </div>
       </div>
 
-      {/* Filter Chips Rail */}
-      <ChipRail>
-        {MODE_CHIPS.map(chip => (
-          <Chip
-            key={chip.id}
-            label={chip.label}
-            active={selectedFilter === chip.id}
-            onClick={() => setSelectedFilter(chip.id)}
-          />
-        ))}
-      </ChipRail>
+      {/* Mode Chips + Date Presets Toolbar */}
+      <div className="space-y-2.5">
+        {/* Row 1: Payment Mode Chips */}
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
+          <span className="text-[10px] uppercase font-bold text-[#8A99B3] tracking-wider shrink-0 mr-1">Mode:</span>
+          {MODE_CHIPS.map(chip => (
+            <Chip
+              key={chip.id}
+              label={chip.label}
+              active={selectedFilter === chip.id}
+              onClick={() => setSelectedFilter(chip.id)}
+            />
+          ))}
+        </div>
+
+        {/* Row 2: Date Presets Chips */}
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
+          <span className="text-[10px] uppercase font-bold text-[#8A99B3] tracking-wider shrink-0 mr-1">Period:</span>
+          {DATE_PRESETS.map(p => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => handleDatePreset(p.id)}
+              className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                datePreset === p.id && (p.id !== 'all' || selectedMonth === 'all')
+                  ? 'bg-[#22D3EE] text-[#08131c] shadow-sm font-bold'
+                  : 'bg-[#141B2E] border border-[#1E2A42] text-[#8A99B3] hover:text-[#EEF2F7]'
+              }`}
+            >
+              {p.label}
+            </button>
+          ))}
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={resetAllFilters}
+              className="px-2.5 py-1 text-[11px] text-[#22D3EE] hover:underline font-semibold cursor-pointer whitespace-nowrap flex items-center gap-1 ml-auto"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>Reset All</span>
+            </button>
+          )}
+        </div>
+
+        {/* Expandable Custom Date Range Panel */}
+        {(showFilterPanel || datePreset === 'custom') && (
+          <div className="flex flex-wrap items-center gap-2.5 p-3 bg-[#141B2E] border border-[#1E2A42] rounded-xl animate-in fade-in duration-150">
+            <span className="text-[10px] text-[#8A99B3] uppercase font-bold whitespace-nowrap">From Date</span>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => {
+                setStartDate(e.target.value);
+                setDatePreset('custom');
+                setSelectedMonth('all');
+              }}
+              className="bg-[#0F1626] border border-[#1E2A42] rounded-lg px-2.5 py-1 text-xs text-[#EEF2F7] focus:outline-none focus:border-[#22D3EE] [color-scheme:dark]"
+            />
+            <span className="text-[10px] text-[#8A99B3] uppercase font-bold whitespace-nowrap">To Date</span>
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => {
+                setEndDate(e.target.value);
+                setDatePreset('custom');
+                setSelectedMonth('all');
+              }}
+              className="bg-[#0F1626] border border-[#1E2A42] rounded-lg px-2.5 py-1 text-xs text-[#EEF2F7] focus:outline-none focus:border-[#22D3EE] [color-scheme:dark]"
+            />
+            {(startDate || endDate) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setStartDate('');
+                  setEndDate('');
+                  setDatePreset('all');
+                }}
+                className="p-1 text-[#8A99B3] hover:text-[#EEF2F7] rounded cursor-pointer"
+                title="Clear date range"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
       {error && (
         <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-2xl flex items-center gap-3 text-red-400 text-xs sm:text-sm">

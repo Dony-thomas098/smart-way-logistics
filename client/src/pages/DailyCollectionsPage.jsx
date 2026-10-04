@@ -86,6 +86,8 @@ export default function DailyCollectionsPage({ embedded = false }) {
     { id: 'today', label: 'Today' },
     { id: 'yesterday', label: 'Yesterday' },
     { id: 'week', label: 'This Week' },
+    { id: 'this_month', label: 'This Month' },
+    { id: 'last_month', label: 'Last Month' },
     { id: 'custom', label: 'Custom' },
   ];
 
@@ -107,6 +109,16 @@ export default function DailyCollectionsPage({ embedded = false }) {
       w.setDate(w.getDate() - 7);
       setStartDate(w.toISOString().slice(0, 10));
       setEndDate(now.toISOString().slice(0, 10));
+    } else if (preset === 'this_month') {
+      const start = new Date(now.getFullYear(), now.getMonth(), 1);
+      const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+      setStartDate(start.toISOString().slice(0, 10));
+      setEndDate(end.toISOString().slice(0, 10));
+    } else if (preset === 'last_month') {
+      const start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const end = new Date(now.getFullYear(), now.getMonth(), 0);
+      setStartDate(start.toISOString().slice(0, 10));
+      setEndDate(end.toISOString().slice(0, 10));
     } else if (preset === 'all') {
       setStartDate('');
       setEndDate('');
