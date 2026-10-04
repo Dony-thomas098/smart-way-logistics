@@ -282,13 +282,13 @@ export default function DuplicatesReviewPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 self-end sm:self-center">
+        <div className="flex items-center gap-2 flex-wrap self-start sm:self-center">
           {dismissedClusters.length > 0 && (
             <button
               onClick={handleResetDismissals}
-              className="px-3 py-1.5 rounded-xl bg-[#141B2E] border border-[#1E2A42] text-xs font-semibold text-cyan-400 hover:text-cyan-300 hover:border-cyan-500/40 transition-all cursor-pointer shadow-sm active:scale-95"
+              className="px-3 py-1.5 rounded-xl bg-cyan-950/40 border border-cyan-500/40 text-xs font-semibold text-cyan-400 hover:text-cyan-300 hover:bg-cyan-900/40 transition-all cursor-pointer shadow-sm active:scale-95 flex items-center gap-1.5"
             >
-              Reset Dismissed ({dismissedClusters.length})
+              <span>Reset Dismissed ({dismissedClusters.length})</span>
             </button>
           )}
           <button
