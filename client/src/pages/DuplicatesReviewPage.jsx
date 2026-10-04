@@ -21,7 +21,7 @@ import {
   DollarSign
 } from 'lucide-react';
 
-import { getDuplicateWaybills, deleteWaybill, dismissDuplicateCluster } from '../api/waybillsApi';
+import { getDuplicateWaybills, deleteWaybill, dismissDuplicateCluster, syncBatchDismissedClusters } from '../api/waybillsApi';
 
 const INR = (amount) => '₹' + Number(amount || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 
@@ -57,11 +57,13 @@ export default function DuplicatesReviewPage() {
         if (Array.isArray(localSaved) && localSaved.length > 0) {
           const missingOnServer = localSaved.filter(id => !serverDismissed.includes(id));
           if (missingOnServer.length > 0) {
-            // Push any previously accepted local clusters to the server so other devices get them
-            for (const id of missingOnServer) {
-              await dismissDuplicateCluster(id, 'dismiss').catch(() => {});
+            // Push all previously accepted local clusters to the server in a single fast batch call
+            const syncRes = await syncBatchDismissedClusters(missingOnServer).catch(() => null);
+            if (syncRes?.dismissedClusterIds) {
+              serverDismissed = syncRes.dismissedClusterIds;
+            } else {
+              serverDismissed = [...new Set([...serverDismissed, ...missingOnServer])];
             }
-            serverDismissed = [...new Set([...serverDismissed, ...missingOnServer])];
           }
         }
       } catch (e) {

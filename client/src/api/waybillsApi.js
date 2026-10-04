@@ -45,3 +45,8 @@ export const dismissDuplicateCluster = async (clusterId, action = 'dismiss') => 
   return response.data;
 };
 
+export const syncBatchDismissedClusters = async (clusterIds = []) => {
+  const response = await api.post('/waybills/duplicates/sync-batch', { clusterIds });
+  return response.data;
+};
+

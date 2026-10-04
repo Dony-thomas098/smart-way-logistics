@@ -1,5 +1,5 @@
-// Smart Way Logistics Service Worker (v1.1.2) - Network First with Seamless Offline Fallback
-const CACHE_NAME = 'smartway-static-v1.1.2';
+// Smart Way Logistics Service Worker (v1.1.4) - Network First with Seamless Offline Fallback
+const CACHE_NAME = 'smartway-static-v1.1.4';
 
 const STATIC_ASSETS = [
   '/',

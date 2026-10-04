@@ -4,7 +4,7 @@ const prisma = require('../lib/prisma');
 const { authenticateToken, requireRole } = require('../middleware/auth');
 const { generateWaybillHtml } = require('../lib/waybillPdfTemplate');
 const { logActivity } = require('../lib/logger');
-const { getDismissedClusters, dismissCluster, restoreCluster } = require('../lib/duplicateDismissals');
+const { getDismissedClusters, dismissCluster, batchDismissClusters, restoreCluster } = require('../lib/duplicateDismissals');
 
 const router = express.Router();
 router.use(authenticateToken);
@@ -522,6 +522,19 @@ router.post('/duplicates/dismiss', async (req, res) => {
   } catch (err) {
     console.error('[waybills:duplicates:dismiss]', err);
     return res.status(500).json({ error: 'Failed to update dismissal' });
+  }
+});
+
+// ─── POST /api/waybills/duplicates/sync-batch ──────────────────────────────────
+router.post('/duplicates/sync-batch', async (req, res) => {
+  try {
+    const { clusterIds = [] } = req.body;
+    if (!Array.isArray(clusterIds)) return res.status(400).json({ error: 'clusterIds array is required' });
+    const list = await batchDismissClusters(clusterIds, req.user);
+    return res.status(200).json({ message: `Synced ${clusterIds.length} cluster dismissals`, dismissedClusterIds: list });
+  } catch (err) {
+    console.error('[waybills:duplicates:sync-batch]', err);
+    return res.status(500).json({ error: 'Failed to sync cluster batch' });
   }
 });
 
