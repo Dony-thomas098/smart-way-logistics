@@ -12,6 +12,7 @@ import { Eye } from 'lucide-react';
  */
 function cleanupLegacyStorage() {
   try {
+    localStorage.removeItem('swl_last_active_route');
     const keysToRemove = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
@@ -31,17 +32,6 @@ export default function AppShell({ children }) {
   const location = useLocation();
   const [badges, setBadges] = useState({ unassigned: 0, draftTrips: 0, duplicates: 0 });
 
-  // Save active route to localStorage so page refresh resumes exact position
-  useEffect(() => {
-    const fullPath = location.pathname + location.search;
-    if (fullPath && !fullPath.startsWith('/login') && !fullPath.startsWith('/track')) {
-      try {
-        localStorage.setItem('swl_last_active_route', fullPath);
-      } catch {
-        // Ignore storage errors
-      }
-    }
-  }, [location]);
 
   // One-time legacy cleanup on mount
   useEffect(() => {

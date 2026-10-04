@@ -109,16 +109,8 @@ function TrackingRoute() {
 // Single source of truth for role arrays based on navConfig
 const getNavRoles = (id) => NAV_ITEMS.find(item => item.id === id)?.roles || undefined;
 
-// Root Redirect Helper: Resumes last active page/view if available, otherwise defaults to /dashboard
+// Root Redirect: Always starts from /dashboard when the app opens or root URL is visited
 function RootRedirect() {
-  try {
-    const lastRoute = localStorage.getItem('swl_last_active_route');
-    if (lastRoute && lastRoute !== '/' && !lastRoute.startsWith('/login') && !lastRoute.startsWith('/track')) {
-      return <Navigate to={lastRoute} replace />;
-    }
-  } catch {
-    // Ignore storage errors
-  }
   return <Navigate to="/dashboard" replace />;
 }
 
