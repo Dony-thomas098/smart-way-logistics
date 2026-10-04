@@ -23,6 +23,14 @@ import {
 
 import { getDuplicateWaybills, deleteWaybill, dismissDuplicateCluster, syncBatchDismissedClusters } from '../api/waybillsApi';
 
+const LEGACY_STORAGE_KEYS = [
+  'swl_dismissed_duplicate_clusters',
+  'swl_duplicate_dismissed',
+  'swl_duplicate_dismissed_clusters',
+  'swl_dismissed_clusters',
+];
+const PRIMARY_STORAGE_KEY = 'swl_dismissed_duplicate_clusters';
+
 const INR = (amount) => '₹' + Number(amount || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
 
 export default function DuplicatesReviewPage() {
@@ -34,7 +42,23 @@ export default function DuplicatesReviewPage() {
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState('all'); // 'all' | 'invoice_match' | 'same_day_match'
   const [actionLoading, setActionLoading] = useState({});
-  const [dismissedClusters, setDismissedClusters] = useState([]);
+  const [dismissedClusters, setDismissedClusters] = useState(() => {
+    try {
+      const localAll = [];
+      for (const k of LEGACY_STORAGE_KEYS) {
+        const raw = localStorage.getItem(k);
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) localAll.push(...parsed);
+          } catch (e) {}
+        }
+      }
+      return [...new Set(localAll.filter(Boolean))];
+    } catch {
+      return [];
+    }
+  });
   const [toastMessage, setToastMessage] = useState(null);
 
   const showToast = (msg) => {
@@ -51,10 +75,20 @@ export default function DuplicatesReviewPage() {
       
       let serverDismissed = Array.isArray(res?.dismissedClusterIds) ? res.dismissedClusterIds : [];
 
-      // Check if this browser has previously accepted clusters in localStorage to sync to server
+      // Check if this browser has previously accepted clusters in any local storage key
       try {
-        const localSaved = JSON.parse(localStorage.getItem('swl_dismissed_duplicate_clusters') || '[]');
-        if (Array.isArray(localSaved) && localSaved.length > 0) {
+        const localAll = [];
+        for (const k of LEGACY_STORAGE_KEYS) {
+          const raw = localStorage.getItem(k);
+          if (raw) {
+            try {
+              const parsed = JSON.parse(raw);
+              if (Array.isArray(parsed)) localAll.push(...parsed);
+            } catch (e) {}
+          }
+        }
+        const localSaved = [...new Set(localAll.filter(Boolean))];
+        if (localSaved.length > 0) {
           const missingOnServer = localSaved.filter(id => !serverDismissed.includes(id));
           if (missingOnServer.length > 0) {
             // Push all previously accepted local clusters to the server in a single fast batch call
@@ -71,6 +105,9 @@ export default function DuplicatesReviewPage() {
       }
 
       setDismissedClusters(serverDismissed);
+      try {
+        localStorage.setItem(PRIMARY_STORAGE_KEY, JSON.stringify(serverDismissed));
+      } catch (e) {}
     } catch (err) {
       console.error('Failed to load duplicate waybills:', err);
       setError(err?.response?.data?.error || err.message || 'Failed to scan duplicates');
@@ -102,17 +139,44 @@ export default function DuplicatesReviewPage() {
   }, []);
 
   const handleDismissCluster = async (clusterId) => {
-    const updated = [...dismissedClusters, clusterId];
+    const updated = [...new Set([...dismissedClusters, clusterId])];
     setDismissedClusters(updated);
+    try {
+      localStorage.setItem(PRIMARY_STORAGE_KEY, JSON.stringify(updated));
+    } catch (e) {}
     showToast('Marked as legitimate (both waybills kept across all devices).');
 
     try {
-      await dismissDuplicateCluster(clusterId, 'dismiss');
+      const syncRes = await dismissDuplicateCluster(clusterId, 'dismiss');
+      if (syncRes?.dismissedClusterIds) {
+        setDismissedClusters(syncRes.dismissedClusterIds);
+        try {
+          localStorage.setItem(PRIMARY_STORAGE_KEY, JSON.stringify(syncRes.dismissedClusterIds));
+        } catch (e) {}
+      }
       // Reload server stats
       await loadDuplicates(true);
     } catch (e) {
       console.warn('Failed to sync dismissal to server', e);
     }
+  };
+
+  const handleResetDismissals = async () => {
+    if (!window.confirm(`Reset ${dismissedClusters.length} previously dismissed legitimate pairs? They will reappear for review across all devices.`)) {
+      return;
+    }
+    const oldDismissed = [...dismissedClusters];
+    setDismissedClusters([]);
+    LEGACY_STORAGE_KEYS.forEach(k => {
+      try { localStorage.removeItem(k); } catch (e) {}
+    });
+    try {
+      for (const id of oldDismissed) {
+        await dismissDuplicateCluster(id, 'restore').catch(() => {});
+      }
+    } catch (e) {}
+    await loadDuplicates();
+    showToast('All dismissed duplicate pairs have been reset.');
   };
 
   const handleCancelWaybill = async (clusterId, waybillId, waybillNumber) => {
@@ -177,7 +241,7 @@ export default function DuplicatesReviewPage() {
   }, [activeClusters]);
 
   return (
-    <div className="min-h-screen bg-[#0A0E17] text-[#E2E8F0] p-4 md:p-8 space-y-6 pb-24">
+    <div className="min-h-screen bg-[#0A0E17] text-[#E2E8F0] p-3.5 sm:p-6 md:p-8 space-y-5 sm:space-y-6 pb-36 sm:pb-28">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed top-6 right-6 z-50 bg-[#0F1626] border border-[#22D3EE]/40 text-cyan-300 px-4 py-3 rounded-xl shadow-[0_10px_30px_rgba(0,0,0,0.5)] flex items-center gap-2.5 animate-in fade-in slide-in-from-top-4 duration-200">
@@ -219,6 +283,14 @@ export default function DuplicatesReviewPage() {
         </div>
 
         <div className="flex items-center gap-2 self-end sm:self-center">
+          {dismissedClusters.length > 0 && (
+            <button
+              onClick={handleResetDismissals}
+              className="px-3 py-1.5 rounded-xl bg-[#141B2E] border border-[#1E2A42] text-xs font-semibold text-cyan-400 hover:text-cyan-300 hover:border-cyan-500/40 transition-all cursor-pointer shadow-sm active:scale-95"
+            >
+              Reset Dismissed ({dismissedClusters.length})
+            </button>
+          )}
           <button
             onClick={loadDuplicates}
             disabled={loading}
@@ -392,10 +464,7 @@ export default function DuplicatesReviewPage() {
           </div>
           {dismissedClusters.length > 0 && (
             <button
-              onClick={() => {
-                setDismissedClusters([]);
-                localStorage.removeItem('swl_duplicate_dismissed');
-              }}
+              onClick={handleResetDismissals}
               className="text-xs text-cyan-400 hover:underline cursor-pointer"
             >
               Reset {dismissedClusters.length} previously dismissed legitimate pairs

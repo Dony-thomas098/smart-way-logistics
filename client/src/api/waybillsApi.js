@@ -26,7 +26,7 @@ export const deleteWaybill = async (id) => {
 };
 
 export const getDuplicateWaybills = async (params = {}) => {
-  const response = await api.get('/waybills/duplicates', { params });
+  const response = await api.get('/waybills/duplicates', { params, bypassCache: true });
   return response.data;
 };
 
