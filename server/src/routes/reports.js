@@ -180,7 +180,7 @@ router.get('/summary', async (req, res) => {
 
     const sixMonthsStart = trendRanges[0].start;
 
-    // Run DB queries cleanly
+    // Run DB queries cleanly with strict month windowing
     const [
       waybillsCurrent,
       waybillsLast,
@@ -189,22 +189,24 @@ router.get('/summary', async (req, res) => {
       pendingCurrent,
       recentWaybills,
       dailyCollectionsList,
-      deliveriesWeek,
-      activeTrips,
+      deliveriesMonth,
+      monthTrips,
       topRoutes,
       past6Regs,
       past6PaidWaybills,
       past6SettledPayments
     ] = await Promise.all([
-      prisma.waybill.count({ where: { booking_date: { gte: currentMonthStart } } }),
+      prisma.waybill.count({ where: { booking_date: { gte: currentMonthStart, lte: currentMonthEnd } } }),
       prisma.waybill.count({ where: { booking_date: { gte: lastMonthStart, lte: lastMonthEnd } } }),
       getCollectionsMetrics({ startDate: currentMonthStart, endDate: currentMonthEnd, prismaClient: prisma }),
       getCollectionsMetrics({ startDate: lastMonthStart, endDate: lastMonthEnd, historicalOnly: true, prismaClient: prisma }),
-      prisma.waybill.count({ where: { status: { not: 'delivered' } } }),
+      prisma.waybill.count({ where: { booking_date: { gte: currentMonthStart, lte: currentMonthEnd }, status: { not: 'delivered' } } }),
       prisma.waybill.findMany({
-        take: 30,
+        where: { booking_date: { gte: currentMonthStart, lte: currentMonthEnd } },
+        take: 50,
         orderBy: { booking_date: 'desc' },
         select: {
+          id: true,
           waybill_number: true,
           booking_date: true,
           consignor_name: true,
@@ -219,36 +221,36 @@ router.get('/summary', async (req, res) => {
         }
       }),
       prisma.dailyCollection.findMany({
-        where: { date: { gte: currentMonthStart } },
+        where: { date: { gte: currentMonthStart, lte: currentMonthEnd } },
         orderBy: { date: 'desc' },
-        take: 30,
+        take: 50,
         include: { staff: true, helper: true, vehicle: true }
       }),
-      prisma.waybill.count({ where: { status: 'delivered', booking_date: { gte: weekStart } } }),
-      prisma.dailyCollection.count({ where: { date: { gte: todayStart } } }),
+      prisma.waybill.count({ where: { status: 'delivered', booking_date: { gte: currentMonthStart, lte: currentMonthEnd } } }),
+      prisma.dailyCollection.count({ where: { date: { gte: currentMonthStart, lte: currentMonthEnd } } }),
       prisma.waybill.groupBy({
         by: ['from_location', 'to_location'],
         _count: { waybill_number: true },
-        where: { booking_date: { gte: currentMonthStart } },
+        where: { booking_date: { gte: currentMonthStart, lte: currentMonthEnd } },
         orderBy: { _count: { waybill_number: 'desc' } },
         take: 5
       }),
       prisma.dailyCollection.findMany({
-        where: { date: { gte: sixMonthsStart } },
+        where: { date: { gte: sixMonthsStart, lte: currentMonthEnd } },
         select: { date: true, cash_collection: true, upi_collection: true, total_expense: true }
       }),
       prisma.waybill.findMany({
         where: {
           payment_mode: 'paid',
           status: { not: 'returned' },
-          booking_date: { gte: sixMonthsStart },
+          booking_date: { gte: sixMonthsStart, lte: currentMonthEnd },
         },
         select: { id: true, grand_total: true, booking_date: true, payment: { select: { paid_date: true } } }
       }),
       prisma.payment.findMany({
         where: {
           status: 'paid',
-          paid_date: { gte: sixMonthsStart },
+          paid_date: { gte: sixMonthsStart, lte: currentMonthEnd },
           waybill: { payment_mode: { in: ['credit', 'topay'] }, daily_collection_id: null }
         },
         select: { id: true, amount: true, paid_date: true, waybill_id: true }
@@ -366,9 +368,9 @@ router.get('/summary', async (req, res) => {
       collections: collectionsFormatted,
       paidWaybills: paidWaybillsList,
       sidebar: {
-        deliveriesCompleted: deliveriesWeek,
+        deliveriesCompleted: deliveriesMonth,
         onTimeRate: 98,
-        activeTrips,
+        activeTrips: monthTrips,
         topRoutes: topRoutes.map(r => ({
           route: `${r.from_location} → ${r.to_location}`,
           count: r._count.waybill_number

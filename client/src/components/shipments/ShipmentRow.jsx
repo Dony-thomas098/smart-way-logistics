@@ -1,9 +1,15 @@
+import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { CheckCircle2, Loader2 } from 'lucide-react';
 import Badge from '../ui/Badge';
 import { formatINR, formatDate } from '../../utils/formatters';
+import { updateWaybillStatus } from '../../api/waybillsApi';
 
-export default function ShipmentRow({ waybill }) {
+export default function ShipmentRow({ waybill, onStatusUpdated }) {
   const location = useLocation();
+  const [currentStatus, setCurrentStatus] = useState(waybill.status);
+  const [updating, setUpdating] = useState(false);
+
   const paymentTag = (waybill.payment_mode || 'paid').toUpperCase();
   let tagColor = 'text-[#34D399]';
   if (paymentTag === 'TOPAY') tagColor = 'text-[#F87171]';
@@ -15,6 +21,22 @@ export default function ShipmentRow({ waybill }) {
       sessionStorage.setItem('last_viewed_waybill', String(waybill.id));
     } catch {
       // ignore
+    }
+  };
+
+  const handleQuickDeliver = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (updating || currentStatus === 'delivered') return;
+    setUpdating(true);
+    try {
+      await updateWaybillStatus(waybill.id, { status: 'delivered' });
+      setCurrentStatus('delivered');
+      if (onStatusUpdated) onStatusUpdated(waybill.id, 'delivered');
+    } catch (err) {
+      console.error('Failed to quick-deliver waybill:', err);
+    } finally {
+      setUpdating(false);
     }
   };
 
@@ -95,9 +117,26 @@ export default function ShipmentRow({ waybill }) {
         </div>
       </td>
 
-      {/* Status */}
+      {/* Status & 1-Click Deliver */}
       <td className="px-4 py-3 text-center whitespace-nowrap border-b border-[#1E2A42]/60">
-        <Badge status={waybill.status} />
+        <div className="flex items-center justify-center gap-1.5">
+          <Badge status={currentStatus} />
+          {currentStatus !== 'delivered' && currentStatus !== 'returned' && (
+            <button
+              type="button"
+              onClick={handleQuickDeliver}
+              disabled={updating}
+              className="p-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/25 active:scale-95 transition-all cursor-pointer shadow-sm"
+              title="1-Click Mark as Delivered"
+            >
+              {updating ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <CheckCircle2 className="w-3.5 h-3.5" />
+              )}
+            </button>
+          )}
+        </div>
       </td>
 
       {/* Action */}

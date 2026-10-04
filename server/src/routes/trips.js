@@ -648,6 +648,106 @@ router.delete('/:id', requireRole('admin', 'staff'), async (req, res) => {
   }
 });
 
+// POST /api/trips/:id/complete-and-deliver (1-click bulk deliver associated waybills)
+router.post('/:id/complete-and-deliver', requireRole('admin', 'staff'), async (req, res) => {
+  const { id } = req.params;
+  try {
+    const trip = await prisma.trip.findUnique({
+      where: { id },
+      include: {
+        stops: {
+          include: {
+            items: {
+              include: {
+                waybill: {
+                  include: { payment: true }
+                }
+              }
+            }
+          }
+        }
+      }
+    });
+
+    if (!trip) return res.status(404).json({ error: 'Trip not found' });
+
+    // Collect unique waybill IDs
+    const waybillsToDeliver = [];
+    const seenIds = new Set();
+    for (const stop of trip.stops) {
+      for (const item of (stop.items || [])) {
+        if (item.waybill && !seenIds.has(item.waybill.id)) {
+          seenIds.add(item.waybill.id);
+          waybillsToDeliver.push(item.waybill);
+        }
+      }
+    }
+
+    const now = new Date();
+
+    await prisma.$transaction(async (tx) => {
+      // 1. Mark trip as completed
+      await tx.trip.update({
+        where: { id },
+        data: { status: 'completed' }
+      });
+
+      // 2. Mark all waybills as delivered
+      if (waybillsToDeliver.length > 0) {
+        const wbIds = waybillsToDeliver.map(w => w.id);
+        await tx.waybill.updateMany({
+          where: { id: { in: wbIds } },
+          data: { status: 'delivered' }
+        });
+
+        // 3. Update unsettled To-Pay payments to paid if collected during trip
+        for (const wb of waybillsToDeliver) {
+          if (wb.payment_mode === 'topay' && wb.payment && wb.payment.status !== 'paid') {
+            await tx.payment.update({
+              where: { id: wb.payment.id },
+              data: {
+                status: 'paid',
+                paid_date: now,
+                payment_method: 'Cash'
+              }
+            });
+          }
+
+          // 4. Create parcel tracking history
+          await tx.parcelTracking.create({
+            data: {
+              waybill_id: wb.id,
+              status: 'delivered',
+              location: trip.district || wb.to_location,
+              remarks: `Delivered via Trip run completion on ${now.toLocaleDateString('en-IN')}`,
+              timestamp: now,
+              updated_by: req.user?.id || null
+            }
+          });
+        }
+      }
+
+      await syncTripWithDailyCollection(tx, id, req.user?.id);
+    }, { maxWait: 15000, timeout: 30000 });
+
+    await logActivity(req, 'trip', 'UPDATE', id, `Closed trip and marked ${waybillsToDeliver.length} waybills as delivered`);
+
+    const updatedTrip = await prisma.trip.findUnique({
+      where: { id },
+      include: TRIP_INCLUDE
+    });
+
+    return res.status(200).json({
+      message: `Trip closed and ${waybillsToDeliver.length} waybill(s) marked as delivered successfully`,
+      trip: updatedTrip,
+      deliveredCount: waybillsToDeliver.length
+    });
+  } catch (err) {
+    console.error('[trips:complete-and-deliver]', err);
+    return res.status(500).json({ error: 'Failed to complete trip and deliver waybills' });
+  }
+});
+
 // POST /api/trips/:id/add-waybill
 // Merge-by-location rule (canonical — must stay identical to client/src/utils/tripLogic.js):
 //   case-insensitive, whitespace-trimmed string equality.

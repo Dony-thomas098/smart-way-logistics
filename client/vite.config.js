@@ -10,10 +10,16 @@ export default defineConfig({
     react(),
     ...(isTest ? [] : [tailwindcss()]),
   ],
+  resolve: {
+    preserveSymlinks: true,
+  },
   server: {
     host: true,
     port: 5173,
     allowedHosts: true,
+    fs: {
+      strict: false,
+    },
     watch: {
       ignored: ['**/dist/**', '**/.git/**', '**/node_modules/**'],
     },

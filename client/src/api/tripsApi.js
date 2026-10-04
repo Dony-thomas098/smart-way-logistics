@@ -57,3 +57,6 @@ export const reorderStop = (tripId, stopId, direction) =>
 
 export const removeStop = (tripId, stopId) =>
   api.delete(`/trips/${tripId}/stops/${stopId}`).then(r => r.data.trip);
+
+export const completeAndDeliverTrip = (tripId) =>
+  api.post(`/trips/${tripId}/complete-and-deliver`).then(r => r.data);

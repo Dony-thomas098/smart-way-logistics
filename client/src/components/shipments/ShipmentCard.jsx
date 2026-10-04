@@ -1,9 +1,15 @@
+import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { CheckCircle2, Loader2 } from 'lucide-react';
 import Badge from '../ui/Badge';
 import { formatINR, formatDate } from '../../utils/formatters';
+import { updateWaybillStatus } from '../../api/waybillsApi';
 
-export default function ShipmentCard({ waybill }) {
+export default function ShipmentCard({ waybill, onStatusUpdated }) {
   const location = useLocation();
+  const [currentStatus, setCurrentStatus] = useState(waybill.status);
+  const [updating, setUpdating] = useState(false);
+
   const paymentTag = (waybill.payment_mode || 'paid').toUpperCase();
   let tagColor = 'text-[#34D399]';
   if (paymentTag === 'TOPAY') tagColor = 'text-[#F87171]';
@@ -20,13 +26,29 @@ export default function ShipmentCard({ waybill }) {
     }
   };
 
+  const handleQuickDeliver = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (updating || currentStatus === 'delivered') return;
+    setUpdating(true);
+    try {
+      await updateWaybillStatus(waybill.id, { status: 'delivered' });
+      setCurrentStatus('delivered');
+      if (onStatusUpdated) onStatusUpdated(waybill.id, 'delivered');
+    } catch (err) {
+      console.error('Failed to quick-deliver waybill:', err);
+    } finally {
+      setUpdating(false);
+    }
+  };
+
   return (
     <Link
       to={`/waybills/${waybill.id}`}
       state={{ from: `${location.pathname}${location.search}` }}
       id={`waybill-item-${waybill.id}`}
       onClick={handleClick}
-      className="bg-[#141B2E] border border-[#1E2A42] rounded-2xl p-4 flex flex-col justify-between hover:border-[#22D3EE]/40 active:bg-[#141B2E]/80 transition-all select-none block overflow-hidden"
+      className="bg-[#141B2E] border border-[#1E2A42] rounded-2xl p-4 flex flex-col justify-between hover:border-[#22D3EE]/40 active:bg-[#141B2E]/80 transition-all select-none block overflow-hidden group"
     >
       {/* Top Line: Waybill Number + Booking Date & Amount + Payment Tag */}
       <div className="flex items-start justify-between gap-2 mb-3 min-w-0">
@@ -100,8 +122,26 @@ export default function ShipmentCard({ waybill }) {
           )}
         </div>
 
-        <Badge status={waybill.status} />
+        <div className="flex items-center gap-1.5">
+          <Badge status={currentStatus} />
+          {currentStatus !== 'delivered' && currentStatus !== 'returned' && (
+            <button
+              type="button"
+              onClick={handleQuickDeliver}
+              disabled={updating}
+              className="p-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/25 active:scale-95 transition-all cursor-pointer shadow-sm"
+              title="1-Click Mark as Delivered"
+            >
+              {updating ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <CheckCircle2 className="w-3.5 h-3.5" />
+              )}
+            </button>
+          )}
+        </div>
       </div>
     </Link>
   );
 }
+

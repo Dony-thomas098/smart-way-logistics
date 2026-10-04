@@ -35,6 +35,11 @@ export const checkDuplicateWaybill = async (payload) => {
   return response.data;
 };
 
+export const updateWaybillStatus = async (id, payload) => {
+  const response = await api.post(`/waybills/${id}/status`, payload);
+  return response.data;
+};
+
 export const dismissDuplicateCluster = async (clusterId, action = 'dismiss') => {
   const response = await api.post('/waybills/duplicates/dismiss', { clusterId, action });
   return response.data;
