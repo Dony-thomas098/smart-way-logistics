@@ -13,6 +13,7 @@ import { useAuth } from '../context/AuthContext';
 import ActivityHistory from '../components/common/ActivityHistory';
 import ConfirmModal from '../components/common/ConfirmModal';
 import MonthSwitcher, { getCurrentMonthKey, getMonthDateRange } from '../components/common/MonthSwitcher';
+import { goBackOrFallback } from '../utils/navigation';
 
 export default function StaffDetailsPage() {
   const navigate = useNavigate();
@@ -199,14 +200,7 @@ export default function StaffDetailsPage() {
           <div className="flex items-center gap-4">
             <button
               type="button"
-              onClick={() => {
-                const canGoBackInApp = Boolean(window.history.state && window.history.state.idx > 0);
-                if (canGoBackInApp) {
-                  navigate(-1);
-                } else {
-                  navigate('/staff');
-                }
-              }}
+              onClick={() => goBackOrFallback(navigate, '/staff')}
               className="w-10 h-10 rounded-xl bg-[#141B2E] border border-[#1E2A42] flex items-center justify-center text-[#8A99B3] hover:text-white hover:border-slate-600 transition-colors shadow-sm active:scale-95 cursor-pointer touch-manipulation select-none shrink-0"
               aria-label="Back"
             >

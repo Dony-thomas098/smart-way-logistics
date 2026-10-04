@@ -22,8 +22,9 @@ export function useModalBackHandler(isOpen, onClose, enabled = true) {
   useEffect(() => {
     if (!isOpen || !enabled) return;
 
-    // Push dummy history entry
-    window.history.pushState({ modalOpen: true, timestamp: Date.now() }, '');
+    // Push dummy history entry while preserving existing React Router state (idx, usr, key)
+    const existingState = (window.history.state && typeof window.history.state === 'object') ? window.history.state : {};
+    window.history.pushState({ ...existingState, modalOpen: true, modalTimestamp: Date.now() }, '');
     isPushedRef.current = true;
 
     const handlePopState = () => {

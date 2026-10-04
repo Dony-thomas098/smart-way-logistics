@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import PageHeader from '../components/ui/PageHeader';
 import { Tabs } from '../components/ui/Segmented';
+import { goBackOrFallback } from '../utils/navigation';
 import Card from '../components/ui/Card';
 import Badge from '../components/ui/Badge';
 import Field from '../components/ui/Field';
@@ -216,10 +217,8 @@ export default function WaybillDetailsPage() {
         message={error || 'Unable to retrieve this waybill'}
         actionLabel={location.state?.from ? "Go Back" : "Back to Shipments"}
         onAction={() => {
-          const canGoBackInApp = Boolean(window.history.state && window.history.state.idx > 0);
           if (location.state?.from) navigate(location.state.from);
-          else if (canGoBackInApp) navigate(-1);
-          else navigate('/shipments');
+          else goBackOrFallback(navigate, '/shipments');
         }}
       />
     );
@@ -239,13 +238,10 @@ export default function WaybillDetailsPage() {
       <PageHeader
         backTo={returnUrl}
         onBack={() => {
-          const canGoBackInApp = Boolean(window.history.state && window.history.state.idx > 0);
           if (location.state?.from) {
             navigate(location.state.from);
-          } else if (canGoBackInApp) {
-            navigate(-1);
           } else {
-            navigate(returnUrl);
+            goBackOrFallback(navigate, returnUrl || '/shipments');
           }
         }}
         title={waybill.waybill_number}

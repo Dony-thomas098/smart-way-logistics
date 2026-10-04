@@ -1,5 +1,6 @@
 import { useNavigate, Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
+import { goBackOrFallback } from '../../utils/navigation';
 
 /**
  * Standardized PageHeader component matching target design.
@@ -27,16 +28,11 @@ export default function PageHeader({
     } else if (typeof backTo === 'function') {
       const target = backTo();
       if (target) navigate(target);
-      else navigate('/dashboard');
+      else goBackOrFallback(navigate, '/dashboard');
     } else if (backTo) {
       navigate(backTo);
     } else {
-      const canGoBackInApp = Boolean(window.history.state && window.history.state.idx > 0);
-      if (canGoBackInApp) {
-        navigate(-1);
-      } else {
-        navigate('/dashboard');
-      }
+      goBackOrFallback(navigate, '/dashboard');
     }
   };
 

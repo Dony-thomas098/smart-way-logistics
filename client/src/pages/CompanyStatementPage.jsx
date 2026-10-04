@@ -4,6 +4,7 @@ import { getCompanyStatement, getCompanies } from '../api/companiesApi';
 import BulkSettleModal from '../components/payments/BulkSettleModal';
 import GstTaxInvoice from '../components/common/GstTaxInvoice';
 import MonthSwitcher, { getCurrentMonthKey, getMonthDateRange } from '../components/common/MonthSwitcher';
+import { goBackOrFallback } from '../utils/navigation';
 
 const formatPackageText = (count, type) => {
   if (!count && !type) return '';
@@ -404,14 +405,7 @@ export default function CompanyStatementPage() {
           <div className="flex items-center gap-3 min-w-0">
             <button 
               type="button"
-              onClick={() => {
-                const canGoBackInApp = Boolean(window.history.state && window.history.state.idx > 0);
-                if (canGoBackInApp) {
-                  navigate(-1);
-                } else {
-                  navigate('/companies');
-                }
-              }} 
+              onClick={() => goBackOrFallback(navigate, '/companies')} 
               className="w-10 h-10 rounded-2xl bg-[#141B2E] hover:bg-[#1E2A42] active:bg-[#1E2A42] border border-[#1E2A42] flex items-center justify-center text-[#8A99B3] hover:text-[#EEF2F7] transition-colors shrink-0 cursor-pointer touch-manipulation select-none active:scale-95"
               aria-label="Back to Companies"
             >
