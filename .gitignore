@@ -17,3 +17,5 @@ server/src/create-*.js
 server/scripts/seed-test-data.js
 server/test_summary.js
 server/scripts/test_all_modules.js
+backups/
+server/backups/

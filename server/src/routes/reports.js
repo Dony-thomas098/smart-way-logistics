@@ -129,34 +129,39 @@ async function streamExcelResponse(res, filename, columns, rows) {
   }
 }
 // ─── 0. OVERVIEW DASHBOARD SUMMARY ───────────────────────────────────────────────
-let reportsSummaryCache = { data: null, expiresAt: 0 };
+const reportsSummaryCacheMap = new Map();
 
 router.get('/summary', async (req, res) => {
-  if (req.query.bypassCache === 'true') {
-    reportsSummaryCache = { data: null, expiresAt: 0 };
+  const { month, year } = req.query;
+  let baseYear = new Date().getFullYear();
+  let baseMonth = new Date().getMonth();
+
+  if (month && typeof month === 'string' && /^\d{4}-\d{2}$/.test(month.trim())) {
+    const [y, m] = month.trim().split('-').map(Number);
+    baseYear = y;
+    baseMonth = m - 1;
+  } else {
+    if (year) baseYear = parseInt(year, 10);
+    if (month) baseMonth = parseInt(month, 10) - 1;
   }
-  if (reportsSummaryCache.data && Date.now() < reportsSummaryCache.expiresAt) {
-    return res.json(reportsSummaryCache.data);
+
+  const cacheKey = `${baseYear}-${String(baseMonth + 1).padStart(2, '0')}`;
+
+  if (req.query.bypassCache === 'true') {
+    reportsSummaryCacheMap.delete(cacheKey);
+  } else {
+    const cached = reportsSummaryCacheMap.get(cacheKey);
+    if (cached && Date.now() < cached.expiresAt) {
+      return res.json(cached.data);
+    }
   }
 
   try {
-    const { month, year } = req.query;
-    let baseYear = new Date().getFullYear();
-    let baseMonth = new Date().getMonth();
-
-    if (month && typeof month === 'string' && /^\d{4}-\d{2}$/.test(month.trim())) {
-      const [y, m] = month.trim().split('-').map(Number);
-      baseYear = y;
-      baseMonth = m - 1;
-    } else {
-      if (year) baseYear = parseInt(year, 10);
-      if (month) baseMonth = parseInt(month, 10) - 1;
-    }
-
     const currentMonthStart = new Date(baseYear, baseMonth, 1);
     const currentMonthEnd = new Date(baseYear, baseMonth + 1, 0, 23, 59, 59, 999);
     const lastMonthStart = new Date(baseYear, baseMonth - 1, 1);
     const lastMonthEnd = new Date(baseYear, baseMonth, 0, 23, 59, 59, 999);
+    const monthLabel = currentMonthStart.toLocaleString('en-US', { month: 'short', year: 'numeric' });
     
     const now = new Date();
     const weekStart = new Date(now);
@@ -356,6 +361,8 @@ router.get('/summary', async (req, res) => {
         freight: Number(w.grand_total),
         staff: Array.isArray(w.assigned_staff) ? (w.assigned_staff.map(s => s.name).join(', ') || 'Unassigned') : 'Unassigned'
       })),
+      selectedMonthLabel: monthLabel,
+      selectedMonthKey: cacheKey,
       collections: collectionsFormatted,
       paidWaybills: paidWaybillsList,
       sidebar: {
@@ -369,7 +376,7 @@ router.get('/summary', async (req, res) => {
       }
     };
 
-    reportsSummaryCache = { data: payload, expiresAt: Date.now() + 30000 };
+    reportsSummaryCacheMap.set(cacheKey, { data: payload, expiresAt: Date.now() + 30000 });
     res.json(payload);
   } catch (err) {
     console.error(err);

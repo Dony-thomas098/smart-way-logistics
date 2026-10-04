@@ -13,6 +13,8 @@
     "db:migrate": "npx prisma migrate dev",
     "db:studio": "npx prisma studio",
     "reset-password": "node scripts/reset_password.js",
+    "db:clone": "node scripts/clone_production_data.js",
+    "db:restore": "node scripts/restore_target_db.js",
     "test": "jest --config jest.config.json",
     "test:watch": "jest --config jest.config.json --watch",
     "test:coverage": "jest --config jest.config.json --coverage"

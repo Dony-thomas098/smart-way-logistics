@@ -13,7 +13,9 @@
     "install:all": "npm install && npm install --workspace=client && npm install --workspace=server",
     "postinstall": "npx prisma generate --schema=server/prisma/schema.prisma || true",
     "db:seed": "node server/prisma/seed.js",
-    "db:clean": "node server/scripts/clean_db.js"
+    "db:clean": "node server/scripts/clean_db.js",
+    "db:clone": "npm run db:clone --workspace=server",
+    "db:restore": "npm run db:restore --workspace=server"
   },
   "dependencies": {
     "prisma": "^5.14.0"
