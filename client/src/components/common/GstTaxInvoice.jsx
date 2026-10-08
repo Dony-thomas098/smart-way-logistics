@@ -88,14 +88,14 @@ export default function GstTaxInvoice({ invoiceData }) {
     place_of_supply: 'Kerala (32)',
     reverse_charge: 'No',
     company: {
-      name: 'Smart Way Logistics',
-      tagline: '',
-      address: '',
+      name: 'DAS ASSOCIATES',
+      tagline: 'PACKERS & MOVERS',
+      address: 'Building No./Flat No.: 523\nTHEKKAPPURAM\nPUTHALATH ROAD\nEloor, Udyogamandal\nErnakulam. PIN Code - 683 501',
       gstin: '',
       pan: '',
-      phone: '',
-      email: '',
-      state_code: '',
+      phone: '9961100560 / 6282200560',
+      email: 'sivadasanks@yahoo.com',
+      state_code: '32',
       bank: {
         account_name: 'Das AssociatesPackers & Movers',
         bank_name: 'SBI',
@@ -103,7 +103,7 @@ export default function GstTaxInvoice({ invoiceData }) {
         ifsc: 'SBIN0070291',
         branch: 'Udyogamandal'
       },
-      upi_id: 'smartwaylogistics@hdfcbank'
+      upi_id: '9961100560@sbi'
     },
     customer: {
       name: 'SPEED A WAY PVT LTD',
@@ -663,7 +663,7 @@ export default function GstTaxInvoice({ invoiceData }) {
       {/* Action Bar (Screen view) */}
       <div className="no-print-bar">
         <div>
-          <strong style={{ fontSize: '14px', color: '#38d399' }}>Smart Way Logistics · Standard GST Tax Invoice</strong>
+          <strong style={{ fontSize: '14px', color: '#38d399' }}>DAS ASSOCIATES · Standard GST Tax Invoice</strong>
           <div style={{ fontSize: '11px', color: '#94a3b8' }}>A4 Portrait Print &amp; PDF Template</div>
         </div>
         <button className="btn-print" onClick={() => window.print()}>
@@ -678,8 +678,12 @@ export default function GstTaxInvoice({ invoiceData }) {
         {/* 1. Header */}
         <div className="inv-header">
           <div className="brand-left">
-            <h1>{company.name || 'Smart Way Logistics'}</h1>
-            {company.tagline ? <div className="brand-tagline">{company.tagline}</div> : null}
+            <h1 style={{ color: '#1a365d', fontWeight: 900, letterSpacing: '0.5px' }}>{company.name || 'DAS ASSOCIATES'}</h1>
+            {company.tagline ? (
+              <div className="brand-tagline" style={{ color: '#dc2626', fontWeight: 800, letterSpacing: '1px' }}>
+                {company.tagline}
+              </div>
+            ) : null}
           </div>
 
           <div className="title-center">
@@ -700,9 +704,14 @@ export default function GstTaxInvoice({ invoiceData }) {
           {/* Column 1: From */}
           <div>
             <div className="info-col-title">Details of Supplier (From)</div>
-            <div className="info-line"><strong>{company.name || 'Smart Way Logistics'}</strong></div>
+            <div className="info-line"><strong style={{ color: '#1a365d', fontSize: '13px' }}>{company.name || 'DAS ASSOCIATES'}</strong></div>
+            {company.tagline ? (
+              <div style={{ fontSize: '11px', fontWeight: 800, color: '#dc2626', marginBottom: '3px' }}>
+                {company.tagline}
+              </div>
+            ) : null}
             {company.address ? (
-              <div className="info-line" style={{ color: '#4a665d', fontSize: '11px' }}>
+              <div className="info-line" style={{ color: '#4a665d', fontSize: '11px', whiteSpace: 'pre-line', lineHeight: '1.35' }}>
                 {company.address}
               </div>
             ) : null}
@@ -875,7 +884,7 @@ export default function GstTaxInvoice({ invoiceData }) {
 
           {/* Signatory */}
           <div className="signatory-box">
-            <div style={{ fontSize: '10px', fontWeight: 800, color: 'var(--deep-green)' }}>For {company.name || 'Smart Way Logistics'}</div>
+            <div style={{ fontSize: '10px', fontWeight: 800, color: 'var(--deep-green)' }}>For {company.name || 'DAS ASSOCIATES'}</div>
             <div className="signatory-space"></div>
             <div className="signatory-line">Authorised Signatory</div>
           </div>

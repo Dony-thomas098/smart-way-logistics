@@ -10,10 +10,10 @@ const formatPackageText = (count, type) => {
   if (!count && !type) return '';
   const num = parseInt(count) || 1;
   const rawType = (type || 'Pkg').trim();
-  
+
   let formattedType = rawType;
   const lower = rawType.toLowerCase();
-  
+
   if (num === 1) {
     if (lower === 'boxes') formattedType = 'Box';
     else if (lower === 'tyres' || lower === 'tires') formattedType = 'Tyre';
@@ -42,7 +42,7 @@ const prepareInvoiceData = (company, summary, rows, from, to) => {
   if (company?.address) {
     const gMatch = company.address.match(/(?:GSTIN\/UIN|GSTIN|GST):\s*([A-Z0-9]+)/i);
     if (gMatch) custGstin = gMatch[1];
-    
+
     const sMatch = company.address.match(/(?:State\s*Name|State):\s*([^,]+)(?:,\s*Code:\s*(\d+))?/i);
     if (sMatch) {
       custStateName = sMatch[1].trim();
@@ -100,16 +100,16 @@ const prepareInvoiceData = (company, summary, rows, from, to) => {
     place_of_supply: `${custStateName} (${custStateCode})`,
     reverse_charge: 'No',
     company: {
-      name: 'Smart Way Logistics',
-      tagline: '',
-      address: '',
+      name: 'DAS ASSOCIATES',
+      tagline: 'PACKERS & MOVERS',
+      address: 'Building No./Flat No.: 523\nTHEKKAPPURAM\nPUTHALATH ROAD\nEloor, Udyogamandal\nErnakulam. PIN Code - 683 501',
       gstin: '',
       pan: '',
-      phone: '',
-      email: '',
-      state_code: '',
+      phone: '9961100560 / 6282200560',
+      email: 'sivadasanks@yahoo.com',
+      state_code: '32',
       bank: {
-        account_name: 'Das AssociatesPackers & Movers',
+        account_name: 'Das Associates Packers & Movers',
         bank_name: 'SBI',
         account_no: '37686361441',
         ifsc: 'SBIN0070291',
@@ -210,7 +210,7 @@ export default function CompanyStatementPage() {
   const { companyId } = useParams();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  
+
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -234,11 +234,11 @@ export default function CompanyStatementPage() {
       .then(list => setCompanyList(list || []))
       .catch(err => console.warn('Failed to load company list:', err));
   }, []);
-  
+
   const today = new Date();
   const firstDay = new Date(today.getFullYear(), today.getMonth(), 1).toISOString().substring(0, 10);
   const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0).toISOString().substring(0, 10);
-  
+
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonthKey());
   const [from, setFrom] = useState(firstDay);
   const [to, setTo] = useState(lastDay);
@@ -399,13 +399,13 @@ export default function CompanyStatementPage() {
       `}</style>
 
       <div className="w-full px-3 sm:px-6 lg:px-8 py-4 sm:py-8 flex flex-col print:p-0 print:m-0 print:max-w-none print:w-full">
-        
+
         {/* Top Header Bar with Mobile Download & Print Dropdown */}
         <header className="flex items-center justify-between gap-3 mb-4 print:hidden">
           <div className="flex items-center gap-3 min-w-0">
-            <button 
+            <button
               type="button"
-              onClick={() => goBackOrFallback(navigate, '/companies')} 
+              onClick={() => goBackOrFallback(navigate, '/companies')}
               className="w-10 h-10 rounded-2xl bg-[#141B2E] hover:bg-[#1E2A42] active:bg-[#1E2A42] border border-[#1E2A42] flex items-center justify-center text-[#8A99B3] hover:text-[#EEF2F7] transition-colors shrink-0 cursor-pointer touch-manipulation select-none active:scale-95"
               aria-label="Back to Companies"
             >
@@ -537,22 +537,20 @@ export default function CompanyStatementPage() {
               <button
                 type="button"
                 onClick={() => setViewMode('invoice')}
-                className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  viewMode === 'invoice'
+                className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${viewMode === 'invoice'
                     ? 'bg-emerald-600 text-white shadow-md'
                     : 'text-[#8A99B3] hover:text-[#EEF2F7]'
-                }`}
+                  }`}
               >
                 Invoice View
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode('ledger')}
-                className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  viewMode === 'ledger'
+                className={`flex-1 sm:flex-initial px-4 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${viewMode === 'ledger'
                     ? 'bg-gradient-to-r from-[#22D3EE] to-[#0891b2] text-[#08131c] shadow-md shadow-[#22D3EE]/20'
                     : 'text-[#8A99B3] hover:text-[#EEF2F7]'
-                }`}
+                  }`}
               >
                 Account Ledger
               </button>
@@ -588,62 +586,58 @@ export default function CompanyStatementPage() {
               <button
                 type="button"
                 onClick={() => applyDatePreset('this_month')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap text-center flex-1 md:flex-initial ${
-                  activePreset === 'this_month'
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap text-center flex-1 md:flex-initial ${activePreset === 'this_month'
                     ? 'bg-gradient-to-r from-[#22D3EE] to-[#0891b2] text-[#08131c] shadow-md shadow-[#22D3EE]/20'
                     : 'text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42]'
-                }`}
+                  }`}
               >
                 This Month
               </button>
               <button
                 type="button"
                 onClick={() => applyDatePreset('last_month')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap text-center flex-1 md:flex-initial ${
-                  activePreset === 'last_month'
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap text-center flex-1 md:flex-initial ${activePreset === 'last_month'
                     ? 'bg-gradient-to-r from-[#22D3EE] to-[#0891b2] text-[#08131c] shadow-md shadow-[#22D3EE]/20'
                     : 'text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42]'
-                }`}
+                  }`}
               >
                 Last Month
               </button>
               <button
                 type="button"
                 onClick={() => applyDatePreset('90_days')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap text-center flex-1 md:flex-initial ${
-                  activePreset === '90_days'
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap text-center flex-1 md:flex-initial ${activePreset === '90_days'
                     ? 'bg-gradient-to-r from-[#22D3EE] to-[#0891b2] text-[#08131c] shadow-md shadow-[#22D3EE]/20'
                     : 'text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42]'
-                }`}
+                  }`}
               >
                 90 Days
               </button>
               <button
                 type="button"
                 onClick={() => applyDatePreset('all')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap text-center flex-1 md:flex-initial ${
-                  activePreset === 'all'
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap text-center flex-1 md:flex-initial ${activePreset === 'all'
                     ? 'bg-gradient-to-r from-[#22D3EE] to-[#0891b2] text-[#08131c] shadow-md shadow-[#22D3EE]/20'
                     : 'text-[#8A99B3] hover:text-[#EEF2F7] hover:bg-[#1E2A42]'
-                }`}
+                  }`}
               >
                 All
               </button>
             </div>
 
             <div className="flex items-center gap-1.5 w-full md:w-auto min-w-0 max-w-full justify-between">
-              <input 
-                type="date" 
-                value={from} 
-                onChange={e => { setFrom(e.target.value); setActivePreset('custom'); }} 
-                className="bg-[#0F1626] border border-[#1E2A42] rounded-xl px-2 py-1.5 text-[11px] sm:text-xs text-[#EEF2F7] outline-none focus:border-[#22D3EE] transition-colors [color-scheme:dark] flex-1 min-w-0" 
+              <input
+                type="date"
+                value={from}
+                onChange={e => { setFrom(e.target.value); setActivePreset('custom'); }}
+                className="bg-[#0F1626] border border-[#1E2A42] rounded-xl px-2 py-1.5 text-[11px] sm:text-xs text-[#EEF2F7] outline-none focus:border-[#22D3EE] transition-colors [color-scheme:dark] flex-1 min-w-0"
               />
               <span className="text-[#8A99B3] text-xs shrink-0 px-0.5">to</span>
-              <input 
-                type="date" 
-                value={to} 
-                onChange={e => { setTo(e.target.value); setActivePreset('custom'); }} 
-                className="bg-[#0F1626] border border-[#1E2A42] rounded-xl px-2 py-1.5 text-[11px] sm:text-xs text-[#EEF2F7] outline-none focus:border-[#22D3EE] transition-colors [color-scheme:dark] flex-1 min-w-0" 
+              <input
+                type="date"
+                value={to}
+                onChange={e => { setTo(e.target.value); setActivePreset('custom'); }}
+                className="bg-[#0F1626] border border-[#1E2A42] rounded-xl px-2 py-1.5 text-[11px] sm:text-xs text-[#EEF2F7] outline-none focus:border-[#22D3EE] transition-colors [color-scheme:dark] flex-1 min-w-0"
               />
             </div>
           </div>
@@ -659,7 +653,7 @@ export default function CompanyStatementPage() {
         {/* Bank Passbook Ledger View */}
         {viewMode === 'ledger' && (
           <div className="bg-[#141B2E] border border-[#1E2A42] rounded-2xl p-4 sm:p-6 shadow-xl print:bg-white print:border-none print:shadow-none print:p-0 print:m-0 w-full">
-            
+
             {/* Mobile Statement Hero Card (Matches Mobile Screenshot) */}
             <div className="block sm:hidden bg-[#0F1626] border border-[#1E2A42] rounded-2xl p-4 mb-4 shadow-sm">
               <div className="flex items-center justify-between mb-1.5">
@@ -741,9 +735,8 @@ export default function CompanyStatementPage() {
                   <span className="text-[10px] font-bold text-[#22D3EE] print:text-slate-600 uppercase tracking-widest block">
                     {summary.closingBalance > 0 ? 'Total Amount Due' : 'Closing Balance'}
                   </span>
-                  <span className={`text-xl sm:text-2xl font-black ${
-                    summary.closingBalance > 0 ? 'text-amber-400 print:text-black' : 'text-emerald-400 print:text-black'
-                  }`}>
+                  <span className={`text-xl sm:text-2xl font-black ${summary.closingBalance > 0 ? 'text-amber-400 print:text-black' : 'text-emerald-400 print:text-black'
+                    }`}>
                     {INR(summary.closingBalance)}
                   </span>
                 </div>
@@ -778,13 +771,12 @@ export default function CompanyStatementPage() {
                 <span className="text-[10px] font-semibold text-[#8A99B3] uppercase">
                   {summary.closingBalance > 0 ? 'Closing Due' : summary.closingBalance === 0 ? 'Closing (Settled)' : 'Closing Advance'}
                 </span>
-                <div className={`text-sm font-bold mt-0.5 ${
-                  summary.closingBalance > 0 
-                    ? 'text-amber-400 font-extrabold' 
-                    : summary.closingBalance === 0 
-                    ? 'text-[#EEF2F7]' 
-                    : 'text-emerald-400'
-                }`}>
+                <div className={`text-sm font-bold mt-0.5 ${summary.closingBalance > 0
+                    ? 'text-amber-400 font-extrabold'
+                    : summary.closingBalance === 0
+                      ? 'text-[#EEF2F7]'
+                      : 'text-emerald-400'
+                  }`}>
                   {INR(summary.closingBalance)}
                 </div>
               </div>
@@ -917,9 +909,8 @@ export default function CompanyStatementPage() {
 
                   <div className="flex items-center justify-between pt-2 border-t border-[#1E2A42] text-xs">
                     <span className="text-[11px] text-[#8A99B3]">Bal</span>
-                    <span className={`font-bold ${
-                      row.runningBalance > 0 ? 'text-amber-400' : row.runningBalance === 0 ? 'text-[#EEF2F7]' : 'text-emerald-400'
-                    }`}>
+                    <span className={`font-bold ${row.runningBalance > 0 ? 'text-amber-400' : row.runningBalance === 0 ? 'text-[#EEF2F7]' : 'text-emerald-400'
+                      }`}>
                       {INR(row.runningBalance)}
                     </span>
                   </div>
@@ -940,9 +931,8 @@ export default function CompanyStatementPage() {
                 </div>
                 <div className="flex items-center justify-between pt-2 border-t border-[#1E2A42] text-xs">
                   <span className="text-[#8A99B3] font-semibold">Total Closing Due:</span>
-                  <span className={`text-sm font-black ${
-                    summary.closingBalance > 0 ? 'text-amber-400' : 'text-[#EEF2F7]'
-                  }`}>
+                  <span className={`text-sm font-black ${summary.closingBalance > 0 ? 'text-amber-400' : 'text-[#EEF2F7]'
+                    }`}>
                     {INR(summary.closingBalance)}
                   </span>
                 </div>
@@ -998,9 +988,8 @@ export default function CompanyStatementPage() {
                       <td className="px-4 py-3.5 text-right text-emerald-400 print:text-black font-semibold whitespace-nowrap">
                         {row.credit > 0 ? INR(row.credit) : '—'}
                       </td>
-                      <td className={`px-4 py-3.5 text-right font-bold whitespace-nowrap print:text-black ${
-                        row.runningBalance > 0 ? 'text-amber-400' : row.runningBalance === 0 ? 'text-[#EEF2F7]' : 'text-emerald-400'
-                      }`}>
+                      <td className={`px-4 py-3.5 text-right font-bold whitespace-nowrap print:text-black ${row.runningBalance > 0 ? 'text-amber-400' : row.runningBalance === 0 ? 'text-[#EEF2F7]' : 'text-emerald-400'
+                        }`}>
                         {INR(row.runningBalance)}
                       </td>
                     </tr>
@@ -1024,9 +1013,8 @@ export default function CompanyStatementPage() {
                     <td className="px-4 py-3.5 text-right text-emerald-400 print:text-black font-bold whitespace-nowrap">
                       {summary.totalReceived > 0 ? INR(summary.totalReceived) : '—'}
                     </td>
-                    <td className={`px-4 py-3.5 text-right font-black whitespace-nowrap print:text-black ${
-                      summary.closingBalance > 0 ? 'text-amber-400 font-extrabold' : 'text-[#EEF2F7]'
-                    }`}>
+                    <td className={`px-4 py-3.5 text-right font-black whitespace-nowrap print:text-black ${summary.closingBalance > 0 ? 'text-amber-400 font-extrabold' : 'text-[#EEF2F7]'
+                      }`}>
                       {INR(summary.closingBalance)}
                     </td>
                   </tr>
