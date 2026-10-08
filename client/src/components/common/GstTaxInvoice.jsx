@@ -11,10 +11,10 @@ export function formatPackageText(count, type) {
   if (!count && !type) return '';
   const num = parseInt(count) || 1;
   const rawType = (type || 'Box').trim();
-  
+
   let formattedType = rawType;
   const lower = rawType.toLowerCase();
-  
+
   if (num === 1) {
     if (lower === 'boxes') formattedType = 'Box';
     else if (lower === 'tyres' || lower === 'tires') formattedType = 'Tyre';
@@ -89,13 +89,13 @@ export default function GstTaxInvoice({ invoiceData }) {
     reverse_charge: 'No',
     company: {
       name: 'Smart Way Logistics',
-      tagline: 'Express Cargo & Parcel Logistics Services',
-      address: 'Door No. 12/450-B, NH-66 By-pass, Palarivattom, Kochi, Ernakulam, Kerala - 682025',
-      gstin: '32AAACS9821F1ZX',
-      pan: 'AAACS9821F',
-      phone: '+91 98470 12345 / 0484 2345678',
-      email: 'billing@smartwaylogistics.in',
-      state_code: '32',
+      tagline: '',
+      address: '',
+      gstin: '',
+      pan: '',
+      phone: '',
+      email: '',
+      state_code: '',
       bank: {
         account_name: 'Das AssociatesPackers & Movers',
         bank_name: 'SBI',
@@ -679,7 +679,7 @@ export default function GstTaxInvoice({ invoiceData }) {
         <div className="inv-header">
           <div className="brand-left">
             <h1>{company.name || 'Smart Way Logistics'}</h1>
-            <div className="brand-tagline">{company.tagline || 'Express Cargo & Parcel Logistics Services'}</div>
+            {company.tagline ? <div className="brand-tagline">{company.tagline}</div> : null}
           </div>
 
           <div className="title-center">
@@ -701,15 +701,25 @@ export default function GstTaxInvoice({ invoiceData }) {
           <div>
             <div className="info-col-title">Details of Supplier (From)</div>
             <div className="info-line"><strong>{company.name || 'Smart Way Logistics'}</strong></div>
-            <div className="info-line" style={{ color: '#4a665d', fontSize: '11px' }}>
-              {company.address || 'Door No. 12/450-B, NH-66 By-pass, Palarivattom, Kochi, Ernakulam, Kerala - 682025'}
-            </div>
-            <div className="info-line" style={{ marginTop: '4px' }}>
-              <span className="info-label">GSTIN:</span> <strong>{company.gstin || '32AAACS9821F1ZX'}</strong>
-            </div>
-            <div className="info-line"><span className="info-label">PAN:</span> <strong>{company.pan || 'AAACS9821F'}</strong></div>
-            <div className="info-line"><span className="info-label">Ph:</span> {company.phone || '+91 98470 12345 / 0484 2345678'}</div>
-            <div className="info-line"><span className="info-label">Email:</span> {company.email || 'billing@smartwaylogistics.in'}</div>
+            {company.address ? (
+              <div className="info-line" style={{ color: '#4a665d', fontSize: '11px' }}>
+                {company.address}
+              </div>
+            ) : null}
+            {company.gstin ? (
+              <div className="info-line" style={{ marginTop: '4px' }}>
+                <span className="info-label">GSTIN:</span> <strong>{company.gstin}</strong>
+              </div>
+            ) : null}
+            {company.pan ? (
+              <div className="info-line"><span className="info-label">PAN:</span> <strong>{company.pan}</strong></div>
+            ) : null}
+            {company.phone ? (
+              <div className="info-line"><span className="info-label">Ph:</span> {company.phone}</div>
+            ) : null}
+            {company.email ? (
+              <div className="info-line"><span className="info-label">Email:</span> {company.email}</div>
+            ) : null}
           </div>
 
           {/* Column 2: Billed To */}
