@@ -195,8 +195,8 @@ export default function GstTaxInvoice({ invoiceData }) {
           font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
           color: var(--ink);
           background-color: #f1f5f3;
-          padding: 24px 16px;
-          line-height: 1.45;
+          padding: 16px 12px;
+          line-height: 1.35;
           border-radius: 0px;
           margin: 0 auto;
           max-width: 960px;
@@ -210,12 +210,12 @@ export default function GstTaxInvoice({ invoiceData }) {
         /* ─── Screen Action Bar ─── */
         .gst-invoice-container .no-print-bar {
           max-width: 920px;
-          margin: 0 auto 20px auto;
+          margin: 0 auto 14px auto;
           display: flex;
           justify-content: space-between;
           align-items: center;
           background: #141d2f;
-          padding: 12px 20px;
+          padding: 10px 16px;
           border-radius: 0px;
           color: #ffffff;
           box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
@@ -225,14 +225,14 @@ export default function GstTaxInvoice({ invoiceData }) {
           background: linear-gradient(135deg, #1f5c4a, #164336);
           color: #ffffff;
           border: 1px solid #388e75;
-          padding: 9px 20px;
+          padding: 7px 16px;
           border-radius: 0px;
           font-weight: 700;
-          font-size: 13px;
+          font-size: 12px;
           cursor: pointer;
           display: flex;
           align-items: center;
-          gap: 8px;
+          gap: 6px;
           transition: all 0.2s ease;
         }
 
@@ -247,7 +247,7 @@ export default function GstTaxInvoice({ invoiceData }) {
           margin: 0 auto;
           border: 1.5px solid var(--border);
           border-radius: 0px;
-          padding: 28px;
+          padding: 18px 22px;
           background: #ffffff;
           box-shadow: 0 15px 35px rgba(0, 0, 0, 0.06);
         }
@@ -257,26 +257,26 @@ export default function GstTaxInvoice({ invoiceData }) {
           display: flex;
           justify-content: space-between;
           align-items: flex-start;
-          border-bottom: 2.5px solid var(--deep-green);
-          padding-bottom: 18px;
-          margin-bottom: 18px;
+          border-bottom: 2px solid var(--deep-green);
+          padding-bottom: 10px;
+          margin-bottom: 10px;
         }
 
         .gst-invoice-container .brand-left h1 {
-          font-size: 26px;
+          font-size: 20px;
           font-weight: 900;
           color: var(--deep-green);
-          margin-bottom: 2px;
+          margin-bottom: 1px;
           letter-spacing: 0.5px;
           line-height: 1.2;
         }
 
         .gst-invoice-container .brand-tagline {
-          font-size: 11px;
+          font-size: 9.5px;
           font-weight: 700;
           color: #4a665d;
           text-transform: uppercase;
-          letter-spacing: 1px;
+          letter-spacing: 0.8px;
         }
 
         .gst-invoice-container .title-center {
@@ -285,60 +285,60 @@ export default function GstTaxInvoice({ invoiceData }) {
 
         .gst-invoice-container .doc-title {
           font-family: 'DM Serif Display', serif;
-          font-size: 30px;
+          font-size: 22px;
           color: var(--deep-green);
           line-height: 1;
           margin: 0;
         }
 
         .gst-invoice-container .inv-number {
-          font-size: 13.5px;
+          font-size: 11.5px;
           font-weight: 800;
           color: var(--ink);
-          margin-top: 4px;
+          margin-top: 2px;
         }
 
         .gst-invoice-container .tag-recipient {
           display: inline-block;
           background: var(--mint);
           color: var(--deep-green);
-          font-size: 9px;
+          font-size: 8px;
           font-weight: 800;
-          padding: 3px 9px;
+          padding: 2px 7px;
           border-radius: 0px;
           text-transform: uppercase;
-          letter-spacing: 0.8px;
-          margin-top: 5px;
+          letter-spacing: 0.6px;
+          margin-top: 3px;
           border: 1px solid var(--border);
         }
 
         .gst-invoice-container .amount-due-card {
           background: linear-gradient(135deg, var(--deep-green), #143d31);
           color: #ffffff;
-          padding: 12px 20px;
+          padding: 8px 14px;
           border-radius: 0px;
           text-align: right;
-          min-width: 190px;
+          min-width: 150px;
           box-shadow: 0 4px 14px rgba(31, 92, 74, 0.2);
         }
 
         .gst-invoice-container .due-card-label {
-          font-size: 10px;
+          font-size: 9px;
           font-weight: 700;
           text-transform: uppercase;
-          letter-spacing: 1px;
+          letter-spacing: 0.8px;
           color: var(--mint);
         }
 
         .gst-invoice-container .due-card-val {
-          font-size: 24px;
+          font-size: 18px;
           font-weight: 900;
           color: var(--gold);
-          margin: 2px 0;
+          margin: 1px 0;
         }
 
         .gst-invoice-container .due-card-date {
-          font-size: 10.5px;
+          font-size: 9.5px;
           color: #e2f0e9;
         }
 
@@ -346,28 +346,29 @@ export default function GstTaxInvoice({ invoiceData }) {
         .gst-invoice-container .info-grid {
           display: grid;
           grid-template-columns: 1fr 1fr 1fr;
-          gap: 16px;
+          gap: 12px;
           background: var(--bg-light);
           border: 1px solid var(--border);
           border-radius: 0px;
-          padding: 14px;
-          margin-bottom: 18px;
-          font-size: 11.5px;
+          padding: 8px 10px;
+          margin-bottom: 10px;
+          font-size: 10px;
+          line-height: 1.35;
         }
 
         .gst-invoice-container .info-col-title {
-          font-size: 10px;
+          font-size: 9px;
           font-weight: 800;
           color: var(--deep-green);
           text-transform: uppercase;
-          letter-spacing: 1px;
-          margin-bottom: 6px;
-          padding-bottom: 4px;
+          letter-spacing: 0.8px;
+          margin-bottom: 4px;
+          padding-bottom: 2px;
           border-bottom: 1px solid var(--border);
         }
 
         .gst-invoice-container .info-line {
-          margin-bottom: 3px;
+          margin-bottom: 2px;
         }
 
         .gst-invoice-container .info-label {
@@ -375,16 +376,17 @@ export default function GstTaxInvoice({ invoiceData }) {
           color: #586e66;
         }
 
-        /* ─── 3. Items Table ─── */
+        /* ─── 3. Items Table (Compact Waybills) ─── */
         .gst-invoice-container .items-table-wrapper {
           overflow-x: auto;
-          margin-bottom: 18px;
+          margin-bottom: 10px;
         }
 
         .gst-invoice-container .items-table {
           width: 100%;
           border-collapse: collapse;
-          font-size: 11.5px;
+          font-size: 9.5px;
+          line-height: 1.25;
         }
 
         .gst-invoice-container .items-table thead {
@@ -399,18 +401,18 @@ export default function GstTaxInvoice({ invoiceData }) {
         .gst-invoice-container .items-table th {
           background: var(--deep-green);
           color: #ffffff;
-          padding: 8px 10px;
-          font-size: 10.5px;
+          padding: 4px 6px;
+          font-size: 9px;
           font-weight: 700;
           text-transform: uppercase;
-          letter-spacing: 0.5px;
+          letter-spacing: 0.4px;
           border: 1px solid var(--deep-green);
         }
 
         .gst-invoice-container .items-table td {
-          padding: 8px 10px;
+          padding: 3.5px 6px;
           border: 1px solid var(--border);
-          vertical-align: top;
+          vertical-align: middle;
         }
 
         .gst-invoice-container .items-table tbody tr:nth-child(even) {
@@ -429,29 +431,29 @@ export default function GstTaxInvoice({ invoiceData }) {
         .gst-invoice-container .bottom-summary-grid {
           display: grid;
           grid-template-columns: 1.4fr 1fr;
-          gap: 18px;
-          margin-bottom: 18px;
+          gap: 12px;
+          margin-bottom: 10px;
         }
 
         .gst-invoice-container .tax-sac-table {
           width: 100%;
           border-collapse: collapse;
-          font-size: 10.5px;
-          margin-bottom: 10px;
+          font-size: 9px;
+          margin-bottom: 6px;
         }
 
         .gst-invoice-container .tax-sac-table th {
           background: var(--mint);
           color: var(--deep-green);
           font-weight: 800;
-          padding: 5px 6px;
+          padding: 3px 5px;
           border: 1px solid var(--border);
           text-transform: uppercase;
-          font-size: 9.5px;
+          font-size: 8.5px;
         }
 
         .gst-invoice-container .tax-sac-table td {
-          padding: 5px 6px;
+          padding: 3px 5px;
           border: 1px solid var(--border);
         }
 
@@ -459,89 +461,92 @@ export default function GstTaxInvoice({ invoiceData }) {
           background: var(--bg-light);
           border: 1px dashed var(--deep-green);
           border-radius: 0px;
-          padding: 10px;
-          font-size: 11px;
+          padding: 6px 8px;
+          font-size: 9.5px;
         }
 
         .gst-invoice-container .words-label {
-          font-size: 9.5px;
+          font-size: 8.5px;
           font-weight: 800;
           color: var(--deep-green);
           text-transform: uppercase;
           letter-spacing: 0.5px;
-          margin-bottom: 3px;
+          margin-bottom: 2px;
         }
 
         .gst-invoice-container .words-val {
           font-weight: 700;
           color: var(--ink);
           font-style: italic;
+          line-height: 1.25;
         }
 
         .gst-invoice-container .totals-table {
           width: 100%;
           border-collapse: collapse;
-          font-size: 12px;
+          font-size: 10.5px;
         }
 
         .gst-invoice-container .totals-table td {
-          padding: 6px 10px;
+          padding: 3.5px 6px;
           border-bottom: 1px solid var(--border);
         }
 
         .gst-invoice-container .row-grand-total {
           background: var(--mint);
           font-weight: 900;
-          font-size: 14px;
+          font-size: 12px;
         }
 
         .gst-invoice-container .row-grand-total td {
-          border-top: 2px solid var(--deep-green);
-          border-bottom: 2px solid var(--deep-green);
+          border-top: 1.5px solid var(--deep-green);
+          border-bottom: 1.5px solid var(--deep-green);
           color: var(--deep-green);
+          padding: 4px 6px;
         }
 
         /* ─── 5. Footer & Signatory ─── */
         .gst-invoice-container .inv-footer-grid {
           display: grid;
-          grid-template-columns: 100px 1.2fr 1fr;
-          gap: 14px;
+          grid-template-columns: 80px 1.2fr 1fr;
+          gap: 10px;
           border-top: 1.5px solid var(--deep-green);
-          padding-top: 14px;
-          font-size: 10.5px;
+          padding-top: 8px;
+          font-size: 9px;
           align-items: flex-end;
         }
 
         .gst-invoice-container .qr-box {
           border: 1px solid var(--border);
-          padding: 6px;
+          padding: 4px;
           border-radius: 0px;
           text-align: center;
           background: #ffffff;
         }
 
         .gst-invoice-container .qr-label {
-          font-size: 8.5px;
+          font-size: 7.5px;
           font-weight: 800;
           color: var(--deep-green);
-          margin-top: 4px;
+          margin-top: 2px;
         }
 
         .gst-invoice-container .bank-details-box {
           background: var(--bg-light);
           border: 1px solid var(--border);
           border-radius: 0px;
-          padding: 8px 10px;
-          font-size: 10.5px;
+          padding: 5px 8px;
+          font-size: 9px;
+          line-height: 1.35;
         }
 
         .gst-invoice-container .bank-title {
           font-weight: 800;
           color: var(--deep-green);
-          font-size: 9.5px;
+          font-size: 8.5px;
           text-transform: uppercase;
           letter-spacing: 0.5px;
-          margin-bottom: 4px;
+          margin-bottom: 2px;
         }
 
         .gst-invoice-container .signatory-box {
@@ -549,15 +554,15 @@ export default function GstTaxInvoice({ invoiceData }) {
         }
 
         .gst-invoice-container .signatory-space {
-          height: 38px;
+          height: 22px;
         }
 
         .gst-invoice-container .signatory-line {
           border-top: 1px solid var(--ink);
           display: inline-block;
-          min-width: 140px;
-          padding-top: 3px;
-          font-size: 10px;
+          min-width: 120px;
+          padding-top: 2px;
+          font-size: 9px;
           font-weight: 800;
           color: var(--deep-green);
         }
@@ -566,7 +571,7 @@ export default function GstTaxInvoice({ invoiceData }) {
         @media print {
           @page {
             size: A4 portrait;
-            margin: 10mm 10mm 10mm 10mm !important;
+            margin: 6mm 8mm 6mm 8mm !important;
           }
 
           *, *::before, *::after {
@@ -613,6 +618,20 @@ export default function GstTaxInvoice({ invoiceData }) {
             max-width: 100% !important;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
+          }
+
+          .gst-invoice-container .items-table {
+            font-size: 9px !important;
+          }
+
+          .gst-invoice-container .items-table th {
+            padding: 3px 5px !important;
+            font-size: 8.5px !important;
+          }
+
+          .gst-invoice-container .items-table td {
+            padding: 2.5px 5px !important;
+            font-size: 8.5px !important;
           }
 
           .gst-invoice-container .tag-recipient {
@@ -704,19 +723,19 @@ export default function GstTaxInvoice({ invoiceData }) {
           {/* Column 1: From */}
           <div>
             <div className="info-col-title">Details of Supplier (From)</div>
-            <div className="info-line"><strong style={{ color: '#1a365d', fontSize: '13px' }}>{company.name || 'DAS ASSOCIATES'}</strong></div>
+            <div className="info-line"><strong style={{ color: '#1a365d', fontSize: '12px' }}>{company.name || 'DAS ASSOCIATES'}</strong></div>
             {company.tagline ? (
-              <div style={{ fontSize: '11px', fontWeight: 800, color: '#dc2626', marginBottom: '3px' }}>
+              <div style={{ fontSize: '10px', fontWeight: 800, color: '#dc2626', marginBottom: '2px' }}>
                 {company.tagline}
               </div>
             ) : null}
             {company.address ? (
-              <div className="info-line" style={{ color: '#4a665d', fontSize: '11px', whiteSpace: 'pre-line', lineHeight: '1.35' }}>
+              <div className="info-line" style={{ color: '#4a665d', fontSize: '9.5px', whiteSpace: 'pre-line', lineHeight: '1.3' }}>
                 {company.address}
               </div>
             ) : null}
             {company.gstin ? (
-              <div className="info-line" style={{ marginTop: '4px' }}>
+              <div className="info-line" style={{ marginTop: '2px' }}>
                 <span className="info-label">GSTIN:</span> <strong>{company.gstin}</strong>
               </div>
             ) : null}
@@ -734,11 +753,11 @@ export default function GstTaxInvoice({ invoiceData }) {
           {/* Column 2: Billed To */}
           <div>
             <div className="info-col-title">Billed To (Recipient)</div>
-            <div className="info-line"><strong>{customer.name || 'Customer Company'}</strong></div>
-            <div className="info-line" style={{ color: '#4a665d', fontSize: '11px' }}>
+            <div className="info-line"><strong style={{ fontSize: '11px' }}>{customer.name || 'Customer Company'}</strong></div>
+            <div className="info-line" style={{ color: '#4a665d', fontSize: '9.5px', lineHeight: '1.3' }}>
               {customer.address || 'Customer Address'}
             </div>
-            <div className="info-line" style={{ marginTop: '4px' }}>
+            <div className="info-line" style={{ marginTop: '2px' }}>
               <span className="info-label">GSTIN/UIN:</span> <strong>{customer.gstin || 'N/A'}</strong>
             </div>
             <div className="info-line">
@@ -772,12 +791,12 @@ export default function GstTaxInvoice({ invoiceData }) {
           <table className="items-table">
             <thead>
               <tr>
-                <th style={{ width: '40px' }} className="text-center">S.No</th>
-                <th style={{ width: '130px' }}>Consignment No</th>
-                <th style={{ width: '100px' }}>Date</th>
+                <th style={{ width: '32px' }} className="text-center">S.No</th>
+                <th style={{ width: '105px' }}>Consignment No</th>
+                <th style={{ width: '85px' }}>Date</th>
                 <th>Description of Services</th>
-                <th style={{ width: '110px' }} className="text-right">Charges (₹)</th>
-                <th style={{ width: '110px' }} className="text-right">Total (₹)</th>
+                <th style={{ width: '85px' }} className="text-right">Charges (₹)</th>
+                <th style={{ width: '85px' }} className="text-right">Total (₹)</th>
               </tr>
             </thead>
             <tbody>
@@ -787,11 +806,11 @@ export default function GstTaxInvoice({ invoiceData }) {
                   <td style={{ fontWeight: 800 }} className="mono">{item.consignment_no}</td>
                   <td className="mono" style={{ whiteSpace: 'nowrap' }}>{formatDate(item.date)}</td>
                   <td>
-                    <div>{item.description}</div>
+                    <span>{item.description}</span>
                     {item.package_text && (
-                      <div style={{ fontSize: '10px', color: 'var(--deep-green)', fontWeight: 800, marginTop: '2px' }}>
-                        Pkg: {item.package_text}
-                      </div>
+                      <span style={{ fontSize: '8.5px', color: 'var(--deep-green)', fontWeight: 800, marginLeft: '5px' }}>
+                        (Pkg: {item.package_text})
+                      </span>
                     )}
                   </td>
                   <td className="text-right mono">{INR(item.charges)}</td>
@@ -802,35 +821,10 @@ export default function GstTaxInvoice({ invoiceData }) {
           </table>
         </div>
 
-        {/* 4. Tax Breakdown & Totals */}
+        {/* 4. Totals & Amount in Words */}
         <div className="bottom-summary-grid">
-          {/* Left: SAC Tax Summary Table & Amount in Words */}
+          {/* Left: Amount in Words */}
           <div>
-            <div style={{ fontSize: '10px', fontWeight: 800, color: 'var(--deep-green)', textTransform: 'uppercase', marginBottom: '4px' }}>
-              Tax Breakdown by SAC Code (996511 - Freight Transport)
-            </div>
-            <table className="tax-sac-table">
-              <thead>
-                <tr>
-                  <th>SAC Code</th>
-                  <th className="text-right">Taxable Value</th>
-                  <th className="text-right">CGST</th>
-                  <th className="text-right">SGST</th>
-                  <th className="text-right">Total Tax</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td className="mono" style={{ fontWeight: 700 }}>996511</td>
-                  <td className="text-right mono">{INR(taxableValue)}</td>
-                  <td className="text-right mono">{INR(cgst)} <span style={{ fontSize: '8.5px', color: '#586e66' }}>(2.5%)</span></td>
-                  <td className="text-right mono">{INR(sgst)} <span style={{ fontSize: '8.5px', color: '#586e66' }}>(2.5%)</span></td>
-                  <td className="text-right mono" style={{ fontWeight: 700 }}>{INR(totalTax)}</td>
-                </tr>
-              </tbody>
-            </table>
-
-            {/* Amount in Words */}
             <div className="words-card">
               <div className="words-label">Amount in Words (INR)</div>
               <div className="words-val">{grandTotalWords}</div>
